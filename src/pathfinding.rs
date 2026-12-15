@@ -187,6 +187,65 @@ pub fn cases_parcourables(
     nb
 }
 
+/// ÉTAPE 6 — Calcule TOUTES les cases atteignables depuis `depart` avec un
+/// budget de `pm_max` PM. C'est l'algorithme de Dijkstra appliqué à la grille.
+/// Retourne la liste des positions atteignables (incluant le départ).
+pub fn cases_atteignables(
+    grille: &Grille,
+    depart: &Position,
+    pm_max: u32,
+    contexte: &Contexte,
+) -> Vec<Position> {
+    use std::collections::{BinaryHeap, HashMap};
+
+    // On vérifie que la case de départ est praticable.
+    if let Some(t) = grille.case(depart) {
+        if !t.est_praticable_dans(contexte) {
+            return vec![];
+        }
+    } else {
+        return vec![];
+    }
+
+    let mut couts: HashMap<Position, u32> = HashMap::new();
+    let mut file: BinaryHeap<Reverse<(u32, Position)>> = BinaryHeap::new();
+
+    couts.insert(*depart, 0);
+    file.push(Reverse((0, *depart)));
+
+    while let Some(Reverse((cout_actuel, pos))) = file.pop() {
+        // Si on a déjà trouvé un meilleur chemin pour cette case, on ignore.
+        if let Some(&meilleur) = couts.get(&pos) {
+            if cout_actuel > meilleur {
+                continue;
+            }
+        }
+
+        // On explore les 8 voisins.
+        for &(dx, dy) in VOISINS.iter() {
+            let voisin = Position::nouveau(pos.x + dx, pos.y + dy);
+            
+            // Le coût du pas vient de nos règles du GDD.
+            if let Some(cout_pas) = grille.cout_deplacement(&pos, &voisin, contexte) {
+                let nouveau_cout = cout_actuel + cout_pas;
+                
+                if nouveau_cout <= pm_max {
+                    let est_meilleur = couts
+                        .get(&voisin)
+                        .map_or(true, |&c| nouveau_cout < c);
+                    
+                    if est_meilleur {
+                        couts.insert(voisin, nouveau_cout);
+                        file.push(Reverse((nouveau_cout, voisin)));
+                    }
+                }
+            }
+        }
+    }
+
+    couts.into_keys().collect()
+}
+
 // ============================================================
 //  TESTS UNITAIRES
 // ============================================================
@@ -316,5 +375,40 @@ mod tests {
         assert_eq!(cases_parcourables(&chemin, &g, &Contexte::Combat, 1), 1);
         // 2 PM suffisent -> on atteint la case diagonale.
         assert_eq!(cases_parcourables(&chemin, &g, &Contexte::Combat, 2), 2);
+    }
+    
+    // --- Tests de la brique 6 : zone de déplacement (Dijkstra) ---
+    #[test]
+    fn zone_atteignable_3pm_combat() {
+        let g = grille_5x5_herbe();
+        let zone = cases_atteignables(&g, &Position::nouveau(2, 2), 3, &Contexte::Combat);
+        // Avec 3 PM en combat, on peut faire des combinaisons orthogonal + diagonal.
+        // Distance 0: 1 + Distance 1: 4 + Distance 2: 8 + Distance 3: 8 = 21 cases.
+        assert_eq!(zone.len(), 21);
+        assert!(zone.contains(&Position::nouveau(2, 2))); // centre
+        assert!(zone.contains(&Position::nouveau(2, 0))); // 2 pas au nord
+    }
+
+    #[test]
+    fn zone_atteignable_respecte_les_murs() {
+        let mut g = Grille::nouvelle(5, 5, TypeCase::Herbe);
+        // Mur vertical en x=3.
+        for y in 0..5 {
+            g.set_case(&Position::nouveau(3, y), TypeCase::Mur);
+        }
+        let zone = cases_atteignables(&g, &Position::nouveau(2, 2), 10, &Contexte::Combat);
+        // Avec 10 PM, on ne peut PAS traverser le mur en x=3.
+        assert!(!zone.contains(&Position::nouveau(4, 2)));
+    }
+
+    #[test]
+    fn zone_atteignable_diagonale_coute_2_pm() {
+        let g = grille_5x5_herbe();
+        let zone = cases_atteignables(&g, &Position::nouveau(2, 2), 2, &Contexte::Combat);
+        // Avec 2 PM en combat : on peut faire 2 orthogonaux (1+1) OU 1 diagonal (2).
+        // Distance 0: 1 + Distance 1: 4 + Distance 2: 8 = 13 cases.
+        assert_eq!(zone.len(), 13);
+        assert!(zone.contains(&Position::nouveau(3, 3))); // diagonale
+        assert!(zone.contains(&Position::nouveau(0, 2))); // 2 orthogonaux
     }
 }
