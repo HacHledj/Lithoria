@@ -55,7 +55,7 @@ pub fn cases_dans_zone(
     let mut cases = Vec::new();
 
     // On ajoute une case si elle est dans la grille.
-    let mut ajouter = |p: Position, cases: &mut Vec<Position>| {
+    let ajouter = |p: Position, cases: &mut Vec<Position>| {
         if grille.est_dans(&p) {
             cases.push(p);
         }
