@@ -16,8 +16,9 @@ pub mod pathfinding;
 pub mod sort;
 pub mod combat;
 pub mod ia;
+pub mod editeur;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub struct Position {
     pub x: i32,
     pub y: i32,
@@ -64,7 +65,7 @@ impl Position {
 }
 
 /// Le type de terrain d'une case.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TypeCase {
     Herbe,
     Eau,
@@ -101,7 +102,7 @@ pub enum Contexte {
 }
 
 /// Une carte rectangulaire composée de cases.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Grille {
     pub largeur: usize,
     pub hauteur: usize,
