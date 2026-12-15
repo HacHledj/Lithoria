@@ -13,6 +13,7 @@
 /// un jour une map dépasse le coin (0,0).
 
 pub mod pathfinding;
+pub mod sort;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Position {

@@ -1,0 +1,243 @@
+//! Lithoria — système de sorts : zones d'effet et calcul de dégâts.
+//!
+//! Ce module implémente les règles de combat du GDD :
+//! - Les 4 formes de zone d'effet (Mono, Croix, Carre, Ligne).
+//! - La formule de dégâts entière (base + caractéristique + niveau,
+//!   réduite par la résistance, amplifiée en cas de critique).
+//!
+//! Toutes les valeurs sont calculées en ENTIERS pour éviter tout problème
+//! de précision flottante (et pour que les tests soient reproductibles).
+
+use crate::{Grille, Position};
+
+/// Les 6 caractéristiques du GDD.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Caracteristique {
+    Force,
+    Agilite,
+    Intelligence,
+    Chance,
+    Vitalite,
+    Sagesse,
+}
+
+/// La forme de la zone d'effet d'un sort.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FormeZone {
+    Mono,
+    Croix,
+    Carre,
+    Ligne,
+}
+
+/// Un sort du jeu.
+#[derive(Debug, Clone)]
+pub struct Sort {
+    pub nom: &'static str,
+    pub cout_pa: u32,
+    pub portee_min: u32,
+    pub portee_max: u32,
+    pub forme: FormeZone,
+    pub taille_zone: u32,
+    pub degats_base: u32,
+    pub caracteristique: Caracteristique,
+}
+
+/// Retourne TOUTES les cases touchées par la zone d'effet centrée sur
+/// `centre`, filtrées pour rester dans la grille.
+pub fn cases_dans_zone(
+    centre: &Position,
+    forme: &FormeZone,
+    taille: u32,
+    grille: &Grille,
+) -> Vec<Position> {
+    let t = taille as i32;
+    let mut cases = Vec::new();
+
+    // On ajoute une case si elle est dans la grille.
+    let mut ajouter = |p: Position, cases: &mut Vec<Position>| {
+        if grille.est_dans(&p) {
+            cases.push(p);
+        }
+    };
+
+    match forme {
+        FormeZone::Mono => {
+            ajouter(*centre, &mut cases);
+        }
+        FormeZone::Croix => {
+            ajouter(*centre, &mut cases);
+            for i in 1..=t {
+                ajouter(Position::nouveau(centre.x - i, centre.y), &mut cases);
+                ajouter(Position::nouveau(centre.x + i, centre.y), &mut cases);
+                ajouter(Position::nouveau(centre.x, centre.y - i), &mut cases);
+                ajouter(Position::nouveau(centre.x, centre.y + i), &mut cases);
+            }
+        }
+        FormeZone::Carre => {
+            for dx in -t..=t {
+                for dy in -t..=t {
+                    ajouter(Position::nouveau(centre.x + dx, centre.y + dy), &mut cases);
+                }
+            }
+        }
+        FormeZone::Ligne => {
+            // Hypothèse : ligne horizontale (orientation à ajouter à l'étape 8).
+            for dx in -t..=t {
+                ajouter(Position::nouveau(centre.x + dx, centre.y), &mut cases);
+            }
+        }
+    }
+
+    cases
+}
+
+/// Dégâts bruts avant résistance :
+/// d_base + ⌊carac/10⌋ + ⌊niveau/5⌋
+pub fn degats_bruts(d_base: u32, carac: u32, niveau: u32) -> u32 {
+    d_base + carac / 10 + niveau / 5
+}
+
+/// Application de la résistance r (en %) : ⌈d × (1 − r/100)⌉ en arithmétique entière.
+pub fn appliquer_resistance(d: u32, r: u32) -> u32 {
+    (d * (100 - r) + 99) / 100
+}
+
+/// Application du coup critique (×1,5) : ⌈d × 1,5⌉ = ⌈3d/2⌉ en arithmétique entière.
+pub fn appliquer_critique(d: u32) -> u32 {
+    (3 * d + 1) / 2
+}
+
+/// Chaîne complète : dégâts bruts → résistance → (critique éventuel).
+pub fn calculer_degats(sort: &Sort, carac: u32, niveau: u32, resistance: u32, critique: bool) -> u32 {
+    let brut = degats_bruts(sort.degats_base, carac, niveau);
+    let apres_res = appliquer_resistance(brut, resistance);
+    if critique {
+        appliquer_critique(apres_res)
+    } else {
+        apres_res
+    }
+}
+
+// ============================================================
+//  TESTS UNITAIRES — valeurs recalculées À LA MAIN.
+// ============================================================
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::TypeCase;
+
+    fn grille_5x5() -> Grille {
+        Grille::nouvelle(5, 5, TypeCase::Herbe)
+    }
+
+    // --- Zones d'effet ---
+
+    #[test]
+    fn croix_taille_1_a_5_cases() {
+        let g = grille_5x5();
+        let z = cases_dans_zone(&Position::nouveau(2, 2), &FormeZone::Croix, 1, &g);
+        assert_eq!(z.len(), 5);
+        assert!(z.contains(&Position::nouveau(1, 2)));
+        assert!(z.contains(&Position::nouveau(2, 3)));
+    }
+
+    #[test]
+    fn croix_taille_2_a_9_cases() {
+        let g = grille_5x5();
+        let z = cases_dans_zone(&Position::nouveau(2, 2), &FormeZone::Croix, 2, &g);
+        assert_eq!(z.len(), 9);
+        assert!(z.contains(&Position::nouveau(0, 2)));
+        assert!(z.contains(&Position::nouveau(4, 2)));
+    }
+
+    #[test]
+    fn croix_en_coin_est_bordee_par_la_grille() {
+        let g = grille_5x5();
+        let z = cases_dans_zone(&Position::nouveau(0, 0), &FormeZone::Croix, 2, &g);
+        // (0,0),(1,0),(2,0),(0,1),(0,2) = 5 (les négatifs sortent).
+        assert_eq!(z.len(), 5);
+    }
+
+    #[test]
+    fn carre_taille_1_a_9_cases() {
+        let g = grille_5x5();
+        let z = cases_dans_zone(&Position::nouveau(2, 2), &FormeZone::Carre, 1, &g);
+        assert_eq!(z.len(), 9);
+        assert!(z.contains(&Position::nouveau(1, 1)));
+        assert!(z.contains(&Position::nouveau(3, 3)));
+    }
+
+    #[test]
+    fn carre_taille_0_est_mono() {
+        let g = grille_5x5();
+        let z = cases_dans_zone(&Position::nouveau(2, 2), &FormeZone::Carre, 0, &g);
+        assert_eq!(z.len(), 1);
+    }
+
+    #[test]
+    fn ligne_taille_2_a_5_cases_horizontales() {
+        let g = grille_5x5();
+        let z = cases_dans_zone(&Position::nouveau(2, 2), &FormeZone::Ligne, 2, &g);
+        assert_eq!(z.len(), 5);
+        assert!(z.contains(&Position::nouveau(0, 2)));
+        assert!(z.contains(&Position::nouveau(4, 2)));
+        assert!(!z.contains(&Position::nouveau(2, 1))); // pas vertical
+    }
+
+    // --- Dégâts ---
+
+    #[test]
+    fn degats_bruts_terre() {
+        // d_base=5, carac=30 -> 3, niveau=20 -> 4 => 12
+        assert_eq!(degats_bruts(5, 30, 20), 12);
+    }
+
+    #[test]
+    fn resistance_partielle() {
+        // 12 avec 25% de résist => 9
+        assert_eq!(appliquer_resistance(12, 25), 9);
+    }
+
+    #[test]
+    fn resistance_totale_annule_les_degats() {
+        assert_eq!(appliquer_resistance(35, 100), 0);
+    }
+
+    #[test]
+    fn critique_x1_5() {
+        assert_eq!(appliquer_critique(9), 14);
+        assert_eq!(appliquer_critique(35), 53);
+        assert_eq!(appliquer_critique(0), 0);
+    }
+
+    #[test]
+    fn chaine_complete_sans_critique() {
+        let s = Sort {
+            nom: "Boule de Feu",
+            cout_pa: 3,
+            portee_min: 1,
+            portee_max: 4,
+            forme: FormeZone::Croix,
+            taille_zone: 1,
+            degats_base: 5,
+            caracteristique: Caracteristique::Intelligence,
+        };
+        assert_eq!(calculer_degats(&s, 30, 20, 25, false), 9);
+    }
+
+    #[test]
+    fn chaine_complete_avec_critique() {
+        let s = Sort {
+            nom: "Boule de Feu",
+            cout_pa: 3,
+            portee_min: 1,
+            portee_max: 4,
+            forme: FormeZone::Croix,
+            taille_zone: 1,
+            degats_base: 5,
+            caracteristique: Caracteristique::Intelligence,
+        };
+        assert_eq!(calculer_degats(&s, 30, 20, 25, true), 14);
+    }
+}
