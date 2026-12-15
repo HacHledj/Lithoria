@@ -5,7 +5,7 @@
 //! obstacles, etc.). L'heuristique est choisie selon le contexte pour rester
 //! admissible -> le chemin retourné est GARANTI optimal.
 
-use crate::{Contexte, Grille, Position, TypeCase};
+use crate::{Contexte, Grille, Position};
 use std::cmp::{Ordering, Reverse};
 use std::collections::BinaryHeap;
 
@@ -184,6 +184,7 @@ pub fn pathfinding_a_star(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::TypeCase;
 
     /// Somme des coûts de chaque pas du chemin (via les règles du GDD).
     fn cout_chemin(g: &Grille, chemin: &[Position], c: &Contexte) -> u32 {
