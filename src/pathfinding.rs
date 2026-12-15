@@ -1,9 +1,9 @@
 //! Lithoria — algorithme A* (pathfinding) respectant les règles du GDD.
 //!
-//! On réutilise le `cout_deplacement` de la `Grille` pour que l'A* applique
-//! AUTOMATIQUEMENT tes règles (diagonale = 2 PM en combat, = 1 en exploration,
-//! obstacles, etc.). L'heuristique est choisie selon le contexte pour rester
-//! admissible -> le chemin retourné est GARANTI optimal.
+//! Ce module centralise TOUT ce qui touche au chemin et au budget de PM :
+//! - `pathfinding_a_star` : le chemin optimal (A* admissible).
+//! - `cases_parcourables` : combien de cases du chemin le héros peut atteindre
+//!   avec un budget de PM donné (applique les règles 1/2 PM du GDD).
 
 use crate::{Contexte, Grille, Position};
 use std::cmp::{Ordering, Reverse};
@@ -22,9 +22,6 @@ struct Noeud {
     f: u32, // f = g + h
 }
 
-// On implémente Ord pour que BinaryHeap sache trier.
-// NB : BinaryHeap est un MAX-heap. Comme on emballe les nœuds dans `Reverse`,
-// le nœud au plus PETIT f sera extrait en premier. D'où un Ord "naturel" ici.
 impl PartialEq for Noeud {
     fn eq(&self, autre: &Self) -> bool {
         self.f == autre.f && self.g == autre.g
@@ -51,9 +48,7 @@ impl Ord for Noeud {
 /// Heuristique admissible selon le contexte (règles du GDD).
 fn heuristique(contexte: &Contexte, a: &Position, b: &Position) -> u32 {
     match contexte {
-        // Exploration : diagonale = 1 pas -> Chebyshev est exact.
         Contexte::Exploration => a.distance_chebyshev(b) as u32,
-        // Combat : diagonale = 2 PM -> Manhattan est exact.
         Contexte::Combat => a.distance_manhattan(b) as u32,
     }
 }
@@ -81,17 +76,12 @@ fn reconstruire_chemin(
 }
 
 /// Calcule le chemin optimal (en coût de PM) entre deux cases via A*.
-///
-/// Retourne `None` si aucun chemin n'existe (but inaccessible, case de départ
-/// ou d'arrivée non praticable, etc.), sinon `Some(chemin)` où `chemin`
-/// inclut le départ ET l'arrivée.
 pub fn pathfinding_a_star(
     grille: &Grille,
     depart: &Position,
     arrivee: &Position,
     contexte: &Contexte,
 ) -> Option<Vec<Position>> {
-    // 1. Les deux cases doivent exister et être praticables dans ce contexte.
     let type_depart = grille.case(depart)?;
     let type_arrivee = grille.case(arrivee)?;
     if !type_depart.est_praticable_dans(contexte)
@@ -100,7 +90,6 @@ pub fn pathfinding_a_star(
         return None;
     }
 
-    // 2. Cas trivial : on est déjà sur la case but.
     if depart == arrivee {
         return Some(vec![*depart]);
     }
@@ -113,12 +102,10 @@ pub fn pathfinding_a_star(
     let i_de = index_de(depart);
     let i_ar = index_de(arrivee);
 
-    // 3. Tables de suivi.
-    let mut distances: Vec<Option<u32>> = vec![None; nb_cases]; // meilleur g connu
-    let mut parents: Vec<Option<usize>> = vec![None; nb_cases]; // case d'où l'on vient
+    let mut distances: Vec<Option<u32>> = vec![None; nb_cases];
+    let mut parents: Vec<Option<usize>> = vec![None; nb_cases];
     distances[i_de] = Some(0);
 
-    // 4. File de priorité (min-heap via Reverse).
     let h0 = heuristique(contexte, depart, arrivee);
     let mut file: BinaryHeap<Reverse<Noeud>> = BinaryHeap::new();
     file.push(Reverse(Noeud {
@@ -127,30 +114,26 @@ pub fn pathfinding_a_star(
         f: h0,
     }));
 
-    // 5. Boucle principale.
     while let Some(Reverse(courant)) = file.pop() {
         let i_courant = index_de(&courant.position);
 
-        // But atteint -> on reconstruit le chemin.
         if courant.position == *arrivee {
             return Some(reconstruire_chemin(&parents, i_de, i_ar, grille.largeur));
         }
 
-        // Nœud obsolète (on a trouvé un meilleur g depuis) -> on l'ignore.
         if let Some(meilleur_g) = distances[i_courant] {
             if courant.g > meilleur_g {
                 continue;
             }
         }
 
-        // On explore les 8 voisins.
         for &(dx, dy) in VOISINS.iter() {
-            let voisin = Position::nouveau(courant.position.x + dx, courant.position.y + dy);
+            let voisin =
+                Position::nouveau(courant.position.x + dx, courant.position.y + dy);
 
-            // Le coût d'UN pas vient DIRECTEMENT de tes règles du GDD.
             let cout_pas = match grille.cout_deplacement(&courant.position, &voisin, contexte) {
                 Some(c) => c,
-                None => continue, // voisin hors grille / non adjacent / infranchissable
+                None => continue,
             };
 
             let g_voisin = courant.g + cout_pas;
@@ -174,19 +157,44 @@ pub fn pathfinding_a_star(
         }
     }
 
-    // 6. File vidée sans atteindre le but -> aucun chemin.
     None
 }
 
+/// ÉTAPE 5 — Combien de cases du chemin le héros peut-il atteindre avec un
+/// budget de PM donné ? Retourne le nombre de cases en INCLUANT le départ
+/// (chemin[0]). Applique STRICTEMENT les règles du GDD (diagonale = 2 PM en
+/// combat, = 1 en exploration) via `cout_deplacement`.
+pub fn cases_parcourables(
+    chemin: &[Position],
+    grille: &Grille,
+    contexte: &Contexte,
+    pm_initial: u32,
+) -> usize {
+    if chemin.is_empty() {
+        return 0;
+    }
+    let mut pm_restant = pm_initial;
+    let mut nb = 1; // on est déjà sur chemin[0]
+    for w in chemin.windows(2) {
+        match grille.cout_deplacement(&w[0], &w[1], contexte) {
+            Some(c) if c <= pm_restant => {
+                pm_restant -= c;
+                nb += 1;
+            }
+            _ => break, // PM insuffisant ou pas adjacent
+        }
+    }
+    nb
+}
+
 // ============================================================
-//  TESTS UNITAIRES — on PROUVE l'optimalité et la correction.
+//  TESTS UNITAIRES
 // ============================================================
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::TypeCase;
 
-    /// Somme des coûts de chaque pas du chemin (via les règles du GDD).
     fn cout_chemin(g: &Grille, chemin: &[Position], c: &Contexte) -> u32 {
         chemin
             .windows(2)
@@ -208,12 +216,8 @@ mod tests {
             &Contexte::Combat,
         )
         .expect("un chemin doit exister");
-
-        // Bornes du chemin.
         assert_eq!(chemin.first().unwrap(), &Position::nouveau(0, 0));
         assert_eq!(chemin.last().unwrap(), &Position::nouveau(4, 4));
-
-        // Coût optimal attendu = Manhattan(0,0 -> 4,4) = 8.
         assert_eq!(cout_chemin(&g, &chemin, &Contexte::Combat), 8);
     }
 
@@ -227,16 +231,13 @@ mod tests {
             &Contexte::Exploration,
         )
         .expect("un chemin doit exister");
-
-        // Coût optimal attendu = Chebyshev(0,0 -> 4,4) = 4 (4 diagonales).
         assert_eq!(cout_chemin(&g, &chemin, &Contexte::Exploration), 4);
     }
 
     #[test]
     fn chemin_evite_le_mur() {
         let mut g = Grille::nouvelle(3, 3, TypeCase::Herbe);
-        g.set_case(&Position::nouveau(1, 0), TypeCase::Mur); // bloque le passage direct
-
+        g.set_case(&Position::nouveau(1, 0), TypeCase::Mur);
         let chemin = pathfinding_a_star(
             &g,
             &Position::nouveau(0, 0),
@@ -244,21 +245,16 @@ mod tests {
             &Contexte::Combat,
         )
         .expect("un chemin doit exister en contournant le mur");
-
-        // Le chemin ne traverse JAMAIS le mur.
         assert!(!chemin.contains(&Position::nouveau(1, 0)));
-        // Coût optimal en contournant = 4 PM.
         assert_eq!(cout_chemin(&g, &chemin, &Contexte::Combat), 4);
     }
 
     #[test]
     fn but_inaccessible_retourne_none() {
         let mut g = Grille::nouvelle(3, 3, TypeCase::Herbe);
-        // Mur vertical complet en x=1 -> isole la colonne de droite.
         for y in 0..3 {
             g.set_case(&Position::nouveau(1, y), TypeCase::Mur);
         }
-
         let chemin = pathfinding_a_star(
             &g,
             &Position::nouveau(0, 0),
@@ -272,7 +268,6 @@ mod tests {
     fn depart_non_praticable_retourne_none() {
         let mut g = Grille::nouvelle(3, 3, TypeCase::Herbe);
         g.set_case(&Position::nouveau(0, 0), TypeCase::Mur);
-
         let chemin = pathfinding_a_star(
             &g,
             &Position::nouveau(0, 0),
@@ -292,5 +287,34 @@ mod tests {
             &Contexte::Combat,
         );
         assert_eq!(chemin, Some(vec![Position::nouveau(2, 2)]));
+    }
+
+    // --- Tests de la brique 5 : budget de PM ---
+
+    #[test]
+    fn budget_pm_tronque_le_chemin_en_combat() {
+        let g = grille_5x5_herbe();
+        let chemin = vec![
+            Position::nouveau(0, 0),
+            Position::nouveau(1, 0),
+            Position::nouveau(2, 0),
+            Position::nouveau(3, 0),
+        ]; // 3 pas orthogonaux = 3 PM au total
+        // Avec 2 PM : départ + 2 pas = 3 cases atteignables.
+        assert_eq!(cases_parcourables(&chemin, &g, &Contexte::Combat, 2), 3);
+        // Avec 0 PM : on ne bouge pas.
+        assert_eq!(cases_parcourables(&chemin, &g, &Contexte::Combat, 0), 1);
+        // Avec 10 PM : tout le chemin (4 cases).
+        assert_eq!(cases_parcourables(&chemin, &g, &Contexte::Combat, 10), 4);
+    }
+
+    #[test]
+    fn budget_pm_respecte_la_diagonale_a_2_pm() {
+        let g = grille_5x5_herbe();
+        let chemin = vec![Position::nouveau(0, 0), Position::nouveau(1, 1)]; // 1 diagonale = 2 PM
+        // 1 PM ne suffit pas pour la diagonale -> on reste au départ.
+        assert_eq!(cases_parcourables(&chemin, &g, &Contexte::Combat, 1), 1);
+        // 2 PM suffisent -> on atteint la case diagonale.
+        assert_eq!(cases_parcourables(&chemin, &g, &Contexte::Combat, 2), 2);
     }
 }
