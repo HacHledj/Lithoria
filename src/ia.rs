@@ -1,0 +1,146 @@
+//! Lithoria — IA minimale du monstre (approche + coup de poing).
+//!
+//! L'IA suit 3 phases par tour :
+//! 1. Calcul du chemin A* vers le héros.
+//! 2. Avance le long du chemin tant qu'il a des PM (SANS marcher sur le héros).
+//! 3. Si adjacent au héros après déplacement, attaque au corps à corps.
+
+use crate::pathfinding::pathfinding_a_star;
+use crate::{Contexte, Grille, Position};
+
+/// Dégâts de base du "coup de poing" du monstre (règle du GDD).
+pub const DEGATS_COUP_DE_POING: u32 = 8;
+
+/// Résultat d'un tour d'IA.
+#[derive(Debug, Clone)]
+pub struct TourIA {
+    /// Nouvelle position du monstre après déplacement.
+    pub nouvelle_position: Position,
+    /// Dégâts infligés au héros (0 si pas d'attaque).
+    pub degats_infliges: u32,
+    /// Message descriptif pour le HUD.
+    pub message: String,
+}
+
+/// Calcule le tour d'IA du monstre.
+pub fn calculer_tour_ia(
+    grille: &Grille,
+    pos_monstre: &Position,
+    pos_heros: &Position,
+    pm_monstre: u32,
+) -> TourIA {
+    // Phase 1 : chemin A* vers le héros.
+    let chemin = pathfinding_a_star(grille, pos_monstre, pos_heros, &Contexte::Combat);
+
+    // Phase 2 : avancer le long du chemin avec le budget PM.
+    let mut pos_courante = *pos_monstre;
+    let mut pm_restants = pm_monstre;
+
+    if let Some(ref c) = chemin {
+        // On parcourt le chemin SANS le premier élément (= position actuelle).
+        for etape in c.iter().skip(1) {
+            // Règle : le monstre ne monte JAMAIS sur le héros.
+            if etape == pos_heros {
+                break;
+            }
+            let cout = grille
+                .cout_deplacement(&pos_courante, etape, &Contexte::Combat)
+                .unwrap_or(0);
+            if cout <= pm_restants {
+                pm_restants -= cout;
+                pos_courante = *etape;
+            } else {
+                break; // PM insuffisants pour ce pas
+            }
+        }
+    }
+
+    // Phase 3 : si adjacent au héros, on attaque.
+    let distance = pos_courante.distance_chebyshev(pos_heros);
+    let (degats, message) = if distance == 1 {
+        (
+            DEGATS_COUP_DE_POING,
+            format!("Le monstre te frappe au corps à corps ! -{} PV", DEGATS_COUP_DE_POING),
+        )
+    } else {
+        (
+            0,
+            format!("Le monstre se rapproche (distance: {} cases)", distance),
+        )
+    };
+
+    TourIA {
+        nouvelle_position: pos_courante,
+        degats_infliges: degats,
+        message,
+    }
+}
+
+// ============================================================
+//  TESTS UNITAIRES
+// ============================================================
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::TypeCase;
+
+    #[test]
+    fn monstre_adjacent_attaque() {
+        let g = Grille::nouvelle(5, 5, TypeCase::Herbe);
+        let tour = calculer_tour_ia(
+            &g,
+            &Position::nouveau(1, 2),
+            &Position::nouveau(2, 2),
+            6,
+        );
+        assert_eq!(tour.degats_infliges, DEGATS_COUP_DE_POING);
+        // Déjà adjacent -> ne bouge pas (ne monte pas sur le héros).
+        assert_eq!(tour.nouvelle_position, Position::nouveau(1, 2));
+    }
+
+    #[test]
+    fn monstre_loin_se_rapproche() {
+        let g = Grille::nouvelle(5, 5, TypeCase::Herbe);
+        let tour = calculer_tour_ia(
+            &g,
+            &Position::nouveau(0, 0),
+            &Position::nouveau(4, 4),
+            4,  // ← avec 4 PM, il fait 2 diagonales → arrive en (2,2), distance 2, pas adjacent
+        );
+        assert_eq!(tour.degats_infliges, 0);
+        let dist_initiale =
+            Position::nouveau(0, 0).distance_chebyshev(&Position::nouveau(4, 4));
+        let dist_finale = tour.nouvelle_position.distance_chebyshev(&Position::nouveau(4, 4));
+        assert!(dist_finale < dist_initiale);
+        assert_ne!(tour.nouvelle_position, Position::nouveau(4, 4));
+    }
+
+    #[test]
+    fn monstre_sans_pm_ne_bouge_pas() {
+        let g = Grille::nouvelle(5, 5, TypeCase::Herbe);
+        let tour = calculer_tour_ia(
+            &g,
+            &Position::nouveau(0, 0),
+            &Position::nouveau(4, 4),
+            0,
+        );
+        assert_eq!(tour.nouvelle_position, Position::nouveau(0, 0));
+        assert_eq!(tour.degats_infliges, 0);
+    }
+
+    #[test]
+    fn monstre_ne_traverse_pas_les_murs() {
+        let mut g = Grille::nouvelle(5, 5, TypeCase::Herbe);
+        for y in 0..5 {
+            g.set_case(&Position::nouveau(2, y), TypeCase::Mur);
+        }
+        let tour = calculer_tour_ia(
+            &g,
+            &Position::nouveau(1, 2),
+            &Position::nouveau(3, 2),
+            10,
+        );
+        // Le monstre ne passe JAMAIS par la colonne mur x=2.
+        assert_ne!(tour.nouvelle_position.x, 2);
+    }
+}

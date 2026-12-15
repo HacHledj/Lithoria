@@ -15,6 +15,7 @@
 pub mod pathfinding;
 pub mod sort;
 pub mod combat;
+pub mod ia;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Position {

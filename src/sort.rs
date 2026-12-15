@@ -5,10 +5,10 @@
 //! - La formule de dégâts entière (base + caractéristique + niveau,
 //!   réduite par la résistance, amplifiée en cas de critique).
 //!
-//! Toutes les valeurs sont calculées en ENTIERS pour éviter tout problème
-//! de précision flottante (et pour que les tests soient reproductibles).
+//! ÉTAPE 9 : la zone ne colorie plus les cases non praticables (murs, eau,
+//! menhirs en combat). Un mur reste donc "vide" dans la zone affichée.
 
-use crate::{Grille, Position};
+use crate::{Contexte, Grille, Position};
 
 /// Les 6 caractéristiques du GDD.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,7 +44,7 @@ pub struct Sort {
 }
 
 /// Retourne TOUTES les cases touchées par la zone d'effet centrée sur
-/// `centre`, filtrées pour rester dans la grille.
+/// `centre`, filtrées pour rester dans la grille ET praticables en combat.
 pub fn cases_dans_zone(
     centre: &Position,
     forme: &FormeZone,
@@ -54,9 +54,13 @@ pub fn cases_dans_zone(
     let t = taille as i32;
     let mut cases = Vec::new();
 
-    // On ajoute une case si elle est dans la grille.
+    // On ajoute une case si elle est dans la grille ET praticable en combat.
     let ajouter = |p: Position, cases: &mut Vec<Position>| {
-        if grille.est_dans(&p) {
+        if grille.est_dans(&p)
+            && grille
+                .case(&p)
+                .map_or(false, |ty| ty.est_praticable_dans(&Contexte::Combat))
+        {
             cases.push(p);
         }
     };
@@ -82,7 +86,7 @@ pub fn cases_dans_zone(
             }
         }
         FormeZone::Ligne => {
-            // Hypothèse : ligne horizontale (orientation à ajouter à l'étape 8).
+            // Hypothèse : ligne horizontale (orientation à ajouter plus tard).
             for dx in -t..=t {
                 ajouter(Position::nouveau(centre.x + dx, centre.y), &mut cases);
             }
@@ -109,7 +113,13 @@ pub fn appliquer_critique(d: u32) -> u32 {
 }
 
 /// Chaîne complète : dégâts bruts → résistance → (critique éventuel).
-pub fn calculer_degats(sort: &Sort, carac: u32, niveau: u32, resistance: u32, critique: bool) -> u32 {
+pub fn calculer_degats(
+    sort: &Sort,
+    carac: u32,
+    niveau: u32,
+    resistance: u32,
+    critique: bool,
+) -> u32 {
     let brut = degats_bruts(sort.degats_base, carac, niveau);
     let apres_res = appliquer_resistance(brut, resistance);
     if critique {
@@ -183,6 +193,22 @@ mod tests {
         assert!(z.contains(&Position::nouveau(0, 2)));
         assert!(z.contains(&Position::nouveau(4, 2)));
         assert!(!z.contains(&Position::nouveau(2, 1))); // pas vertical
+    }
+
+    // --- ÉTAPE 9 : la zone exclut les murs ---
+
+    #[test]
+    fn croix_ne_traverse_pas_les_murs() {
+        let mut g = Grille::nouvelle(5, 5, TypeCase::Herbe);
+        g.set_case(&Position::nouveau(3, 2), TypeCase::Mur); // mur à droite du centre
+        let z = cases_dans_zone(&Position::nouveau(2, 2), &FormeZone::Croix, 2, &g);
+        // Le mur (3,2) est EXCLU de la zone.
+        assert!(!z.contains(&Position::nouveau(3, 2)));
+        // 9 cases candidates - 1 mur = 8.
+        assert_eq!(z.len(), 8);
+        // (4,2) est herbe : elle reste incluse (on ne bloque pas la propagation
+        // derrière un mur, on exclut juste la case mur elle-même).
+        assert!(z.contains(&Position::nouveau(4, 2)));
     }
 
     // --- Dégâts ---
