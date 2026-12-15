@@ -11,6 +11,9 @@
 /// On utilise `i32` (entiers signés) pour pouvoir calculer des distances
 /// avec `abs()` sans risque, et autoriser des coordonnées négatives si
 /// un jour une map dépasse le coin (0,0).
+
+pub mod pathfinding;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Position {
     pub x: i32,
