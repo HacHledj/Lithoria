@@ -20,6 +20,7 @@ struct Noeud {
     position: Position,
     g: u32, // coût réel depuis le départ
     f: u32, // f = g + h
+    perp: i32, // distance perpendiculaire à la ligne droite départ->arrivée (tie-break)
 }
 
 impl PartialEq for Noeud {
@@ -39,7 +40,8 @@ impl Ord for Noeud {
     fn cmp(&self, autre: &Self) -> Ordering {
         self.f
             .cmp(&autre.f)
-            .then(self.g.cmp(&autre.g))
+            .then(self.perp.cmp(&autre.perp))
+            .then(autre.g.cmp(&self.g))
             .then(self.position.x.cmp(&autre.position.x))
             .then(self.position.y.cmp(&autre.position.y))
     }
@@ -107,11 +109,14 @@ pub fn pathfinding_a_star(
     distances[i_de] = Some(0);
 
     let h0 = heuristique(contexte, depart, arrivee);
+    let dxg = arrivee.x - depart.x;
+    let dyg = arrivee.y - depart.y;
     let mut file: BinaryHeap<Reverse<Noeud>> = BinaryHeap::new();
     file.push(Reverse(Noeud {
         position: *depart,
         g: 0,
         f: h0,
+        perp: 0,
     }));
 
     while let Some(Reverse(courant)) = file.pop() {
@@ -147,10 +152,12 @@ pub fn pathfinding_a_star(
                 distances[i_voisin] = Some(g_voisin);
                 parents[i_voisin] = Some(i_courant);
                 let h = heuristique(contexte, &voisin, arrivee);
+                let cross = (dxg * (voisin.y - depart.y) - dyg * (voisin.x - depart.x)).abs();
                 file.push(Reverse(Noeud {
                     position: voisin,
                     g: g_voisin,
                     f: g_voisin + h,
+                    perp: cross,
                 }));
             }
         }

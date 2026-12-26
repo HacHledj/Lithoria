@@ -37,6 +37,11 @@ struct App {
     cartes_dispo: Vec<String>,
     index_carte: usize,
     pos_joueur: Position,
+    hero_visuel: (f32, f32),
+    chemin_anim: Vec<Position>,
+    etape_anim: usize,
+    progression_anim: f32,
+    anim_en_cours: bool,
     monstre_pos: Option<Position>,
     mode_editeur: bool,
     type_selectionne: TypeCase,
@@ -101,6 +106,10 @@ impl App {
             Ok(nc) => {
                 self.carte = nc;
                 self.pos_joueur = spawn;
+                self.hero_visuel = (spawn.x as f32, spawn.y as f32);
+                self.chemin_anim.clear();
+                self.anim_en_cours = false;
+                self.progression_anim = 0.0;
                 self.carte_chemin = chemin.to_string();
                 if let Some(i) = self.cartes_dispo.iter().position(|c| c == chemin) {
                     self.index_carte = i;
@@ -154,12 +163,71 @@ impl App {
             self.retour_attente += dt;
             if self.retour_attente >= 2.0 { self.combat_retourne = true; }
         }
+        const VITESSE: f32 = 4.0;
+        match self.mode {
+            Mode::Exploration => {
+                if self.anim_en_cours {
+                    self.progression_anim += VITESSE * dt;
+                    'anim: while self.anim_en_cours && self.progression_anim >= 1.0 {
+                        if self.etape_anim + 1 >= self.chemin_anim.len() {
+                            self.anim_en_cours = false;
+                            self.progression_anim = 0.0;
+                            break 'anim;
+                        }
+                        let suivant = self.chemin_anim[self.etape_anim + 1];
+                        self.pos_joueur = suivant;
+                        self.etape_anim += 1;
+                        self.progression_anim -= 1.0;
+                        if let Some(mp) = self.monstre_pos {
+                            if self.pos_joueur.distance_chebyshev(&mp) <= 1 {
+                                self.partie.demarrer_combat(&self.heros, self.pos_joueur, mp);
+                                self.mode = Mode::Combat;
+                                self.anim_en_cours = false;
+                                self.progression_anim = 0.0;
+                                self.hero_visuel = (self.pos_joueur.x as f32, self.pos_joueur.y as f32);
+                                break 'anim;
+                            }
+                        }
+                        if self.mode == Mode::Exploration && self.verifier_sortie() {
+                            self.anim_en_cours = false;
+                            self.progression_anim = 0.0;
+                            self.hero_visuel = (self.pos_joueur.x as f32, self.pos_joueur.y as f32);
+                            break 'anim;
+                        }
+                        if self.etape_anim + 1 >= self.chemin_anim.len() {
+                            self.anim_en_cours = false;
+                            self.progression_anim = 0.0;
+                        }
+                    }
+                    if self.mode == Mode::Exploration && self.anim_en_cours && self.etape_anim + 1 < self.chemin_anim.len() {
+                        let a = self.chemin_anim[self.etape_anim];
+                        let b = self.chemin_anim[self.etape_anim + 1];
+                        let t = self.progression_anim.clamp(0.0, 1.0);
+                        self.hero_visuel = (
+                            a.x as f32 + (b.x as f32 - a.x as f32) * t,
+                            a.y as f32 + (b.y as f32 - a.y as f32) * t,
+                        );
+                    } else if self.mode == Mode::Exploration {
+                        self.hero_visuel = (self.pos_joueur.x as f32, self.pos_joueur.y as f32);
+                    }
+                } else {
+                    self.hero_visuel = (self.pos_joueur.x as f32, self.pos_joueur.y as f32);
+                }
+            }
+            Mode::Combat => {
+                let cible = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
+                let dx = cible.0 - self.hero_visuel.0;
+                let dz = cible.1 - self.hero_visuel.1;
+                let t = (10.0 * dt).min(1.0);
+                self.hero_visuel.0 += dx * t;
+                self.hero_visuel.1 += dz * t;
+            }
+            Mode::Multijoueur => {
+                self.hero_visuel = (0.0, 0.0);
+            }
+        }
         if let Some(m) = self.moteur.as_mut() {
-            let (px, pz) = match self.mode {
-                Mode::Exploration => (self.pos_joueur.x as f32, self.pos_joueur.y as f32),
-                Mode::Combat => (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32),
-                Mode::Multijoueur => (0.0, 0.0),
-            };
+            let (px, pz) = self.hero_visuel;
             m.camera.target = Vec3::new(px, 0.0, pz);
             m.camera.position = Vec3::new(px, 8.0, pz + 8.0);
         }
@@ -468,6 +536,7 @@ impl ApplicationHandler for App {
                     if code == KeyCode::KeyR && self.mode == Mode::Combat && self.partie.combat_termine {
                         if self.partie.pv_monstre <= 0 {
                             self.pos_joueur = self.partie.pos_heros;
+                            self.hero_visuel = (self.pos_joueur.x as f32, self.pos_joueur.y as f32);
                             self.monstre_pos = None;
                             self.mode = Mode::Exploration;
                             let monstre = monstre_par_defaut();
@@ -532,28 +601,12 @@ impl ApplicationHandler for App {
                                         if chemin.is_empty() {
                                             self.message_jeu = "Case inaccessible (mur/eau).".to_string();
                                         } else if chemin.len() >= 2 {
-                                            // On déplace le héros jusqu'à la case cliquée
-                                            // (ou jusqu'au premier contact avec le monstre).
-                                            for w in chemin.windows(2) {
-                                                self.pos_joueur = w[1];
-                                                if let Some(mp) = self.monstre_pos {
-                                                    if self.pos_joueur.distance_chebyshev(&mp) <= 1 {
-                                                        self.partie.demarrer_combat(&self.heros, self.pos_joueur, mp);
-                                                        self.mode = Mode::Combat;
-                                                        self.monstre_attente = 0.0; self.retour_attente = 0.0; self.combat_retourne = false;
-                                                        self.message_jeu = "Combat !".to_string();
-                                                        break;
-                                                    }
-                                                }
-                                                if self.mode == Mode::Exploration {
-                                                    if self.verifier_sortie() {
-                                                        break;
-                                                    }
-                                                }
-                                            }
-                                            if self.mode == Mode::Exploration {
-                                                self.message_jeu = format!("Déplacé en ({}, {}).", self.pos_joueur.x, self.pos_joueur.y);
-                                            }
+                                            // Animation case par case le long du chemin A*.
+                                            self.chemin_anim = chemin;
+                                            self.etape_anim = 0;
+                                            self.progression_anim = 0.0;
+                                            self.anim_en_cours = true;
+                                            self.message_jeu = format!("Déplacement vers ({}, {}).", pos.x, pos.y);
                                         }
                                     }
                                 }
@@ -672,11 +725,7 @@ impl ApplicationHandler for App {
                             cases.push((x, y, t));
                         }
                     }
-                    let joueur_render = match self.mode {
-                        Mode::Exploration => (self.pos_joueur.x as f32, self.pos_joueur.y as f32),
-                        Mode::Combat => (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32),
-                        Mode::Multijoueur => (0.0, 0.0),
-                    };
+                    let joueur_render = self.hero_visuel;
                     let monstre_render = match self.mode {
                         Mode::Exploration => self.monstre_pos.map(|p| (p.x as f32, p.y as f32)),
                         Mode::Combat => Some((self.partie.pos_monstre.x as f32, self.partie.pos_monstre.y as f32)),
@@ -727,7 +776,9 @@ fn main() {
         let event_loop = EventLoop::new().unwrap();
     let mut app = App {
         moteur: None, window: None, carte, carte_chemin, cartes_dispo, index_carte,
-        pos_joueur: Position::nouveau(0, 0), monstre_pos,
+        pos_joueur: Position::nouveau(0, 0), hero_visuel: (0.0, 0.0),
+        chemin_anim: Vec::new(), etape_anim: 0, progression_anim: 0.0, anim_en_cours: false,
+        monstre_pos,
         mode_editeur: false, type_selectionne: TypeCase::Herbe, cursor: Position::nouveau(0, 0), ctrl_down: false,
         partie, heros, objets, panneau_fiche: false, panneau_inventaire: false,
         message_jeu: "Explore la carte. Approche le monstre pour combattre !".to_string(),
