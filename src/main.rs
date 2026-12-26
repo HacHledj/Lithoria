@@ -597,6 +597,25 @@ impl ApplicationHandler for App {
                                     if !self.carte.est_dans(&pos) {
                                         self.message_jeu = "Hors de la carte.".to_string();
                                     } else {
+                                        // Si un déplacement est en cours, on repart de la case
+                                        // où se trouve actuellement le héros (pas de retour au départ).
+                                        if self.anim_en_cours {
+                                            let cx = self.hero_visuel.0.round() as i32;
+                                            let cy = self.hero_visuel.1.round() as i32;
+                                            let cellule = Position::nouveau(cx, cy);
+                                            if self.carte.est_dans(&cellule)
+                                                && self.carte.case(&cellule)
+                                                    .map(|t| t.est_praticable_dans(&Contexte::Exploration))
+                                                    .unwrap_or(false)
+                                            {
+                                                self.pos_joueur = cellule;
+                                            } else if !self.chemin_anim.is_empty() {
+                                                self.pos_joueur = self.chemin_anim[self.etape_anim.min(self.chemin_anim.len() - 1)];
+                                            }
+                                            self.anim_en_cours = false;
+                                            self.progression_anim = 0.0;
+                                            self.chemin_anim.clear();
+                                        }
                                         let chemin = pathfinding_a_star(&self.carte, &self.pos_joueur, &pos, &Contexte::Exploration).unwrap_or_default();
                                         if chemin.is_empty() {
                                             self.message_jeu = "Case inaccessible (mur/eau).".to_string();
