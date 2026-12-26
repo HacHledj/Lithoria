@@ -238,6 +238,9 @@ impl App {
         let largeur = (sw - 80.0).max(100.0);
         let hauteur = (sh - 130.0 - 30.0).max(100.0);
         moteur.ui_rect(x0, y0, largeur, hauteur, [0.05, 0.05, 0.1, 0.95]);
+        // Bouton Fermer.
+        moteur.ui_rect(x0 + largeur - 100.0, y0 + 10.0, 90.0, 30.0, [0.6, 0.15, 0.15, 0.95]);
+        moteur.ui_text(x0 + largeur - 92.0, y0 + 18.0, "Fermer", 16.0, [1.0,1.0,1.0,1.0]);
         let x = x0 + 24.0; let mut y = y0 + 42.0;
         let stats = heros.stats();
         moteur.ui_text(x, y, "FICHE DU HÉROS", 28.0, [1.0, 0.84, 0.0, 1.0]); y += 40.0;
@@ -267,6 +270,9 @@ impl App {
         let largeur = (sw - 80.0).max(100.0);
         let hauteur = (sh - 130.0 - 30.0).max(100.0);
         moteur.ui_rect(x0, y0, largeur, hauteur, [0.05, 0.05, 0.1, 0.95]);
+        // Bouton Fermer.
+        moteur.ui_rect(x0 + largeur - 100.0, y0 + 10.0, 90.0, 30.0, [0.6, 0.15, 0.15, 0.95]);
+        moteur.ui_text(x0 + largeur - 92.0, y0 + 18.0, "Fermer", 16.0, [1.0,1.0,1.0,1.0]);
         let x = x0 + 24.0; let mut y = y0 + 42.0;
         moteur.ui_text(x, y, "INVENTAIRE", 28.0, [1.0, 0.84, 0.0, 1.0]); y += 40.0;
         moteur.ui_text(x, y, &format!("Sac ({} objet(s)) :", heros.inventaire.len()), 20.0, [1.0,1.0,1.0,1.0]); y += 30.0;
@@ -296,7 +302,7 @@ impl App {
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_none() {
-            let attrs = Window::default_attributes().with_title("Lithoria 3D");
+            let attrs = Window::default_attributes().with_title("Lithoria 3D").with_maximized(true);
             let window = Arc::new(event_loop.create_window(attrs).unwrap());
             let moteur = pollster::block_on(Moteur3D::nouveau(window.clone()));
             self.window = Some(window);
@@ -591,6 +597,35 @@ impl ApplicationHandler for App {
             WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => {
                 let (mx, my) = self.mouse_pos;
                 if let Some(m) = self.moteur.as_ref() {
+                    let sw = m.size.width as f32;
+                    let _sh = m.size.height as f32;
+                    // Boutons cliquables des panneaux (ouvrir / fermer).
+                    if self.panneau_fiche || self.panneau_inventaire {
+                        // Bouton "Fermer" en haut a droite du panneau.
+                        let bx = sw - 140.0; let by = 140.0;
+                        if matches!(button, winit::event::MouseButton::Left)
+                            && mx >= bx && mx <= bx + 90.0 && my >= by && my <= by + 30.0 {
+                            self.panneau_fiche = false; self.panneau_inventaire = false;
+                            self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
+                        }
+                        // Ignorer les autres clics sur la carte quand un panneau est ouvert.
+                        return;
+                    }
+                    if !self.mode_editeur && self.mode == Mode::Exploration {
+                        // Bouton "Fiche".
+                        if matches!(button, winit::event::MouseButton::Left) {
+                            let (bx, by, bw, bh) = (sw - 250.0, 30.0, 110.0, 32.0);
+                            if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
+                                self.panneau_fiche = true; self.panneau_inventaire = false;
+                                self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
+                            }
+                            let (bx, by, bw, bh) = (sw - 130.0, 30.0, 120.0, 32.0);
+                            if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
+                                self.panneau_inventaire = true; self.panneau_fiche = false;
+                                self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
+                            }
+                        }
+                    }
                     if let Some(pos) = Self::case_sous_souris(m, mx, my) {
                         if self.carte.est_dans(&pos) {
                             if self.mode_editeur {
@@ -713,6 +748,11 @@ impl ApplicationHandler for App {
                         m.ui_text(20.0, 40.0, "MODE EXPLORATION", 24.0, [0.0,1.0,0.0,1.0]);
                         m.ui_text(20.0, 70.0, &self.message_jeu, 20.0, [0.83,0.83,0.83,1.0]);
                         m.ui_text(20.0, 100.0, "Clic = déplacer | C = fiche | I = inventaire | N = carte | M = multijoueur | E = éditeur", 16.0, [0.83,0.83,0.83,1.0]);
+                        // Boutons cliquables pour ouvrir les panneaux.
+                        m.ui_rect(sw - 250.0, 30.0, 110.0, 32.0, [0.15, 0.15, 0.3, 0.9]);
+                        m.ui_text(sw - 242.0, 38.0, "Fiche (C)", 16.0, [1.0,1.0,1.0,1.0]);
+                        m.ui_rect(sw - 130.0, 30.0, 120.0, 32.0, [0.15, 0.15, 0.3, 0.9]);
+                        m.ui_text(sw - 122.0, 38.0, "Inventaire (I)", 16.0, [1.0,1.0,1.0,1.0]);
                         m.ui_text(20.0, 125.0, "Tuile cyan = sortie vers une autre carte", 14.0, [0.0,0.8,0.8,1.0]);
                     }
                     if self.mode_editeur {

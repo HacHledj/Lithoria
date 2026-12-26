@@ -63,11 +63,17 @@ les données et le réseau ne dépendent pas du rendu : seule la partie dessin
 
 ## Prochaine action
 
-Migrer le jeu (`main.rs`) vers le moteur 3D : exploration, combat et panneaux en 3D.
+Vérification visuelle par l'utilisateur (déplacement, sorties, combat, éditeur, rendu 3D).
+Puis points restants de l'étape 3 et contenu de l'étape 5 (PNJ, dialogues, quêtes, économie).
 
 ## Étape 5 : en cours
 
 - Moteur 3D maison créé (`src/moteur3d.rs`) sur wgpu + winit : fenêtre, device, pipeline, caméra perspective.
-- Caméra qui suit le joueur (démo `src/bin/demo3d.rs` : grille 10x10 + joueur, déplacement aux flèches).
-- Rendu de la grille en cubes.
-- Reste : migrer `main.rs` (exploration, combat, panneaux) vers ce moteur ; cartes en 3D reliées par des sorties ; PNJ, dialogues, quêtes ; économie.
+- Migration de `main.rs` vers le moteur 3D : exploration, combat et panneaux en 3D.
+- Cartes en 3D reliées par des sorties (`sorties` dans le JSON), téléportation du héros.
+- Spawn du monstre évite les sorties.
+- Glissement du héros case par case le long du chemin A* ; clic pendant le déplacement repart de la case actuelle.
+- Pathfinding plus droit (tie-break par distance perpendiculaire).
+- Police DejaVu embarquée (open source).
+- Architecture : `carac_lanceur` suit `sort.caracteristique`, base de stats à 6 valeurs, `Heros::avec_classe`, sans fallback « tous les sorts ».
+- Reste : PNJ, dialogues, quêtes ; économie ; plusieurs sorts en multijoueur ; choix du nom ; plusieurs salons.
