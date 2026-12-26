@@ -504,7 +504,10 @@ impl ApplicationHandler for App {
                             _ => None,
                         };
                         if let Some(i) = i_sort {
-                            if i < self.partie.sorts.len() { self.partie.sort = self.partie.sorts[i].clone(); }
+                            if i < self.partie.sorts.len() {
+                                self.partie.sort = self.partie.sorts[i].clone();
+                                self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
+                            }
                             self.mettre_a_jour_titre(); return;
                         }
                         let delta = match code {

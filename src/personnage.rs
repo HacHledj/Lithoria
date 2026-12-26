@@ -158,7 +158,16 @@ pub struct Heros {
 impl Heros {
     /// Héros de départ : niveau 1, sans point dépensé, sans objet.
     pub fn par_defaut() -> Heros {
-        let classe = classe_par_defaut();
+        Self::avec_classe(&classe_par_defaut().nom)
+    }
+
+    /// Héros de départ pour une classe donnée (par nom). Si la classe est
+    /// introuvable, on utilise la classe par défaut.
+    pub fn avec_classe(nom: &str) -> Heros {
+        let classe = charger_classes()
+            .into_iter()
+            .find(|c| c.nom == nom)
+            .unwrap_or_else(classe_par_defaut);
         Heros {
             nom: "Héros".to_string(),
             classe: classe.nom,
@@ -188,13 +197,19 @@ impl Heros {
     /// Calcule les statistiques de combat du héros.
     pub fn stats(&self) -> Stats {
         let classe = self.classe_donnees();
-        let base = classe.carac;
         let mut bonus = Bonus::default();
         for objet in self.equipement.liste() {
             bonus.cumuler(&objet.bonus);
         }
 
-        let mut car = Caracteristiques::nouvelle(base);
+        let mut car = Caracteristiques {
+            force: classe.force,
+            agilite: classe.agilite,
+            intelligence: classe.intelligence,
+            chance: classe.chance,
+            vitalite: classe.vitalite,
+            sagesse: classe.sagesse,
+        };
         for (c, ajoutes) in [
             (Caracteristique::Force, self.points_repartis.force),
             (Caracteristique::Agilite, self.points_repartis.agilite),
@@ -214,7 +229,7 @@ impl Heros {
 
         let pv_max = (classe.pv_max
             + self.niveau.saturating_sub(1) as i32 * PV_PAR_NIVEAU
-            + (car.vitalite as i64 - base as i64) as i32 * PV_PAR_VITALITE
+            + (car.vitalite as i64 - classe.vitalite as i64) as i32 * PV_PAR_VITALITE
             + bonus.pv)
             .max(1);
 

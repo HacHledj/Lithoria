@@ -126,7 +126,17 @@ pub struct Classe {
     pub pa: u32,
     pub pm: u32,
     #[serde(default = "carac_defaut")]
-    pub carac: u32,
+    pub force: u32,
+    #[serde(default = "carac_defaut")]
+    pub agilite: u32,
+    #[serde(default = "carac_defaut")]
+    pub intelligence: u32,
+    #[serde(default = "carac_defaut")]
+    pub chance: u32,
+    #[serde(default = "carac_defaut")]
+    pub vitalite: u32,
+    #[serde(default = "carac_defaut")]
+    pub sagesse: u32,
     #[serde(default = "niveau_defaut")]
     pub niveau: u32,
     /// Bonus de portée des sorts (+PO).
@@ -193,7 +203,12 @@ pub fn classe_par_defaut() -> Classe {
         pv_max: 100,
         pa: 12,
         pm: 6,
-        carac: 30,
+        force: 30,
+        agilite: 30,
+        intelligence: 30,
+        chance: 30,
+        vitalite: 30,
+        sagesse: 30,
         niveau: 20,
         po: 0,
         sorts: vec![],

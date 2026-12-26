@@ -8,6 +8,7 @@
 
 use crate::donnees::{charger_sorts, classe_par_defaut};
 use crate::pathfinding::pathfinding_a_star;
+use crate::personnage::Caracteristiques;
 use crate::sort::{calculer_degats, cases_dans_zone, Sort};
 use crate::{Contexte, Grille, Position, TypeCase};
 use serde::de::DeserializeOwned;
@@ -118,7 +119,7 @@ struct Regles {
     pa_max: u32,
     pm_max: u32,
     pv_max: i32,
-    carac: u32,
+    caracteristiques: Caracteristiques,
     niveau: u32,
     po: u32,
     sort: Sort,
@@ -137,7 +138,14 @@ impl Regles {
             pa_max: classe.pa,
             pm_max: classe.pm,
             pv_max: classe.pv_max,
-            carac: classe.carac,
+            caracteristiques: Caracteristiques {
+                force: classe.force,
+                agilite: classe.agilite,
+                intelligence: classe.intelligence,
+                chance: classe.chance,
+                vitalite: classe.vitalite,
+                sagesse: classe.sagesse,
+            },
             niveau: classe.niveau,
             po: classe.po,
             sort,
@@ -390,7 +398,7 @@ impl Salon {
         }
         self.combattants[index].pa -= sort.cout_pa;
         let zone = cases_dans_zone(&visee, &sort.forme, sort.taille_zone, &self.carte);
-        let degats = calculer_degats(&sort, self.regles.carac, self.regles.niveau, 0, false);
+        let degats = calculer_degats(&sort, self.regles.caracteristiques.get(sort.caracteristique), self.regles.niveau, 0, false);
         let mut touches = 0;
         for (i, c) in self.combattants.iter_mut().enumerate() {
             if i == index {

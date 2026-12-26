@@ -12,7 +12,7 @@ use crate::combat::{Camp, EtatCombat};
 use crate::ia::calculer_tour_ia;
 use crate::pathfinding::{cases_atteignables, pathfinding_a_star};
 use crate::personnage::Heros;
-use crate::sort::{calculer_degats, cases_dans_zone, Caracteristique, Sort};
+use crate::sort::{calculer_degats, cases_dans_zone, Sort};
 use crate::{Contexte, Grille, Position};
 
 /// Temps d'attente de l'affichage pendant le tour du monstre (en secondes).
@@ -81,16 +81,11 @@ impl Partie {
         let stats = heros.stats();
         let sorts_disponibles = crate::donnees::charger_sorts();
         // Sorts accordés par la fiche du héros (résolus depuis les données).
-        let sorts_classe: Vec<Sort> = heros
+        let sorts: Vec<Sort> = heros
             .sorts
             .iter()
             .filter_map(|nom| sorts_disponibles.iter().find(|s| &s.nom == nom).cloned())
             .collect();
-        let sorts = if sorts_classe.is_empty() {
-            sorts_disponibles.clone()
-        } else {
-            sorts_classe
-        };
         let sort = sorts.first().cloned().unwrap_or_else(crate::sort::Sort::boule_de_feu);
         let mut etat_joueur = EtatCombat::nouveau();
         etat_joueur.pa_restants = stats.pa;
@@ -105,7 +100,7 @@ impl Partie {
         etat_monstre.pa_max = monstre.pa;
         etat_monstre.pm_max = monstre.pm;
         Partie {
-            sort,
+            sort: sort.clone(),
             sorts,
             etat: etat_joueur.clone(),
             etat_joueur,
@@ -119,7 +114,7 @@ impl Partie {
             pm_monstre: monstre.pm,
             pv_heros_max: stats.pv_max,
             pv_monstre_max: monstre.pv_max,
-            carac_lanceur: stats.caracteristiques.get(Caracteristique::Intelligence),
+            carac_lanceur: stats.caracteristiques.get(sort.caracteristique),
             niveau_lanceur: heros.niveau,
             po_bonus: stats.po,
             chemin: Vec::new(),
