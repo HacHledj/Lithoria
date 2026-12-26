@@ -8,9 +8,6 @@
 use crate::pathfinding::pathfinding_a_star;
 use crate::{Contexte, Grille, Position};
 
-/// Dégâts de base du "coup de poing" du monstre (règle du GDD).
-pub const DEGATS_COUP_DE_POING: u32 = 8;
-
 /// Résultat d'un tour d'IA.
 #[derive(Debug, Clone)]
 pub struct TourIA {
@@ -28,6 +25,7 @@ pub fn calculer_tour_ia(
     pos_monstre: &Position,
     pos_heros: &Position,
     pm_monstre: u32,
+    degats_coup_de_poing: u32,
 ) -> TourIA {
     // Phase 1 : chemin A* vers le héros.
     let chemin = pathfinding_a_star(grille, pos_monstre, pos_heros, &Contexte::Combat);
@@ -59,8 +57,8 @@ pub fn calculer_tour_ia(
     let distance = pos_courante.distance_chebyshev(pos_heros);
     let (degats, message) = if distance == 1 {
         (
-            DEGATS_COUP_DE_POING,
-            format!("Le monstre te frappe au corps à corps ! -{} PV", DEGATS_COUP_DE_POING),
+            degats_coup_de_poing,
+            format!("Le monstre te frappe au corps à corps ! -{} PV", degats_coup_de_poing),
         )
     } else {
         (
@@ -92,8 +90,9 @@ mod tests {
             &Position::nouveau(1, 2),
             &Position::nouveau(2, 2),
             6,
+            8,
         );
-        assert_eq!(tour.degats_infliges, DEGATS_COUP_DE_POING);
+        assert_eq!(tour.degats_infliges, 8);
         // Déjà adjacent -> ne bouge pas (ne monte pas sur le héros).
         assert_eq!(tour.nouvelle_position, Position::nouveau(1, 2));
     }
@@ -106,6 +105,7 @@ mod tests {
             &Position::nouveau(0, 0),
             &Position::nouveau(4, 4),
             4,  // ← avec 4 PM, il fait 2 diagonales → arrive en (2,2), distance 2, pas adjacent
+            8,
         );
         assert_eq!(tour.degats_infliges, 0);
         let dist_initiale =
@@ -123,6 +123,7 @@ mod tests {
             &Position::nouveau(0, 0),
             &Position::nouveau(4, 4),
             0,
+            8,
         );
         assert_eq!(tour.nouvelle_position, Position::nouveau(0, 0));
         assert_eq!(tour.degats_infliges, 0);
@@ -139,6 +140,7 @@ mod tests {
             &Position::nouveau(1, 2),
             &Position::nouveau(3, 2),
             10,
+            8,
         );
         // Le monstre ne passe JAMAIS par la colonne mur x=2.
         assert_ne!(tour.nouvelle_position.x, 2);

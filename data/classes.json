@@ -1,0 +1,12 @@
+[
+  {
+    "nom": "Héros",
+    "pv_max": 100,
+    "pa": 12,
+    "pm": 6,
+    "carac": 30,
+    "niveau": 20,
+    "po": 1,
+    "sorts": ["Boule de Feu"]
+  }
+]

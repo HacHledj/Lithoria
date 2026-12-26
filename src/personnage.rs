@@ -1,0 +1,493 @@
+//! Lithoria — fiche du héros : expérience, niveaux, caractéristiques,
+//! inventaire et équipement.
+//!
+//! Ce module ne fait AUCUN rendu : il ne connaît ni macroquad, ni la souris.
+//! Il répond à des questions de règles : « quel niveau après cette
+//! expérience ? », « quels PV avec cet équipement ? », « que donne ce
+//! monstre ? ». `main.rs` affiche la fiche et l'inventaire.
+
+use crate::donnees::{Bonus, Classe, Emplacement, Objet, charger_classes, classe_par_defaut};
+use crate::sort::Caracteristique;
+use serde::{Deserialize, Serialize};
+use std::fs;
+
+/// Points de caractéristiques gagnés à chaque niveau.
+pub const POINTS_PAR_NIVEAU: u32 = 5;
+/// PV gagnés à chaque niveau (en plus de la Vitalité).
+pub const PV_PAR_NIVEAU: i32 = 10;
+/// PV gagnés par point de Vitalité au-dessus de la base de la classe.
+pub const PV_PAR_VITALITE: i32 = 5;
+/// Fichier de sauvegarde de la fiche (dans le dossier courant).
+pub const CHEMIN_SAUVEGARDE: &str = "sauvegarde.json";
+
+/// Les 6 caractéristiques (valeurs positives).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Caracteristiques {
+    #[serde(default)]
+    pub force: u32,
+    #[serde(default)]
+    pub agilite: u32,
+    #[serde(default)]
+    pub intelligence: u32,
+    #[serde(default)]
+    pub chance: u32,
+    #[serde(default)]
+    pub vitalite: u32,
+    #[serde(default)]
+    pub sagesse: u32,
+}
+
+impl Caracteristiques {
+    /// Les 6 caractéristiques à la même valeur de base.
+    pub fn nouvelle(base: u32) -> Self {
+        Caracteristiques {
+            force: base,
+            agilite: base,
+            intelligence: base,
+            chance: base,
+            vitalite: base,
+            sagesse: base,
+        }
+    }
+
+    /// Lit une caractéristique précise.
+    pub fn get(&self, c: Caracteristique) -> u32 {
+        match c {
+            Caracteristique::Force => self.force,
+            Caracteristique::Agilite => self.agilite,
+            Caracteristique::Intelligence => self.intelligence,
+            Caracteristique::Chance => self.chance,
+            Caracteristique::Vitalite => self.vitalite,
+            Caracteristique::Sagesse => self.sagesse,
+        }
+    }
+
+    /// Ajoute `n` à une caractéristique précise.
+    pub fn ajouter(&mut self, c: Caracteristique, n: u32) {
+        match c {
+            Caracteristique::Force => self.force += n,
+            Caracteristique::Agilite => self.agilite += n,
+            Caracteristique::Intelligence => self.intelligence += n,
+            Caracteristique::Chance => self.chance += n,
+            Caracteristique::Vitalite => self.vitalite += n,
+            Caracteristique::Sagesse => self.sagesse += n,
+        }
+    }
+}
+
+/// Valeur entière ramenée à zéro minimum (un bonus négatif ne descend pas sous 0).
+fn avec_signe(valeur: u32, delta: i32) -> u32 {
+    (valeur as i64 + delta as i64).max(0) as u32
+}
+
+/// Équipement porté : un objet au maximum par emplacement.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Equipement {
+    #[serde(default)]
+    pub arme: Option<Objet>,
+    #[serde(default)]
+    pub armure: Option<Objet>,
+    #[serde(default)]
+    pub bijou: Option<Objet>,
+}
+
+impl Equipement {
+    /// Accès modifiable au créneau d'un emplacement.
+    pub fn creneau(&mut self, e: Emplacement) -> &mut Option<Objet> {
+        match e {
+            Emplacement::Arme => &mut self.arme,
+            Emplacement::Armure => &mut self.armure,
+            Emplacement::Bijou => &mut self.bijou,
+        }
+    }
+
+    /// Lit l'objet porté à un emplacement.
+    pub fn lire(&self, e: Emplacement) -> Option<&Objet> {
+        match e {
+            Emplacement::Arme => self.arme.as_ref(),
+            Emplacement::Armure => self.armure.as_ref(),
+            Emplacement::Bijou => self.bijou.as_ref(),
+        }
+    }
+
+    /// Tous les objets portés.
+    pub fn liste(&self) -> Vec<&Objet> {
+        [self.arme.as_ref(), self.armure.as_ref(), self.bijou.as_ref()]
+            .into_iter()
+            .flatten()
+            .collect()
+    }
+}
+
+/// Statistiques de combat calculées depuis la fiche du héros.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stats {
+    pub pv_max: i32,
+    pub pa: u32,
+    pub pm: u32,
+    pub po: u32,
+    /// Caractéristiques totales : base de la classe + points répartis + équipement.
+    pub caracteristiques: Caracteristiques,
+}
+
+/// Fiche complète du héros (c'est elle qui est sauvegardée).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Heros {
+    pub nom: String,
+    /// Nom de la classe (voir `data/classes.json`).
+    pub classe: String,
+    pub niveau: u32,
+    /// Expérience accumulée vers le niveau suivant.
+    pub experience: u32,
+    /// Points de caractéristiques pas encore dépensés.
+    #[serde(default)]
+    pub points_carac: u32,
+    /// Sorts accordés au héros (noms, voir `data/sorts.json`).
+    #[serde(default)]
+    pub sorts: Vec<String>,
+    /// Points ajoutés par le joueur à chaque caractéristique.
+    #[serde(default)]
+    pub points_repartis: Caracteristiques,
+    /// Objets non équipés.
+    #[serde(default)]
+    pub inventaire: Vec<Objet>,
+    #[serde(default)]
+    pub equipement: Equipement,
+}
+
+impl Heros {
+    /// Héros de départ : niveau 1, sans point dépensé, sans objet.
+    pub fn par_defaut() -> Heros {
+        let classe = classe_par_defaut();
+        Heros {
+            nom: "Héros".to_string(),
+            classe: classe.nom,
+            niveau: 1,
+            experience: 0,
+            points_carac: 0,
+            sorts: classe.sorts,
+            points_repartis: Caracteristiques::default(),
+            inventaire: Vec::new(),
+            equipement: Equipement::default(),
+        }
+    }
+
+    /// Données de la classe du héros (repli : classe par défaut).
+    pub fn classe_donnees(&self) -> Classe {
+        charger_classes()
+            .into_iter()
+            .find(|c| c.nom == self.classe)
+            .unwrap_or_else(classe_par_defaut)
+    }
+
+    /// Expérience nécessaire pour passer au niveau suivant.
+    pub fn experience_requise(niveau: u32) -> u32 {
+        100 * niveau.max(1)
+    }
+
+    /// Calcule les statistiques de combat du héros.
+    pub fn stats(&self) -> Stats {
+        let classe = self.classe_donnees();
+        let base = classe.carac;
+        let mut bonus = Bonus::default();
+        for objet in self.equipement.liste() {
+            bonus.cumuler(&objet.bonus);
+        }
+
+        let mut car = Caracteristiques::nouvelle(base);
+        for (c, ajoutes) in [
+            (Caracteristique::Force, self.points_repartis.force),
+            (Caracteristique::Agilite, self.points_repartis.agilite),
+            (Caracteristique::Intelligence, self.points_repartis.intelligence),
+            (Caracteristique::Chance, self.points_repartis.chance),
+            (Caracteristique::Vitalite, self.points_repartis.vitalite),
+            (Caracteristique::Sagesse, self.points_repartis.sagesse),
+        ] {
+            car.ajouter(c, ajoutes);
+        }
+        car.force = avec_signe(car.force, bonus.force);
+        car.agilite = avec_signe(car.agilite, bonus.agilite);
+        car.intelligence = avec_signe(car.intelligence, bonus.intelligence);
+        car.chance = avec_signe(car.chance, bonus.chance);
+        car.vitalite = avec_signe(car.vitalite, bonus.vitalite);
+        car.sagesse = avec_signe(car.sagesse, bonus.sagesse);
+
+        let pv_max = (classe.pv_max
+            + self.niveau.saturating_sub(1) as i32 * PV_PAR_NIVEAU
+            + (car.vitalite as i64 - base as i64) as i32 * PV_PAR_VITALITE
+            + bonus.pv)
+            .max(1);
+
+        Stats {
+            pv_max,
+            pa: avec_signe(classe.pa, bonus.pa),
+            pm: avec_signe(classe.pm, bonus.pm),
+            po: avec_signe(classe.po, bonus.po),
+            caracteristiques: car,
+        }
+    }
+
+    /// Gagne de l'expérience. Retourne le nombre de niveaux gagnés.
+    /// Chaque niveau donne `POINTS_PAR_NIVEAU` points de caractéristiques.
+    pub fn gagner_experience(&mut self, xp: u32) -> u32 {
+        self.experience += xp;
+        let mut gagnes = 0;
+        while self.experience >= Heros::experience_requise(self.niveau) {
+            self.experience -= Heros::experience_requise(self.niveau);
+            self.niveau += 1;
+            self.points_carac += POINTS_PAR_NIVEAU;
+            gagnes += 1;
+        }
+        gagnes
+    }
+
+    /// Dépense un point dans une caractéristique. Faux s'il n'y a plus de point.
+    pub fn depenser_point(&mut self, c: Caracteristique) -> bool {
+        if self.points_carac == 0 {
+            return false;
+        }
+        self.points_carac -= 1;
+        self.points_repartis.ajouter(c, 1);
+        true
+    }
+
+    /// Équipe l'objet n° `index` du sac. S'il y avait déjà un objet au même
+    /// emplacement, l'ancien retourne au sac. Retourne un message pour le joueur.
+    pub fn equiper(&mut self, index: usize) -> Result<String, String> {
+        let Some(objet) = self.inventaire.get(index).cloned() else {
+            return Err("Aucun objet à ce numéro.".to_string());
+        };
+        let ancien = self
+            .equipement
+            .creneau(objet.emplacement)
+            .replace(objet.clone());
+        match ancien {
+            Some(a) => {
+                let ancien_nom = a.nom.clone();
+                self.inventaire[index] = a;
+                Ok(format!(
+                    "{} équipé ({} retourne au sac).",
+                    objet.nom, ancien_nom
+                ))
+            }
+            None => {
+                self.inventaire.remove(index);
+                Ok(format!("{} équipé.", objet.nom))
+            }
+        }
+    }
+
+    /// Retire l'objet d'un emplacement et le remet dans le sac.
+    pub fn retirer(&mut self, e: Emplacement) -> Result<String, String> {
+        let Some(objet) = self.equipement.creneau(e).take() else {
+            return Err(format!("Aucun objet équipé en {}.", e.nom()));
+        };
+        let nom = objet.nom.clone();
+        self.inventaire.push(objet);
+        Ok(format!("{} retiré et remis au sac.", nom))
+    }
+
+    /// Ajoute au sac les objets du butin (par nom, depuis le catalogue).
+    /// Retourne les noms effectivement reçus.
+    pub fn recevoir_butin(&mut self, noms: &[String], catalogue: &[Objet]) -> Vec<String> {
+        let mut recus = Vec::new();
+        for nom in noms {
+            if let Some(objet) = catalogue.iter().find(|o| &o.nom == nom) {
+                self.inventaire.push(objet.clone());
+                recus.push(nom.clone());
+            }
+        }
+        recus
+    }
+
+    /// Sauvegarde la fiche en JSON.
+    pub fn sauvegarder(&self, chemin: &str) -> Result<(), String> {
+        let json = serde_json::to_string_pretty(self)
+            .map_err(|e| format!("Erreur de sérialisation : {}", e))?;
+        fs::write(chemin, json).map_err(|e| format!("Erreur d'écriture : {}", e))
+    }
+
+    /// Charge une fiche depuis un fichier JSON.
+    pub fn charger(chemin: &str) -> Result<Heros, String> {
+        let json = fs::read_to_string(chemin).map_err(|e| format!("Erreur de lecture : {}", e))?;
+        serde_json::from_str(&json).map_err(|e| format!("Erreur de désérialisation : {}", e))
+    }
+
+    /// Charge la fiche, ou crée un héros de départ si le fichier manque ou est illisible.
+    pub fn charger_ou_creer(chemin: &str) -> Heros {
+        Heros::charger(chemin).unwrap_or_else(|_| Heros::par_defaut())
+    }
+}
+
+// ============================================================
+//  TESTS UNITAIRES
+// ============================================================
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn objet(nom: &str, emplacement: Emplacement, bonus: Bonus) -> Objet {
+        Objet {
+            nom: nom.to_string(),
+            emplacement,
+            bonus,
+        }
+    }
+
+    #[test]
+    fn heros_de_depart() {
+        let h = Heros::par_defaut();
+        assert_eq!(h.niveau, 1);
+        assert_eq!(h.experience, 0);
+        assert_eq!(h.points_carac, 0);
+        assert!(!h.sorts.is_empty());
+        let s = h.stats();
+        // Valeurs de la classe par défaut : 100 PV, 12 PA, 6 PM, 1 PO, 30 partout.
+        assert_eq!(s.pv_max, 100);
+        assert_eq!(s.pa, 12);
+        assert_eq!(s.pm, 6);
+        assert_eq!(s.po, 1);
+        assert_eq!(s.caracteristiques.intelligence, 30);
+    }
+
+    #[test]
+    fn experience_fait_monter_de_niveau() {
+        let mut h = Heros::par_defaut();
+        assert_eq!(h.gagner_experience(60), 0);
+        assert_eq!(h.niveau, 1);
+        assert_eq!(h.experience, 60);
+        // 60 + 40 = 100 : niveau 2, 5 points, 0 expérience restante.
+        assert_eq!(h.gagner_experience(40), 1);
+        assert_eq!(h.niveau, 2);
+        assert_eq!(h.experience, 0);
+        assert_eq!(h.points_carac, POINTS_PAR_NIVEAU);
+    }
+
+    #[test]
+    fn plusieurs_niveaux_d_un_coup() {
+        let mut h = Heros::par_defaut();
+        // 100 (niv. 1 -> 2) + 200 (niv. 2 -> 3) + 50 restants.
+        assert_eq!(h.gagner_experience(350), 2);
+        assert_eq!(h.niveau, 3);
+        assert_eq!(h.experience, 50);
+        assert_eq!(h.points_carac, 2 * POINTS_PAR_NIVEAU);
+    }
+
+    #[test]
+    fn niveau_augmente_les_pv() {
+        let mut h = Heros::par_defaut();
+        h.gagner_experience(100);
+        assert_eq!(h.stats().pv_max, 100 + PV_PAR_NIVEAU);
+    }
+
+    #[test]
+    fn depenser_un_point() {
+        let mut h = Heros::par_defaut();
+        assert!(!h.depenser_point(Caracteristique::Force));
+        h.points_carac = 2;
+        assert!(h.depenser_point(Caracteristique::Intelligence));
+        assert_eq!(h.points_carac, 1);
+        assert_eq!(h.stats().caracteristiques.intelligence, 31);
+    }
+
+    #[test]
+    fn vitalite_augmente_les_pv() {
+        let mut h = Heros::par_defaut();
+        h.points_carac = 1;
+        h.depenser_point(Caracteristique::Vitalite);
+        assert_eq!(h.stats().pv_max, 100 + PV_PAR_VITALITE);
+    }
+
+    #[test]
+    fn equipement_ajoute_ses_bonus() {
+        let mut h = Heros::par_defaut();
+        h.inventaire.push(objet(
+            "Bâton",
+            Emplacement::Arme,
+            Bonus {
+                po: 1,
+                intelligence: 2,
+                pv: 5,
+                ..Default::default()
+            },
+        ));
+        h.equiper(0).unwrap();
+        assert!(h.inventaire.is_empty());
+        let s = h.stats();
+        assert_eq!(s.po, 2);
+        assert_eq!(s.caracteristiques.intelligence, 32);
+        assert_eq!(s.pv_max, 105);
+    }
+
+    #[test]
+    fn equiper_remplace_et_rend_l_ancien_au_sac() {
+        let mut h = Heros::par_defaut();
+        h.inventaire.push(objet("Vieille épée", Emplacement::Arme, Bonus::default()));
+        h.inventaire.push(objet("Lance", Emplacement::Arme, Bonus::default()));
+        h.equiper(0).unwrap();
+        assert_eq!(h.equipement.arme.as_ref().unwrap().nom, "Vieille épée");
+        // Le sac ne contient plus que la Lance (index 0).
+        assert_eq!(h.inventaire.len(), 1);
+        h.equiper(0).unwrap();
+        assert_eq!(h.equipement.arme.as_ref().unwrap().nom, "Lance");
+        assert_eq!(h.inventaire.len(), 1);
+        assert_eq!(h.inventaire[0].nom, "Vieille épée");
+    }
+
+    #[test]
+    fn retirer_remet_au_sac() {
+        let mut h = Heros::par_defaut();
+        h.inventaire.push(objet("Cape", Emplacement::Armure, Bonus::default()));
+        h.equiper(0).unwrap();
+        assert!(h.retirer(Emplacement::Armure).is_ok());
+        assert!(h.equipement.armure.is_none());
+        assert_eq!(h.inventaire.len(), 1);
+        // Retirer un emplacement vide : erreur claire.
+        assert!(h.retirer(Emplacement::Armure).is_err());
+    }
+
+    #[test]
+    fn butin_ajoute_seulement_les_objets_connus() {
+        let mut h = Heros::par_defaut();
+        let catalogue = vec![objet("Cape", Emplacement::Armure, Bonus::default())];
+        let recus = h.recevoir_butin(&["Cape".to_string(), "Objet inconnu".to_string()], &catalogue);
+        assert_eq!(recus, vec!["Cape".to_string()]);
+        assert_eq!(h.inventaire.len(), 1);
+    }
+
+    #[test]
+    fn sauvegarde_et_chargement() {
+        let mut h = Heros::par_defaut();
+        h.points_carac = 1;
+        h.depenser_point(Caracteristique::Chance);
+        h.gagner_experience(130);
+        h.inventaire.push(objet(
+            "Anneau",
+            Emplacement::Bijou,
+            Bonus {
+                pm: 1,
+                ..Default::default()
+            },
+        ));
+        h.equiper(0).unwrap();
+
+        let chemin = "test_sauvegarde_heros.json";
+        h.sauvegarder(chemin).unwrap();
+        let relu = Heros::charger(chemin).unwrap();
+        assert_eq!(h, relu);
+        fs::remove_file(chemin).unwrap();
+    }
+
+    #[test]
+    fn charger_ou_creer_sans_fichier() {
+        let h = Heros::charger_ou_creer("fichier_qui_n_existe_pas.json");
+        assert_eq!(h, Heros::par_defaut());
+    }
+
+    #[test]
+    fn objets_livres_parsent() {
+        let objets = crate::donnees::charger_objets();
+        assert!(!objets.is_empty());
+        assert!(objets.iter().any(|o| o.nom == "Bâton noueux"));
+    }
+}

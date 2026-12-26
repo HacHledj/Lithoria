@@ -1,0 +1,461 @@
+//! Lithoria — règles d'une partie de combat (héros contre un monstre).
+//!
+//! Ce module ne fait AUCUN rendu : il ne connaît ni macroquad, ni la souris,
+//! ni le temps de frame. Il répond à des questions de règles :
+//! - « ce sort est-il lançable ici ? »,
+//! - « quels PV restent après ce coup ? »,
+//! - « que fait le monstre à son tour ? ».
+//!
+//! `main.rs` se contente de lui transmettre les clics et d'afficher l'état.
+
+use crate::combat::{Camp, EtatCombat};
+use crate::ia::calculer_tour_ia;
+use crate::pathfinding::{cases_atteignables, pathfinding_a_star};
+use crate::personnage::Heros;
+use crate::sort::{calculer_degats, cases_dans_zone, Caracteristique, Sort};
+use crate::{Contexte, Grille, Position};
+
+/// Temps d'attente de l'affichage pendant le tour du monstre (en secondes).
+pub const DELAI_TOUR_MONSTRE: f32 = 1.5;
+/// Message par défaut en mode jeu.
+pub const MESSAGE_JEU: &str =
+    "Mode JEU : Clic G = bouger | Clic D = sort | ESPACE = fin de tour | E = éditeur";
+
+/// L'état complet d'un combat : positions, PV, budget de tour, sort du héros.
+#[derive(Debug, Clone)]
+pub struct Partie {
+    /// Sort du héros.
+    pub sort: Sort,
+    /// Tous les sorts accordés par la classe du héros.
+    pub sorts: Vec<Sort>,
+    /// Budget de PA/PM et camp actif du camp actuellement à jouer.
+    pub etat: EtatCombat,
+    /// État de combat du héros (budget PA/PM propre au camp joueur).
+    pub etat_joueur: EtatCombat,
+    /// État de combat du monstre (budget PA/PM propre au camp monstre).
+    pub etat_monstre: EtatCombat,
+    pub pos_heros: Position,
+    pub pos_monstre: Position,
+    pub pv_heros: i32,
+    pub pv_monstre: i32,
+    /// Résistance du monstre (en %), issue des données.
+    pub resistance_monstre: u32,
+    /// Dégâts du coup de poing du monstre, issus des données.
+    pub degats_monstre: u32,
+    /// Budget PM du monstre, issu des données.
+    pub pm_monstre: u32,
+    /// PV maximum du héros, issus des données.
+    pub pv_heros_max: i32,
+    /// PV maximum du monstre, issus des données.
+    pub pv_monstre_max: i32,
+    /// Caractéristique du lanceur (ex. Intelligence), issue de la classe.
+    pub carac_lanceur: u32,
+    /// Niveau du lanceur, issu de la classe.
+    pub niveau_lanceur: u32,
+    /// Bonus de portée des sorts (+PO), issu de la classe.
+    pub po_bonus: u32,
+    /// Chemin courant du héros (affiché et parcouru pas à pas).
+    pub chemin: Vec<Position>,
+    /// Cases touchées par le dernier sort lancé.
+    pub zone_sort: Vec<Position>,
+    /// Message à afficher sous le HUD.
+    pub message: String,
+    /// Vrai dès qu'un camp est mort.
+    pub combat_termine: bool,
+    /// Vrai quand le monstre a déjà joué son tour.
+    pub monstre_a_joue: bool,
+}
+
+impl Partie {
+    /// Un combat neuf avec le héros de départ (fiche par défaut).
+    pub fn nouvelle() -> Self {
+        Self::avec_heros(&Heros::par_defaut())
+    }
+
+    /// Un combat neuf avec la fiche du héros : PV, PA, PM, PO, caractéristique
+    /// de dégâts, niveau et sorts viennent du héros (classe, niveau, points
+    /// de caractéristiques, équipement).
+    pub fn avec_heros(heros: &Heros) -> Self {
+        // Contenu piloté par les fichiers de données (avec repli embarqué).
+        let monstre = crate::donnees::monstre_par_defaut();
+        let stats = heros.stats();
+        let sorts_disponibles = crate::donnees::charger_sorts();
+        // Sorts accordés par la fiche du héros (résolus depuis les données).
+        let sorts_classe: Vec<Sort> = heros
+            .sorts
+            .iter()
+            .filter_map(|nom| sorts_disponibles.iter().find(|s| &s.nom == nom).cloned())
+            .collect();
+        let sorts = if sorts_classe.is_empty() {
+            sorts_disponibles.clone()
+        } else {
+            sorts_classe
+        };
+        let sort = sorts.first().cloned().unwrap_or_else(crate::sort::Sort::boule_de_feu);
+        let mut etat_joueur = EtatCombat::nouveau();
+        etat_joueur.pa_restants = stats.pa;
+        etat_joueur.pm_restants = stats.pm;
+        etat_joueur.pa_max = stats.pa;
+        etat_joueur.pm_max = stats.pm;
+        // État de combat propre au camp monstre (budget PA/PM du monstre).
+        let mut etat_monstre = EtatCombat::nouveau();
+        etat_monstre.camp_actif = Camp::Monstre;
+        etat_monstre.pa_restants = monstre.pa;
+        etat_monstre.pm_restants = monstre.pm;
+        etat_monstre.pa_max = monstre.pa;
+        etat_monstre.pm_max = monstre.pm;
+        Partie {
+            sort,
+            sorts,
+            etat: etat_joueur.clone(),
+            etat_joueur,
+            etat_monstre,
+            pos_heros: Position::nouveau(0, 0),
+            pos_monstre: Position::nouveau(3, 3),
+            pv_heros: stats.pv_max,
+            pv_monstre: monstre.pv_max,
+            resistance_monstre: monstre.resistance,
+            degats_monstre: monstre.degats_coup_de_poing,
+            pm_monstre: monstre.pm,
+            pv_heros_max: stats.pv_max,
+            pv_monstre_max: monstre.pv_max,
+            carac_lanceur: stats.caracteristiques.get(Caracteristique::Intelligence),
+            niveau_lanceur: heros.niveau,
+            po_bonus: stats.po,
+            chemin: Vec::new(),
+            zone_sort: Vec::new(),
+            message: MESSAGE_JEU.to_string(),
+            combat_termine: false,
+            monstre_a_joue: false,
+        }
+    }
+
+    /// Portée maximale effective du sort courant : portée du sort + bonus PO.
+    pub fn portee_max_effective(&self) -> u32 {
+        self.sort.portee_max + self.po_bonus
+    }
+
+    /// Texte de portée affiché dans le bandeau, ex. « 1 à 5 PO ».
+    pub fn texte_portee(&self) -> String {
+        format!("{} à {} PO", self.sort.portee_min, self.portee_max_effective())
+    }
+
+    /// Cases atteignables par le héros avec ses PM restants (zone bleue).
+    pub fn cases_de_deplacement(&self, carte: &Grille) -> Vec<Position> {
+        cases_atteignables(carte, &self.pos_heros, self.etat.pm_restants, &Contexte::Combat)
+    }
+
+    /// Recalcule le chemin vers `cible`. Retourne vrai si le héros doit marcher.
+    pub fn demander_deplacement(&mut self, carte: &Grille, cible: &Position) -> bool {
+        self.chemin =
+            pathfinding_a_star(carte, &self.pos_heros, cible, &Contexte::Combat).unwrap_or_default();
+        self.chemin.len() >= 2
+    }
+
+    /// Paie le pas `depuis -> vers` et déplace le héros si les PM suffisent.
+    /// Retourne faux (sans rien changer) si le pas est interdit ou trop cher.
+    pub fn avancer_sur(&mut self, carte: &Grille, depuis: &Position, vers: &Position) -> bool {
+        let cout = match carte.cout_deplacement(depuis, vers, &Contexte::Combat) {
+            Some(c) => c,
+            None => return false,
+        };
+        if self.etat.consommer_pm(cout) {
+            self.pos_heros = *vers;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Lance le sort du héros sur `vise`. Applique toutes les règles :
+    /// carte, PA, portée, zone, dégâts, mort du monstre.
+    pub fn lancer_sort(&mut self, carte: &Grille, vise: &Position) {
+        if !carte.est_dans(vise) {
+            self.message = "Clic hors de la carte !".to_string();
+            return;
+        }
+
+        if !self.etat.peut_lancer(&self.sort) {
+            self.message = "Pas assez de PA pour ce sort !".to_string();
+            self.zone_sort.clear();
+            return;
+        }
+
+        let dist = self.pos_heros.distance_chebyshev(vise) as u32;
+        if dist < self.sort.portee_min || dist > self.portee_max_effective() {
+            self.message = format!(
+                "Hors portée ({} cases, max {})",
+                dist,
+                self.portee_max_effective()
+            );
+            self.zone_sort.clear();
+            return;
+        }
+
+        self.etat.consommer_pa(self.sort.cout_pa);
+        self.zone_sort = cases_dans_zone(vise, &self.sort.forme, self.sort.taille_zone, carte);
+
+        if self.pv_monstre <= 0 {
+            self.message = "Le monstre est déjà vaincu.".to_string();
+            return;
+        }
+
+        if !self.zone_sort.contains(&self.pos_monstre) {
+            self.message = "Sort lancé, mais le monstre n'est pas dans la zone.".to_string();
+            return;
+        }
+
+        let degats = calculer_degats(
+            &self.sort,
+            self.carac_lanceur,
+            self.niveau_lanceur,
+            self.resistance_monstre,
+            false,
+        );
+        self.pv_monstre -= degats as i32;
+        self.message = format!(
+            "{} ! {} dégâts ({} PA / {} PM restants)",
+            self.sort.nom, degats, self.etat.pa_restants, self.etat.pm_restants
+        );
+
+        if self.pv_monstre <= 0 {
+            self.pv_monstre = 0;
+            self.message = "MONSTRE VAINCU !".to_string();
+            self.combat_termine = true;
+        }
+    }
+
+    /// Le joueur passe la main : le camp du monstre devient actif.
+    pub fn terminer_tour_joueur(&mut self) {
+        // Sauvegarde l'état du joueur, puis bascule sur l'état du monstre (régénéré).
+        self.etat_joueur = self.etat.clone();
+        self.etat = self.etat_monstre.clone();
+        self.etat.camp_actif = Camp::Monstre;
+        self.etat.pa_restants = self.etat.pa_max;
+        self.etat.pm_restants = self.etat.pm_max;
+        self.etat.num_tour = self.etat_joueur.num_tour;
+        self.message = "Tour du monstre...".to_string();
+        self.monstre_a_joue = false;
+    }
+
+    /// Le monstre joue une fois : il se rapproche et frappe si adjacent.
+    pub fn jouer_tour_monstre(&mut self, carte: &Grille) {
+        let tour = calculer_tour_ia(
+            carte,
+            &self.pos_monstre,
+            &self.pos_heros,
+            self.pm_monstre,
+            self.degats_monstre,
+        );
+        self.pos_monstre = tour.nouvelle_position;
+        self.pv_heros -= tour.degats_infliges as i32;
+        self.message = tour.message;
+        self.monstre_a_joue = true;
+
+        if self.pv_heros <= 0 {
+            self.pv_heros = 0;
+            self.message = "TU AS ÉTÉ VAINCU...".to_string();
+            self.combat_termine = true;
+        }
+    }
+
+    /// Clôt le tour du monstre et rend la main au joueur.
+    pub fn fin_tour_monstre(&mut self) {
+        self.etat_monstre = self.etat.clone();
+        self.etat = self.etat_joueur.clone();
+        self.etat.camp_actif = Camp::Joueur;
+        self.etat.pa_restants = self.etat.pa_max;
+        self.etat.pm_restants = self.etat.pm_max;
+        self.etat.num_tour += 1;
+        self.message = format!("Tour {} — à toi de jouer !", self.etat.num_tour);
+        self.monstre_a_joue = false;
+    }
+
+    /// Remet le combat à zéro (touche R).
+    pub fn recommencer(&mut self) {
+        *self = Partie::nouvelle();
+        self.message = "Nouveau combat !".to_string();
+    }
+
+    /// Prépare un combat avec la fiche du héros et des positions de départ
+    /// données (boucle exploration → combat).
+    pub fn demarrer_combat(&mut self, heros: &Heros, pos_heros: Position, pos_monstre: Position) {
+        *self = Self::avec_heros(heros);
+        self.pos_heros = pos_heros;
+        self.pos_monstre = pos_monstre;
+    }
+}
+
+// ============================================================
+//  TESTS UNITAIRES
+// ============================================================
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::TypeCase;
+
+    fn carte_6x6() -> Grille {
+        Grille::nouvelle(6, 6, TypeCase::Herbe)
+    }
+
+    #[test]
+    fn etat_initial() {
+        let p = Partie::nouvelle();
+        assert_eq!(p.pv_heros, p.pv_heros_max);
+        assert_eq!(p.pv_monstre, p.pv_monstre_max);
+        assert!(!p.combat_termine);
+    }
+
+    #[test]
+    fn avancer_sur_consomme_les_pm() {
+        let carte = carte_6x6();
+        let mut p = Partie::nouvelle();
+        let pm_avant = p.etat.pm_restants;
+        assert!(p.avancer_sur(&carte, &Position::nouveau(0, 0), &Position::nouveau(1, 0)));
+        assert_eq!(p.pos_heros, Position::nouveau(1, 0));
+        assert_eq!(p.etat.pm_restants, pm_avant - 1);
+    }
+
+    #[test]
+    fn avancer_sur_refuse_sans_pm() {
+        let carte = carte_6x6();
+        let mut p = Partie::nouvelle();
+        p.etat.pm_restants = 1;
+        // Une diagonale coûte 2 PM : refusée après paiement.
+        assert!(!p.avancer_sur(&carte, &Position::nouveau(0, 0), &Position::nouveau(1, 1)));
+        assert_eq!(p.pos_heros, Position::nouveau(0, 0));
+        assert_eq!(p.etat.pm_restants, 1);
+    }
+
+    #[test]
+    fn sort_hors_carte_ne_coute_rien() {
+        let carte = carte_6x6();
+        let mut p = Partie::nouvelle();
+        let pa_avant = p.etat.pa_restants;
+        p.lancer_sort(&carte, &Position::nouveau(9, 9));
+        assert_eq!(p.message, "Clic hors de la carte !");
+        assert_eq!(p.etat.pa_restants, pa_avant);
+    }
+
+    #[test]
+    fn sort_sans_pa_refuse() {
+        let carte = carte_6x6();
+        let mut p = Partie::nouvelle();
+        p.etat.pa_restants = 2; // le sort coûte 3 PA
+        p.lancer_sort(&carte, &Position::nouveau(3, 3));
+        assert_eq!(p.message, "Pas assez de PA pour ce sort !");
+    }
+
+    #[test]
+    fn sort_hors_portee_refuse_sans_payer() {
+        let carte = carte_6x6();
+        let mut p = Partie::nouvelle();
+        p.po_bonus = 0;
+        let pa_avant = p.etat.pa_restants;
+        p.lancer_sort(&carte, &Position::nouveau(5, 5)); // distance 5, max 4
+        assert!(p.message.starts_with("Hors portée"));
+        assert_eq!(p.etat.pa_restants, pa_avant);
+    }
+
+    #[test]
+    fn bonus_po_augmente_la_portee_max() {
+        let carte = carte_6x6();
+        let mut p = Partie::nouvelle();
+        p.po_bonus = 1;
+        p.pos_monstre = Position::nouveau(5, 5);
+        // Distance 5 : hors portée sans bonus, atteignable avec +1 PO.
+        p.lancer_sort(&carte, &Position::nouveau(5, 5));
+        // 5 + 3 + 0 (niveau 1) = 8 bruts, 25 % de résistance -> 6.
+        assert_eq!(p.pv_monstre, p.pv_monstre_max - 6);
+        assert_eq!(p.etat.pa_restants, 9);
+    }
+
+    #[test]
+    fn texte_portee_avec_et_sans_bonus() {
+        let mut p = Partie::nouvelle();
+        p.po_bonus = 0;
+        assert_eq!(p.texte_portee(), "1 à 4 PO");
+        p.po_bonus = 2;
+        assert_eq!(p.texte_portee(), "1 à 6 PO");
+    }
+
+    #[test]
+    fn sort_sur_le_monstre_inflige_des_degats() {
+        let carte = carte_6x6();
+        let mut p = Partie::nouvelle();
+        p.lancer_sort(&carte, &Position::nouveau(3, 3));
+        // 5 + 3 + 0 = 8 bruts, 25 % de résistance -> 6.
+        assert_eq!(p.pv_monstre, p.pv_monstre_max - 6);
+        assert_eq!(p.etat.pa_restants, 9);
+        assert!(!p.combat_termine);
+    }
+
+    #[test]
+    fn sort_hors_zone_consomme_les_pa_quand_meme() {
+        let carte = carte_6x6();
+        let mut p = Partie::nouvelle();
+        p.lancer_sort(&carte, &Position::nouveau(1, 1)); // loin du monstre
+        assert_eq!(p.message, "Sort lancé, mais le monstre n'est pas dans la zone.");
+        assert_eq!(p.pv_monstre, p.pv_monstre_max);
+        assert_eq!(p.etat.pa_restants, 9);
+    }
+
+    #[test]
+    fn monstre_tue_termine_le_combat() {
+        let carte = carte_6x6();
+        let mut p = Partie::nouvelle();
+        p.pv_monstre = 1;
+        p.lancer_sort(&carte, &Position::nouveau(3, 3));
+        assert_eq!(p.pv_monstre, 0);
+        assert_eq!(p.message, "MONSTRE VAINCU !");
+        assert!(p.combat_termine);
+    }
+
+    #[test]
+    fn tour_monstre_adjacent_blesse_le_heros() {
+        let carte = carte_6x6();
+        let mut p = Partie::nouvelle();
+        p.pos_monstre = Position::nouveau(1, 0);
+        p.terminer_tour_joueur();
+        p.jouer_tour_monstre(&carte);
+        assert_eq!(p.pv_heros, p.pv_heros_max - 8);
+        assert!(p.monstre_a_joue);
+    }
+
+    #[test]
+    fn mort_du_heros_termine_le_combat() {
+        let carte = carte_6x6();
+        let mut p = Partie::nouvelle();
+        p.pos_monstre = Position::nouveau(1, 0);
+        p.pv_heros = 5;
+        p.terminer_tour_joueur();
+        p.jouer_tour_monstre(&carte);
+        assert_eq!(p.pv_heros, 0);
+        assert!(p.combat_termine);
+        assert_eq!(p.message, "TU AS ÉTÉ VAINCU...");
+    }
+
+    #[test]
+    fn fin_tour_monstre_rend_la_main() {
+        let mut p = Partie::nouvelle();
+        p.terminer_tour_joueur();
+        p.fin_tour_monstre();
+        assert!(p.etat.est_tour_joueur());
+        assert_eq!(p.etat.num_tour, 2);
+        assert!(!p.monstre_a_joue);
+    }
+
+    #[test]
+    fn recommencer_remet_tout_a_zero() {
+        let mut p = Partie::nouvelle();
+        p.pv_heros = 3;
+        p.pv_monstre = 2;
+        p.combat_termine = true;
+        p.recommencer();
+        assert_eq!(p.pv_heros, p.pv_heros_max);
+        assert_eq!(p.pv_monstre, p.pv_monstre_max);
+        assert!(!p.combat_termine);
+        assert_eq!(p.etat.num_tour, 1);
+        assert_eq!(p.message, "Nouveau combat !");
+    }
+}

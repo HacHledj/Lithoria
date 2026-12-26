@@ -121,11 +121,10 @@ pub fn pathfinding_a_star(
             return Some(reconstruire_chemin(&parents, i_de, i_ar, grille.largeur));
         }
 
-        if let Some(meilleur_g) = distances[i_courant] {
-            if courant.g > meilleur_g {
+        if let Some(meilleur_g) = distances[i_courant]
+            && courant.g > meilleur_g {
                 continue;
             }
-        }
 
         for &(dx, dy) in VOISINS.iter() {
             let voisin =
@@ -215,11 +214,10 @@ pub fn cases_atteignables(
 
     while let Some(Reverse((cout_actuel, pos))) = file.pop() {
         // Si on a déjà trouvé un meilleur chemin pour cette case, on ignore.
-        if let Some(&meilleur) = couts.get(&pos) {
-            if cout_actuel > meilleur {
+        if let Some(&meilleur) = couts.get(&pos)
+            && cout_actuel > meilleur {
                 continue;
             }
-        }
 
         // On explore les 8 voisins.
         for &(dx, dy) in VOISINS.iter() {
@@ -232,7 +230,7 @@ pub fn cases_atteignables(
                 if nouveau_cout <= pm_max {
                     let est_meilleur = couts
                         .get(&voisin)
-                        .map_or(true, |&c| nouveau_cout < c);
+                        .is_none_or(|&c| nouveau_cout < c);
                     
                     if est_meilleur {
                         couts.insert(voisin, nouveau_cout);

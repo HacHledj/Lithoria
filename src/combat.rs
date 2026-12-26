@@ -98,7 +98,7 @@ mod tests {
 
     fn sort_cout_3pa() -> Sort {
         Sort {
-            nom: "Test",
+            nom: "Test".to_string(),
             cout_pa: 3,
             portee_min: 1,
             portee_max: 4,

@@ -1,0 +1,17 @@
+{
+  "largeur": 8,
+  "hauteur": 8,
+  "cases": [
+    "Herbe","Herbe","Herbe","Herbe","Herbe","Herbe","Herbe","Herbe",
+    "Herbe","Eau","Eau","Herbe","Herbe","Herbe","Herbe","Herbe",
+    "Herbe","Eau","Eau","Herbe","Herbe","Mur","Mur","Herbe",
+    "Herbe","Herbe","Herbe","Herbe","Herbe","Mur","Mur","Herbe",
+    "Herbe","Herbe","Herbe","Herbe","Herbe","Herbe","Herbe","Herbe",
+    "Herbe","Herbe","Menhir","Herbe","Herbe","Herbe","Herbe","Herbe",
+    "Herbe","Herbe","Herbe","Herbe","Herbe","Herbe","Herbe","Herbe",
+    "Herbe","Herbe","Herbe","Herbe","Herbe","Herbe","Herbe","Menhir"
+  ],
+  "sorties": [
+    {"x": 7, "y": 7, "destination": "data/map_depart.json", "spawn_x": 1, "spawn_y": 0}
+  ]
+}

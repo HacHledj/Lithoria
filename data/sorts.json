@@ -1,0 +1,12 @@
+[
+  {
+    "nom": "Boule de Feu",
+    "cout_pa": 3,
+    "portee_min": 1,
+    "portee_max": 4,
+    "forme": "Croix",
+    "taille_zone": 1,
+    "degats_base": 5,
+    "caracteristique": "Intelligence"
+  }
+]

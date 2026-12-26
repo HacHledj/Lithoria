@@ -11,7 +11,7 @@
 use crate::{Contexte, Grille, Position};
 
 /// Les 6 caractéristiques du GDD.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Caracteristique {
     Force,
     Agilite,
@@ -22,7 +22,7 @@ pub enum Caracteristique {
 }
 
 /// La forme de la zone d'effet d'un sort.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum FormeZone {
     Mono,
     Croix,
@@ -31,9 +31,9 @@ pub enum FormeZone {
 }
 
 /// Un sort du jeu.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Sort {
-    pub nom: &'static str,
+    pub nom: String,
     pub cout_pa: u32,
     pub portee_min: u32,
     pub portee_max: u32,
@@ -41,6 +41,22 @@ pub struct Sort {
     pub taille_zone: u32,
     pub degats_base: u32,
     pub caracteristique: Caracteristique,
+}
+
+impl Sort {
+    /// Le sort de départ du héros (données du GDD).
+    pub fn boule_de_feu() -> Self {
+        Sort {
+            nom: "Boule de Feu".to_string(),
+            cout_pa: 3,
+            portee_min: 1,
+            portee_max: 4,
+            forme: FormeZone::Croix,
+            taille_zone: 1,
+            degats_base: 5,
+            caracteristique: Caracteristique::Intelligence,
+        }
+    }
 }
 
 /// Retourne TOUTES les cases touchées par la zone d'effet centrée sur
@@ -59,7 +75,7 @@ pub fn cases_dans_zone(
         if grille.est_dans(&p)
             && grille
                 .case(&p)
-                .map_or(false, |ty| ty.est_praticable_dans(&Contexte::Combat))
+                .is_some_and(|ty| ty.est_praticable_dans(&Contexte::Combat))
         {
             cases.push(p);
         }
@@ -104,12 +120,12 @@ pub fn degats_bruts(d_base: u32, carac: u32, niveau: u32) -> u32 {
 
 /// Application de la résistance r (en %) : ⌈d × (1 − r/100)⌉ en arithmétique entière.
 pub fn appliquer_resistance(d: u32, r: u32) -> u32 {
-    (d * (100 - r) + 99) / 100
+    (d * (100 - r)).div_ceil(100)
 }
 
 /// Application du coup critique (×1,5) : ⌈d × 1,5⌉ = ⌈3d/2⌉ en arithmétique entière.
 pub fn appliquer_critique(d: u32) -> u32 {
-    (3 * d + 1) / 2
+    (3 * d).div_ceil(2)
 }
 
 /// Chaîne complète : dégâts bruts → résistance → (critique éventuel).
@@ -240,7 +256,7 @@ mod tests {
     #[test]
     fn chaine_complete_sans_critique() {
         let s = Sort {
-            nom: "Boule de Feu",
+            nom: "Boule de Feu".to_string(),
             cout_pa: 3,
             portee_min: 1,
             portee_max: 4,
@@ -255,7 +271,7 @@ mod tests {
     #[test]
     fn chaine_complete_avec_critique() {
         let s = Sort {
-            nom: "Boule de Feu",
+            nom: "Boule de Feu".to_string(),
             cout_pa: 3,
             portee_min: 1,
             portee_max: 4,

@@ -11,12 +11,18 @@
 /// On utilise `i32` (entiers signés) pour pouvoir calculer des distances
 /// avec `abs()` sans risque, et autoriser des coordonnées négatives si
 /// un jour une map dépasse le coin (0,0).
-
 pub mod pathfinding;
 pub mod sort;
 pub mod combat;
 pub mod ia;
 pub mod editeur;
+pub mod donnees;
+pub mod partie;
+pub mod personnage;
+pub mod moteur3d;
+pub mod reseau;
+pub mod serveur;
+pub mod client;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub struct Position {
@@ -101,6 +107,16 @@ pub enum Contexte {
     Combat,
 }
 
+/// Une sortie de carte : case qui mène à une autre carte.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct Sortie {
+    pub x: i32,
+    pub y: i32,
+    pub destination: String,
+    pub spawn_x: i32,
+    pub spawn_y: i32,
+}
+
 /// Une carte rectangulaire composée de cases.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Grille {
@@ -109,6 +125,9 @@ pub struct Grille {
     /// Stockée en tableau plat : index = y * largeur + x.
     /// (Plus simple et plus rapide qu'un Vec<Vec<...>>.)
     cases: Vec<TypeCase>,
+    /// Sorties de la carte (positions qui mènent à une autre carte).
+    #[serde(default)]
+    pub sorties: Vec<Sortie>,
 }
 
 impl Grille {
@@ -118,6 +137,7 @@ impl Grille {
             largeur,
             hauteur,
             cases: vec![defaut; largeur * hauteur],
+            sorties: Vec::new(),
         }
     }
 
@@ -127,6 +147,40 @@ impl Grille {
             && pos.y >= 0
             && (pos.x as usize) < self.largeur
             && (pos.y as usize) < self.hauteur
+    }
+
+    /// Retourne la sortie située sur la case, le cas échéant.
+    pub fn sortie_a(&self, pos: &Position) -> Option<&Sortie> {
+        self.sorties.iter().find(|s| s.x == pos.x && s.y == pos.y)
+    }
+
+    /// Si `pos` est une sortie, retourne la carte de destination et la
+    /// position d'apparition. Sinon `None`.
+    pub fn transition_sortie(&self, pos: &Position) -> Option<(String, Position)> {
+        self.sortie_a(pos)
+            .map(|s| (s.destination.clone(), Position::nouveau(s.spawn_x, s.spawn_y)))
+    }
+
+    /// Choisit une case sûre pour faire apparaître le monstre : on évite
+    /// toute sortie (sinon le monstre se téléporterait en changeant de carte)
+    /// et on préfère une case d'herbe. Recherche depuis le coin bas-droit.
+    pub fn position_spawn_monstre(&self) -> Position {
+        let mut repli: Option<Position> = None;
+        for y in (0..self.hauteur as i32).rev() {
+            for x in (0..self.largeur as i32).rev() {
+                let pos = Position::nouveau(x, y);
+                if self.sortie_a(&pos).is_some() {
+                    continue;
+                }
+                if repli.is_none() {
+                    repli = Some(pos);
+                }
+                if self.case(&pos) == Some(TypeCase::Herbe) {
+                    return pos;
+                }
+            }
+        }
+        repli.unwrap_or_else(|| Position::nouveau(0, 0))
     }
 
     /// Retourne le type de la case, ou `None` si hors grille.

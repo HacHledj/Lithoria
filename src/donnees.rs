@@ -1,0 +1,243 @@
+//! Lithoria — contenu piloté par des fichiers de données (JSON).
+//!
+//! Les sorts, monstres et classes vivent dans `data/*.json`. Au démarrage on
+//! lit ces fichiers (surcharge possible) ; si un fichier manque, on utilise
+//! la copie embarquée (`include_str!`) pour garder un binaire autonome.
+
+use crate::sort::Sort;
+use serde::{Deserialize, Serialize};
+use std::fs;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Monstre {
+    pub nom: String,
+    pub pv_max: i32,
+    pub pa: u32,
+    pub pm: u32,
+    pub degats_coup_de_poing: u32,
+    pub resistance: u32,
+    /// Expérience donnée à la victoire.
+    #[serde(default)]
+    pub experience: u32,
+    /// Noms des objets que le monstre peut laisser (voir `objets.json`).
+    #[serde(default)]
+    pub butin: Vec<String>,
+}
+
+/// Emplacement d'équipement d'un objet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Emplacement {
+    Arme,
+    Armure,
+    Bijou,
+}
+
+impl Emplacement {
+    /// Nom affiché de l'emplacement.
+    pub fn nom(&self) -> &'static str {
+        match self {
+            Emplacement::Arme => "Arme",
+            Emplacement::Armure => "Armure",
+            Emplacement::Bijou => "Bijou",
+        }
+    }
+}
+
+/// Bonus apportés par un objet équipé (tous à zéro par défaut).
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Bonus {
+    #[serde(default)]
+    pub pv: i32,
+    #[serde(default)]
+    pub pa: i32,
+    #[serde(default)]
+    pub pm: i32,
+    #[serde(default)]
+    pub po: i32,
+    #[serde(default)]
+    pub force: i32,
+    #[serde(default)]
+    pub agilite: i32,
+    #[serde(default)]
+    pub intelligence: i32,
+    #[serde(default)]
+    pub chance: i32,
+    #[serde(default)]
+    pub vitalite: i32,
+    #[serde(default)]
+    pub sagesse: i32,
+}
+
+impl Bonus {
+    /// Ajoute un autre bonus à celui-ci (somme des objets équipés).
+    pub fn cumuler(&mut self, autre: &Bonus) {
+        self.pv += autre.pv;
+        self.pa += autre.pa;
+        self.pm += autre.pm;
+        self.po += autre.po;
+        self.force += autre.force;
+        self.agilite += autre.agilite;
+        self.intelligence += autre.intelligence;
+        self.chance += autre.chance;
+        self.vitalite += autre.vitalite;
+        self.sagesse += autre.sagesse;
+    }
+
+    /// Texte lisible du bonus, ex. « +1 PO, +2 Intelligence ».
+    pub fn texte(&self) -> String {
+        let liste = [
+            ("PV", self.pv),
+            ("PA", self.pa),
+            ("PM", self.pm),
+            ("PO", self.po),
+            ("Force", self.force),
+            ("Agilité", self.agilite),
+            ("Intelligence", self.intelligence),
+            ("Chance", self.chance),
+            ("Vitalité", self.vitalite),
+            ("Sagesse", self.sagesse),
+        ];
+        let parts: Vec<String> = liste
+            .iter()
+            .filter(|(_, v)| *v != 0)
+            .map(|(nom, v)| format!("{:+} {}", v, nom))
+            .collect();
+        if parts.is_empty() {
+            "aucun bonus".to_string()
+        } else {
+            parts.join(", ")
+        }
+    }
+}
+
+/// Un objet du jeu (équipable).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Objet {
+    pub nom: String,
+    pub emplacement: Emplacement,
+    #[serde(default)]
+    pub bonus: Bonus,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Classe {
+    pub nom: String,
+    pub pv_max: i32,
+    pub pa: u32,
+    pub pm: u32,
+    #[serde(default = "carac_defaut")]
+    pub carac: u32,
+    #[serde(default = "niveau_defaut")]
+    pub niveau: u32,
+    /// Bonus de portée des sorts (+PO).
+    #[serde(default = "po_defaut")]
+    pub po: u32,
+    pub sorts: Vec<String>,
+}
+
+fn carac_defaut() -> u32 {
+    30
+}
+fn niveau_defaut() -> u32 {
+    20
+}
+fn po_defaut() -> u32 {
+    0
+}
+
+fn lire_ou_defaut(chemin: &str, defaut: &str) -> String {
+    fs::read_to_string(chemin).unwrap_or_else(|_| defaut.to_string())
+}
+
+pub fn charger_sorts() -> Vec<Sort> {
+    let json = lire_ou_defaut("data/sorts.json", include_str!("../data/sorts.json"));
+    serde_json::from_str(&json).unwrap_or_else(|_| vec![Sort::boule_de_feu()])
+}
+
+pub fn charger_monstres() -> Vec<Monstre> {
+    let json = lire_ou_defaut("data/monstres.json", include_str!("../data/monstres.json"));
+    serde_json::from_str(&json).unwrap_or_default()
+}
+
+/// Charge les objets de `data/objets.json` (repli : liste embarquée).
+pub fn charger_objets() -> Vec<Objet> {
+    let json = lire_ou_defaut("data/objets.json", include_str!("../data/objets.json"));
+    serde_json::from_str(&json).unwrap_or_default()
+}
+
+pub fn charger_classes() -> Vec<Classe> {
+    let json = lire_ou_defaut("data/classes.json", include_str!("../data/classes.json"));
+    serde_json::from_str(&json).unwrap_or_default()
+}
+
+pub fn sort_par_defaut() -> Sort {
+    charger_sorts().into_iter().next().unwrap_or_else(Sort::boule_de_feu)
+}
+
+pub fn monstre_par_defaut() -> Monstre {
+    charger_monstres().into_iter().next().unwrap_or(Monstre {
+        nom: "Monstre".to_string(),
+        pv_max: 100,
+        pa: 12,
+        pm: 6,
+        degats_coup_de_poing: 8,
+        resistance: 25,
+        experience: 60,
+        butin: Vec::new(),
+    })
+}
+
+pub fn classe_par_defaut() -> Classe {
+    charger_classes().into_iter().next().unwrap_or(Classe {
+        nom: "Héros".to_string(),
+        pv_max: 100,
+        pa: 12,
+        pm: 6,
+        carac: 30,
+        niveau: 20,
+        po: 0,
+        sorts: vec![],
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sorts_charges() {
+        let sorts = charger_sorts();
+        assert!(!sorts.is_empty());
+        assert_eq!(sorts[0].nom, "Boule de Feu");
+    }
+
+    #[test]
+    fn monstres_charges() {
+        let monstres = charger_monstres();
+        assert!(!monstres.is_empty());
+    }
+
+    #[test]
+    fn classes_chargees() {
+        let classes = charger_classes();
+        assert!(!classes.is_empty());
+    }
+
+    #[test]
+    fn fichiers_livres_parsent() {
+        // Sorts
+        let sorts = charger_sorts();
+        assert!(sorts.iter().any(|s| s.nom == "Boule de Feu"));
+        // Monstres
+        let monstres = charger_monstres();
+        assert!(!monstres.is_empty());
+        assert!(monstres.iter().all(|m| m.pv_max > 0));
+        // Classes
+        let classes = charger_classes();
+        assert!(!classes.is_empty());
+        assert!(classes.iter().all(|c| c.pa > 0 && c.pm > 0));
+        // Carte de départ
+        let carte = crate::editeur::charger_map("data/map_depart.json").expect("map_depart.json");
+        assert!(carte.largeur > 0 && carte.hauteur > 0);
+    }
+}

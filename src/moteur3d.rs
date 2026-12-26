@@ -1,0 +1,534 @@
+// Moteur 3D maison (etape 5) : fenetre winit + rendu wgpu.
+// Cubes 3D avec tampon de profondeur + interface 2D (rectangles, texte) en superposition.
+
+use crate::TypeCase;
+use fontdue::{Font, FontSettings};
+use glam::{Mat4, Vec3};
+use std::collections::HashMap;
+use std::sync::Arc;
+use wgpu::util::DeviceExt;
+use winit::window::Window;
+
+#[repr(C)]
+#[derive(Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
+struct Vertex {
+    position: [f32; 3],
+}
+
+#[repr(C)]
+#[derive(Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
+struct Uniforms {
+    mvp: [[f32; 4]; 4],
+    color: [f32; 3],
+    _pad: f32,
+}
+
+#[repr(C)]
+#[derive(Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
+struct UiVertex {
+    pos: [f32; 2],
+    color: [f32; 4],
+    uv: [f32; 2],
+}
+
+#[repr(C)]
+#[derive(Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
+struct UiUniforms {
+    proj: [[f32; 4]; 4],
+}
+
+const SHADER: &str = r#"
+struct Uniforms {
+    mvp: mat4x4<f32>,
+    color: vec3<f32>,
+    _pad: f32,
+};
+@group(0) @binding(0)
+var<storage, read> u: Uniforms;
+
+struct VertexInput { @location(0) position: vec3<f32>, };
+struct VertexOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) color: vec3<f32>,
+};
+@vertex
+fn vs_main(model: VertexInput) -> VertexOutput {
+    var out: VertexOutput;
+    out.clip_position = u.mvp * vec4<f32>(model.position, 1.0);
+    out.color = u.color;
+    return out;
+}
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    return vec4<f32>(in.color, 1.0);
+}
+"#;
+
+const UI_SHADER: &str = r#"
+struct UiUniforms { proj: mat4x4<f32>, };
+@group(0) @binding(0) var<uniform> u: UiUniforms;
+@group(1) @binding(0) var t: texture_2d<f32>;
+@group(1) @binding(1) var s: sampler;
+
+struct In {
+    @location(0) pos: vec2<f32>,
+    @location(1) color: vec4<f32>,
+    @location(2) uv: vec2<f32>,
+};
+struct Out {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) color: vec4<f32>,
+    @location(1) uv: vec2<f32>,
+};
+@vertex
+fn vs(in: In) -> Out {
+    var out: Out;
+    out.clip = u.proj * vec4<f32>(in.pos, 0.0, 1.0);
+    out.color = in.color;
+    out.uv = in.uv;
+    return out;
+}
+@fragment
+fn fs(in: Out) -> @location(0) vec4<f32> {
+    let a = textureSample(t, s, in.uv).r;
+    return vec4<f32>(in.color.rgb, in.color.a * a);
+}
+"#;
+
+const CUBE_VERTICES: &[Vertex] = &[
+    Vertex { position: [-0.5, -0.5, -0.5] },
+    Vertex { position: [0.5, -0.5, -0.5] },
+    Vertex { position: [0.5, 0.5, -0.5] },
+    Vertex { position: [-0.5, 0.5, -0.5] },
+    Vertex { position: [-0.5, -0.5, 0.5] },
+    Vertex { position: [0.5, -0.5, 0.5] },
+    Vertex { position: [0.5, 0.5, 0.5] },
+    Vertex { position: [-0.5, 0.5, 0.5] },
+];
+const CUBE_INDICES: &[u16] = &[
+    0, 1, 2, 2, 3, 0, 4, 5, 6, 6, 7, 4, 0, 4, 7, 7, 3, 0, 1, 5, 6, 6, 2, 1, 3, 7, 6, 6, 2, 3, 0, 4, 5, 5, 1, 0,
+];
+
+const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+const ATLAS_SIZE: u32 = 1024;
+
+#[derive(Clone, Copy)]
+struct Glyph {
+    uv_min: [f32; 2],
+    uv_max: [f32; 2],
+    width: i32,
+    height: i32,
+    advance: f32,
+    xmin: i32,
+    ymin: i32,
+}
+
+pub struct Camera3D {
+    pub position: Vec3,
+    pub target: Vec3,
+    pub up: Vec3,
+    pub fov_y: f32,
+    pub aspect: f32,
+    pub near: f32,
+    pub far: f32,
+}
+impl Camera3D {
+    pub fn new(aspect: f32) -> Self {
+        Self { position: Vec3::new(0.0, 8.0, 8.0), target: Vec3::ZERO, up: Vec3::Y, fov_y: 45.0_f32.to_radians(), aspect, near: 0.1, far: 200.0 }
+    }
+    pub fn view_proj(&self) -> Mat4 {
+        Mat4::perspective_rh(self.fov_y, self.aspect, self.near, self.far) * Mat4::look_at_rh(self.position, self.target, self.up)
+    }
+}
+
+pub struct Moteur3D {
+    pub window: Arc<Window>,
+    surface: wgpu::Surface<'static>,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    config: wgpu::SurfaceConfiguration,
+    render_pipeline: wgpu::RenderPipeline,
+    cube_vertex_buffer: wgpu::Buffer,
+    cube_index_buffer: wgpu::Buffer,
+    uniform_buffer: wgpu::Buffer,
+    bind_group: wgpu::BindGroup,
+    cube_uniform_cursor: u32,
+    pub size: winit::dpi::PhysicalSize<u32>,
+    depth_texture: wgpu::Texture,
+    depth_view: wgpu::TextureView,
+    pub camera: Camera3D,
+    // UI
+    font: Option<Font>,
+    atlas_texture: wgpu::Texture,
+    atlas_data: Vec<u8>,
+    atlas_cursor_x: u32,
+    atlas_cursor_y: u32,
+    atlas_row_height: u32,
+    glyphs: HashMap<(char, u32), Glyph>,
+    ui_pipeline: wgpu::RenderPipeline,
+    ui_uniform_buffer: wgpu::Buffer,
+    ui_bind_group_atlas: wgpu::BindGroup,
+    ui_bind_group_white: wgpu::BindGroup,
+    ui_uniform_bind_group: wgpu::BindGroup,
+    ui_vertices: Vec<UiVertex>,
+    ui_draws: Vec<(u32, u32, usize)>, // start, count, bg index
+}
+
+impl Moteur3D {
+    pub async fn nouveau(window: Arc<Window>) -> Self {
+        let size = window.inner_size();
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::all(),
+            flags: wgpu::InstanceFlags::default(),
+            backend_options: wgpu::BackendOptions::default(),
+            display: None,
+            memory_budget_thresholds: Default::default(),
+        });
+        let surface = instance.create_surface(window.clone()).unwrap();
+        let adapter = instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::default(),
+            compatible_surface: Some(&surface),
+            force_fallback_adapter: false,
+            apply_limit_buckets: false,
+        }).await.unwrap();
+        let (device, queue) = adapter.request_device(&wgpu::DeviceDescriptor::default()).await.unwrap();
+
+        let surface_caps = surface.get_capabilities(&adapter);
+        let surface_format = surface_caps.formats[0];
+        let config = wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format: surface_format,
+            width: size.width.max(1),
+            height: size.height.max(1),
+            present_mode: surface_caps.present_modes[0],
+            alpha_mode: surface_caps.alpha_modes[0],
+            view_formats: vec![],
+            desired_maximum_frame_latency: 2,
+            color_space: wgpu::SurfaceColorSpace::Srgb,
+        };
+        surface.configure(&device, &config);
+
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("Shader3D"), source: wgpu::ShaderSource::Wgsl(SHADER.into()) });
+
+        let cube_vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("Cube VB"), contents: bytemuck::cast_slice(CUBE_VERTICES), usage: wgpu::BufferUsages::VERTEX });
+        let cube_index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("Cube IB"), contents: bytemuck::cast_slice(CUBE_INDICES), usage: wgpu::BufferUsages::INDEX });
+        let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor { label: Some("Uniform"), size: 256 * 8192, usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+
+        let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            entries: &[wgpu::BindGroupLayoutEntry { binding: 0, visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: true }, has_dynamic_offset: true, min_binding_size: Some(std::num::NonZeroU64::new(std::mem::size_of::<Uniforms>() as u64).unwrap()) }, count: None }],
+            label: Some("bgl"),
+        });
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor { layout: &bind_group_layout, entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &uniform_buffer, offset: 0, size: Some(std::num::NonZeroU64::new(std::mem::size_of::<Uniforms>() as u64).unwrap()) }) }], label: Some("bg") });
+
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("pl"), bind_group_layouts: &[Some(&bind_group_layout)], immediate_size: 0 });
+        let render_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("pipeline"), layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs_main"), buffers: &[Some(wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<Vertex>() as wgpu::BufferAddress, step_mode: wgpu::VertexStepMode::Vertex, attributes: &[wgpu::VertexAttribute { offset: 0, shader_location: 0, format: wgpu::VertexFormat::Float32x3 }] })], compilation_options: Default::default() },
+            fragment: Some(wgpu::FragmentState { module: &shader, entry_point: Some("fs_main"), targets: &[Some(wgpu::ColorTargetState { format: surface_format, blend: Some(wgpu::BlendState::REPLACE), write_mask: wgpu::ColorWrites::ALL })], compilation_options: Default::default() }),
+            primitive: wgpu::PrimitiveState { topology: wgpu::PrimitiveTopology::TriangleList, strip_index_format: None, front_face: wgpu::FrontFace::Ccw, cull_mode: None, polygon_mode: wgpu::PolygonMode::Fill, unclipped_depth: false, conservative: false },
+            depth_stencil: Some(wgpu::DepthStencilState { format: DEPTH_FORMAT, depth_write_enabled: Some(true), depth_compare: Some(wgpu::CompareFunction::LessEqual), stencil: wgpu::StencilState::default(), bias: wgpu::DepthBiasState::default() }),
+            multisample: wgpu::MultisampleState { count: 1, mask: !0, alpha_to_coverage_enabled: false },
+            multiview_mask: None, cache: None,
+        });
+
+        let camera = Camera3D::new(size.width as f32 / size.height as f32);
+
+        // Depth texture
+        let depth_texture = device.create_texture(&wgpu::TextureDescriptor {
+            size: wgpu::Extent3d { width: size.width.max(1), height: size.height.max(1), depth_or_array_layers: 1 },
+            mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2, format: DEPTH_FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT, label: Some("depth"), view_formats: &[], texture_binding_view_dimension: None,
+        });
+        let depth_view = depth_texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+        // Font
+        let font = std::fs::read("C:/Windows/Fonts/arial.ttf").ok().and_then(|b| Font::from_bytes(b, FontSettings::default()).ok());
+
+        // Atlas texture (R8Unorm)
+        let atlas_texture = device.create_texture(&wgpu::TextureDescriptor {
+            size: wgpu::Extent3d { width: ATLAS_SIZE, height: ATLAS_SIZE, depth_or_array_layers: 1 },
+            mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2, format: wgpu::TextureFormat::R8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST, label: Some("atlas"), view_formats: &[], texture_binding_view_dimension: None,
+        });
+        let atlas_view = atlas_texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let atlas_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            address_mode_u: wgpu::AddressMode::ClampToEdge, address_mode_v: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Linear, min_filter: wgpu::FilterMode::Linear, ..Default::default()
+        });
+
+        // White texture 1x1
+        let white_texture = device.create_texture(&wgpu::TextureDescriptor {
+            size: wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
+            mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2, format: wgpu::TextureFormat::R8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST, label: Some("white"), view_formats: &[], texture_binding_view_dimension: None,
+        });
+        queue.write_texture(wgpu::TexelCopyTextureInfo { texture: &white_texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All }, &[255u8], wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(1), rows_per_image: Some(1) }, wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 });
+        let white_view = white_texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+        // UI pipeline
+        let ui_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("UIShader"), source: wgpu::ShaderSource::Wgsl(UI_SHADER.into()) });
+        let ui_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            entries: &[wgpu::BindGroupLayoutEntry { binding: 0, visibility: wgpu::ShaderStages::VERTEX, ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None }, count: None }],
+            label: Some("ui-bgl0"),
+        });
+        let ui_tex_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            entries: &[
+                wgpu::BindGroupLayoutEntry { binding: 0, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }, count: None },
+                wgpu::BindGroupLayoutEntry { binding: 1, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
+            ],
+            label: Some("ui-bgl1"),
+        });
+        let ui_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("ui-pl"), bind_group_layouts: &[Some(&ui_layout), Some(&ui_tex_layout)], immediate_size: 0 });
+        let ui_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("ui-pipeline"), layout: Some(&ui_pipeline_layout),
+            vertex: wgpu::VertexState { module: &ui_shader, entry_point: Some("vs"), buffers: &[Some(wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<UiVertex>() as wgpu::BufferAddress, step_mode: wgpu::VertexStepMode::Vertex, attributes: &[
+                wgpu::VertexAttribute { offset: 0, shader_location: 0, format: wgpu::VertexFormat::Float32x2 },
+                wgpu::VertexAttribute { offset: 8, shader_location: 1, format: wgpu::VertexFormat::Float32x4 },
+                wgpu::VertexAttribute { offset: 24, shader_location: 2, format: wgpu::VertexFormat::Float32x2 },
+            ] })], compilation_options: Default::default() },
+            fragment: Some(wgpu::FragmentState { module: &ui_shader, entry_point: Some("fs"), targets: &[Some(wgpu::ColorTargetState { format: surface_format, blend: Some(wgpu::BlendState::ALPHA_BLENDING), write_mask: wgpu::ColorWrites::ALL })], compilation_options: Default::default() }),
+            primitive: wgpu::PrimitiveState { topology: wgpu::PrimitiveTopology::TriangleList, ..Default::default() },
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState { count: 1, mask: !0, alpha_to_coverage_enabled: false },
+            multiview_mask: None, cache: None,
+        });
+
+        let ui_uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("ui-ub"), contents: bytemuck::cast_slice(&[UiUniforms { proj: Mat4::IDENTITY.to_cols_array_2d() }]), usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST });
+
+        let ui_bind_group_atlas = device.create_bind_group(&wgpu::BindGroupDescriptor { layout: &ui_tex_layout, entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&atlas_view) },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&atlas_sampler) },
+        ], label: Some("ui-bg-atlas") });
+        let ui_bind_group_white = device.create_bind_group(&wgpu::BindGroupDescriptor { layout: &ui_tex_layout, entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&white_view) },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&atlas_sampler) },
+        ], label: Some("ui-bg-white") });
+        let ui_uniform_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor { layout: &ui_layout, entries: &[wgpu::BindGroupEntry { binding: 0, resource: ui_uniform_buffer.as_entire_binding() }], label: Some("ui-bg-uniform") });
+
+        Self {
+            window, surface, device, queue, config, render_pipeline, cube_vertex_buffer, cube_index_buffer, uniform_buffer, bind_group, cube_uniform_cursor: 0, size, depth_texture, depth_view, camera,
+            font, atlas_texture, atlas_data: vec![0u8; (ATLAS_SIZE * ATLAS_SIZE) as usize],
+            atlas_cursor_x: 1, atlas_cursor_y: 1, atlas_row_height: 0, glyphs: HashMap::new(),
+            ui_pipeline, ui_uniform_buffer, ui_bind_group_atlas, ui_bind_group_white, ui_uniform_bind_group,
+            ui_vertices: Vec::new(), ui_draws: Vec::new(),
+        }
+    }
+
+    pub fn redimensionner(&mut self, new_size: winit::dpi::PhysicalSize<u32>) {
+        if new_size.width > 0 && new_size.height > 0 {
+            self.size = new_size;
+            self.config.width = new_size.width;
+            self.config.height = new_size.height;
+            self.surface.configure(&self.device, &self.config);
+            self.camera.aspect = new_size.width as f32 / new_size.height as f32;
+            self.depth_texture = self.device.create_texture(&wgpu::TextureDescriptor {
+                size: wgpu::Extent3d { width: new_size.width, height: new_size.height, depth_or_array_layers: 1 },
+                mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2, format: DEPTH_FORMAT,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT, label: Some("depth"), view_formats: &[], texture_binding_view_dimension: None,
+            });
+            self.depth_view = self.depth_texture.create_view(&wgpu::TextureViewDescriptor::default());
+        }
+    }
+
+    pub fn dessiner_cube(&mut self, encoder: &mut wgpu::CommandEncoder, view: &wgpu::TextureView, vp: Mat4, pos: Vec3, scale: Vec3, color: [f32; 3]) {
+        let model = Mat4::from_translation(pos) * Mat4::from_scale(scale);
+        let mvp = vp * model;
+        let uniforms = Uniforms { mvp: mvp.to_cols_array_2d(), color, _pad: 0.0 };
+        let align = 256u32;
+        let offset = self.cube_uniform_cursor * align;
+        self.cube_uniform_cursor += 1;
+        self.queue.write_buffer(&self.uniform_buffer, offset as u64, bytemuck::cast_slice(&[uniforms]));
+        let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("rp"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment { view, resolve_target: None, ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store }, depth_slice: None })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment { view: &self.depth_view, depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store }), stencil_ops: None }),
+            timestamp_writes: None, occlusion_query_set: None, multiview_mask: None,
+        });
+        render_pass.set_pipeline(&self.render_pipeline);
+        render_pass.set_bind_group(0, &self.bind_group, &[offset]);
+        render_pass.set_vertex_buffer(0, self.cube_vertex_buffer.slice(..));
+        render_pass.set_index_buffer(self.cube_index_buffer.slice(..), wgpu::IndexFormat::Uint16);
+        render_pass.draw_indexed(0..CUBE_INDICES.len() as u32, 0, 0..1);
+        drop(render_pass);
+    }
+
+    // --- UI helpers ---
+    pub fn ui_rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: [f32; 4]) {
+        let start = self.ui_vertices.len() as u32;
+        let c = color;
+        let verts = [
+            UiVertex { pos: [x, y], color: c, uv: [0.0, 0.0] },
+            UiVertex { pos: [x + w, y], color: c, uv: [1.0, 0.0] },
+            UiVertex { pos: [x + w, y + h], color: c, uv: [1.0, 1.0] },
+            UiVertex { pos: [x, y], color: c, uv: [0.0, 0.0] },
+            UiVertex { pos: [x + w, y + h], color: c, uv: [1.0, 1.0] },
+            UiVertex { pos: [x, y + h], color: c, uv: [0.0, 1.0] },
+        ];
+        self.ui_vertices.extend_from_slice(&verts);
+        self.ui_draws.push((start, 6, 1)); // white
+    }
+
+    pub fn ui_text(&mut self, mut x: f32, mut y: f32, text: &str, size: f32, color: [f32; 4]) {
+        if self.font.is_none() { return; }
+        let start_x = x;
+        let mut baseline = y + size;
+        for ch in text.chars() {
+            if ch == '\n' { x = start_x; y += size * 1.2; baseline = y + size; continue; }
+            let g = self.get_glyph(ch, size);
+            let gx = x + g.xmin as f32;
+            let gy = baseline - g.ymin as f32 - g.height as f32;
+            let gw = g.width as f32;
+            let gh = g.height as f32;
+            let u0 = g.uv_min[0]; let v0 = g.uv_min[1];
+            let u1 = g.uv_max[0]; let v1 = g.uv_max[1];
+            let start = self.ui_vertices.len() as u32;
+            let c = color;
+            let verts = [
+                UiVertex { pos: [gx, gy], color: c, uv: [u0, v0] },
+                UiVertex { pos: [gx + gw, gy], color: c, uv: [u1, v0] },
+                UiVertex { pos: [gx + gw, gy + gh], color: c, uv: [u1, v1] },
+                UiVertex { pos: [gx, gy], color: c, uv: [u0, v0] },
+                UiVertex { pos: [gx + gw, gy + gh], color: c, uv: [u1, v1] },
+                UiVertex { pos: [gx, gy + gh], color: c, uv: [u0, v1] },
+            ];
+            self.ui_vertices.extend_from_slice(&verts);
+            self.ui_draws.push((start, 6, 0)); // atlas
+            x += g.advance;
+        }
+    }
+
+    fn get_glyph(&mut self, ch: char, size: f32) -> Glyph {
+        let key = (ch, size.to_bits());
+        if let Some(g) = self.glyphs.get(&key).copied() { return g; }
+        let font = self.font.as_ref().unwrap();
+        let (metrics, bitmap) = font.rasterize(ch, size);
+        let gw = metrics.width as u32;
+        let gh = metrics.height as u32;
+        // pack
+        if self.atlas_cursor_x + gw + 1 > ATLAS_SIZE {
+            self.atlas_cursor_x = 1;
+            self.atlas_cursor_y += self.atlas_row_height + 1;
+            self.atlas_row_height = 0;
+        }
+        if self.atlas_cursor_y + gh + 1 > ATLAS_SIZE {
+            // atlas full; return empty glyph
+            let g = Glyph { uv_min: [0.0,0.0], uv_max: [0.0,0.0], width: 0, height: 0, advance: metrics.advance_width, xmin: 0, ymin: 0 };
+            self.glyphs.insert(key, g.clone());
+            return g;
+        }
+        let x0 = self.atlas_cursor_x;
+        let y0 = self.atlas_cursor_y;
+        if gh > 0 && gw > 0 {
+            for row in 0..gh {
+                for col in 0..gw {
+                    let v = bitmap[(row * gw + col) as usize];
+                    self.atlas_data[((y0 + row) * ATLAS_SIZE + (x0 + col)) as usize] = v;
+                }
+            }
+            self.queue.write_texture(
+                wgpu::TexelCopyTextureInfo { texture: &self.atlas_texture, mip_level: 0, origin: wgpu::Origin3d { x: x0, y: y0, z: 0 }, aspect: wgpu::TextureAspect::All },
+                &self.atlas_data[(y0 * ATLAS_SIZE + x0) as usize..],
+                wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(ATLAS_SIZE), rows_per_image: Some(gh) },
+                wgpu::Extent3d { width: gw, height: gh, depth_or_array_layers: 1 },
+            );
+        }
+        self.atlas_cursor_x += gw + 1;
+        if gh > self.atlas_row_height { self.atlas_row_height = gh; }
+
+        let g = Glyph {
+            uv_min: [x0 as f32 / ATLAS_SIZE as f32, y0 as f32 / ATLAS_SIZE as f32],
+            uv_max: [(x0 + gw) as f32 / ATLAS_SIZE as f32, (y0 + gh) as f32 / ATLAS_SIZE as f32],
+            width: metrics.width as i32,
+            height: metrics.height as i32,
+            advance: metrics.advance_width,
+            xmin: metrics.xmin,
+            ymin: metrics.ymin,
+        };
+        self.glyphs.insert(key, g.clone());
+        g
+    }
+
+    /// Rend une frame : grille + joueur + monstre + cubes extra + cases
+    /// surbrillées (déplacement atteignable) + interface.
+    pub fn rendre_frame(&mut self, cases: &[(i32, i32, TypeCase)], joueur: (f32, f32), monstre: Option<(f32, f32)>, extra: &[(f32, f32, [f32; 3])], surbrillance: &[(i32, i32)], sorties: &[(i32, i32)]) {
+        self.cube_uniform_cursor = 0;
+        let output = match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(t) => t,
+            wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
+            _ => { self.ui_vertices.clear(); self.ui_draws.clear(); return; }
+        };
+        let texture_view = output.texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let vp = self.camera.view_proj();
+        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("enc") });
+
+        // Clear
+        {
+            let _rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("clear"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: &texture_view, resolve_target: None, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color { r: 0.05, g: 0.05, b: 0.1, a: 1.0 }), store: wgpu::StoreOp::Store }, depth_slice: None })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment { view: &self.depth_view, depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Store }), stencil_ops: None }),
+                timestamp_writes: None, occlusion_query_set: None, multiview_mask: None,
+            });
+        }
+        for (x, z, tc) in cases {
+            let color = match tc {
+                TypeCase::Herbe => [0.2, 0.6, 0.2],
+                TypeCase::Mur => [0.4, 0.4, 0.4],
+                TypeCase::Eau => [0.1, 0.3, 0.8],
+                TypeCase::Menhir => [0.9, 0.8, 0.2],
+            };
+            self.dessiner_cube(&mut encoder, &texture_view, vp, Vec3::new(*x as f32, 0.0, *z as f32), Vec3::new(0.9, 0.2, 0.9), color);
+        }
+        // Surbrillance des cases atteignables (combat) : tuile plate bleue.
+        for (sx, sz) in surbrillance {
+            self.dessiner_cube(&mut encoder, &texture_view, vp, Vec3::new(*sx as f32, 0.12, *sz as f32), Vec3::new(0.82, 0.06, 0.82), [0.2, 0.5, 1.0]);
+        }
+        // Sorties de carte : tuile plate cyan.
+        for (sx, sz) in sorties {
+            self.dessiner_cube(&mut encoder, &texture_view, vp, Vec3::new(*sx as f32, 0.12, *sz as f32), Vec3::new(0.82, 0.06, 0.82), [0.0, 0.8, 0.8]);
+        }
+        self.dessiner_cube(&mut encoder, &texture_view, vp, Vec3::new(joueur.0, 0.5, joueur.1), Vec3::new(0.6, 1.0, 0.6), [0.0, 1.0, 0.0]);
+        if let Some((mx, mz)) = monstre {
+            self.dessiner_cube(&mut encoder, &texture_view, vp, Vec3::new(mx, 0.5, mz), Vec3::new(0.6, 1.0, 0.6), [0.8, 0.2, 0.8]);
+        }
+        for (ex, ez, color) in extra {
+            self.dessiner_cube(&mut encoder, &texture_view, vp, Vec3::new(*ex, 0.5, *ez), Vec3::new(0.6, 1.0, 0.6), *color);
+        }
+
+        // UI pass
+        let w = self.size.width as f32;
+        let h = self.size.height as f32;
+        let proj = Mat4::orthographic_rh(0.0, w, h, 0.0, -1.0, 1.0);
+        self.queue.write_buffer(&self.ui_uniform_buffer, 0, bytemuck::cast_slice(&[UiUniforms { proj: proj.to_cols_array_2d() }]));
+
+        if !self.ui_vertices.is_empty() {
+            let vbuf = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("ui-vb"), contents: bytemuck::cast_slice(&self.ui_vertices), usage: wgpu::BufferUsages::VERTEX });
+            let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("ui"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: &texture_view, resolve_target: None, ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store }, depth_slice: None })],
+                depth_stencil_attachment: None, timestamp_writes: None, occlusion_query_set: None, multiview_mask: None,
+            });
+            rp.set_pipeline(&self.ui_pipeline);
+            rp.set_bind_group(0, &self.ui_uniform_bind_group, &[]);
+            let mut current_bg: usize = 999;
+            for (start, count, bg) in self.ui_draws.clone() {
+                if bg != current_bg {
+                    current_bg = bg;
+                    let bg_ref = if current_bg == 0 { &self.ui_bind_group_atlas } else { &self.ui_bind_group_white };
+                    rp.set_bind_group(1, bg_ref, &[]);
+                }
+                // bind group 0 (uniform) set once
+                rp.set_vertex_buffer(0, vbuf.slice((start as u64 * std::mem::size_of::<UiVertex>() as u64)..));
+                rp.draw(0..count, 0..1);
+            }
+            drop(rp);
+        }
+
+        self.queue.submit(std::iter::once(encoder.finish()));
+        self.queue.present(output);
+
+        // reset UI
+        self.ui_vertices.clear();
+        self.ui_draws.clear();
+    }
+}

@@ -1,0 +1,73 @@
+# Plan de développement
+
+Jeu de combat tactique tour par tour inspiré des mécaniques de Dofus.
+On reprend les mécaniques (grille, PA/PM, sorts, tours), jamais les noms,
+images, textes ou cartes de Dofus. Tout le contenu est original.
+
+**Le jeu final sera en 3D.** L'affichage actuel avec macroquad (vue de dessus
+en 2D) est un prototype d'étape 4 : il ne fige pas l'aspect final. Les règles,
+les données et le réseau ne dépendent pas du rendu : seule la partie dessin
+(`main.rs`) sera remplacée par notre propre moteur 3D à l'étape 5.
+
+## Fait
+
+- **Étape 1** : règles de combat dans la bibliothèque (PA/PM/PO, sorts, IA, tour par tour).
+- **Étape 2** : sorts, monstres, classes et cartes en JSON ; boucle exploration → combat ; plusieurs cartes.
+  - Grille de combat d'environ 560 cases (28 × 20), mise à l'échelle de la fenêtre.
+  - Portée des sorts (PO) : bonus `po` de la classe, affichage « 1 à 4 PO » dans le bandeau.
+- **Étape 3 : multijoueur** (serveur et client faits).
+  - Serveur Rust autoritaire (`serveur.exe`) : TCP sur `127.0.0.1:7878`, protocole JSON par ligne.
+  - Un salon unique, 2 joueurs au maximum, 3e joueur refusé, positions de départ (0,0) et (4,0).
+  - Le serveur valide chaque action (déplacement, sort, fin de tour) et diffuse l'état.
+  - Tours synchronisés ; déconnexion = abandon ; PvP sans résistance.
+  - Client réseau dans le jeu : touche **M** en exploration pour rejoindre le serveur,
+    affichage des deux combattants de l'état reçu, envoi de déplacement (clic gauche),
+    sort (clic droit) et fin de tour (Espace), Échap pour quitter.
+  - Lettres lues selon la disposition du clavier (AZERTY, QWERTZ, etc.) : la touche M
+    produit bien « m » sur tous les claviers.
+  - Revanche : après la fin d'un combat, chaque joueur appuie sur R ; le serveur relance
+    une nouvelle partie dans le même salon (mêmes joueurs, PV/PA/PM et positions remis à zéro).
+    Le bandeau repart sur « Revanche ! Au tour de X. » et le premier tour change de camp.
+  - Noms uniques dans le salon : « Joueur », puis « Joueur 2 » ; les messages disent
+    donc toujours de quel joueur ils parlent.
+- **Étape 4 : personnage et progression** (affichage encore avec macroquad).
+  - Fiche du héros : nom, classe, niveau, expérience, sorts ; sauvegarde JSON (`sauvegarde.json`).
+  - Expérience gagnée à la victoire, montée de niveau, points de caractéristiques à répartir.
+  - PV/PA/PM/PO et caractéristiques dérivés de la classe, du niveau, des points et de l'équipement.
+  - Objets dans `data/objets.json` ; inventaire et équipement (arme, armure, bijou).
+  - Butin des combats : chaque monstre donne de l'expérience et parfois des objets.
+  - Touches **C** (fiche, répartir les points) et **I** (inventaire, équiper/retirer) en exploration.
+
+## Reste à faire pour l'étape 3
+
+- Plusieurs sorts utilisables en multijoueur (seul le premier sort de la classe est joué).
+- Choix du nom du joueur et plusieurs salons ou plus de 2 joueurs.
+- Accueillir un nouvel adversaire dans le salon quand un joueur s'est déconnecté.
+
+## Étape 5 : monde en 3D
+
+- **Notre propre moteur 3D maison**, sur une petite bibliothèque qui parle au GPU
+  (`wgpu` ou `miniquad`) : fenêtre, caméra 3D, shaders, lumières, modèles, textes.
+  On en garde le contrôle total. Le jeu passera de la vue 2D macroquad à ce moteur.
+- Cartes en 3D reliées par des sorties (villes, donjons).
+- Caméra 3D qui suit le joueur dans la carte.
+- PNJ avec dialogues, quêtes simples.
+- Économie : marchands, monnaie.
+
+## Étape 6 : contenu et finition
+
+- Plus de classes, sorts et monstres ; boss de donjon.
+- Interface soignée, sons et musique originaux (dans le moteur 3D).
+- Caméra 3D : zoom et cadrage propre pour le confort et le style visuel.
+- `.exe` autonome, installeur, mises à jour.
+
+## Prochaine action
+
+Migrer le jeu (`main.rs`) vers le moteur 3D : exploration, combat et panneaux en 3D.
+
+## Étape 5 : en cours
+
+- Moteur 3D maison créé (`src/moteur3d.rs`) sur wgpu + winit : fenêtre, device, pipeline, caméra perspective.
+- Caméra qui suit le joueur (démo `src/bin/demo3d.rs` : grille 10x10 + joueur, déplacement aux flèches).
+- Rendu de la grille en cubes.
+- Reste : migrer `main.rs` (exploration, combat, panneaux) vers ce moteur ; cartes en 3D reliées par des sorties ; PNJ, dialogues, quêtes ; économie.

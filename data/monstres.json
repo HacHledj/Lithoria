@@ -1,0 +1,12 @@
+[
+  {
+    "nom": "Monstre",
+    "pv_max": 100,
+    "pa": 12,
+    "pm": 6,
+    "degats_coup_de_poing": 8,
+    "resistance": 25,
+    "experience": 60,
+    "butin": ["Bâton noueux", "Cape de lin"]
+  }
+]
