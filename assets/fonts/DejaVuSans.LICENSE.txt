@@ -1,0 +1,16 @@
+DejaVu Fonts — License
+=======================
+
+DejaVu fonts are based on the Bitstream Vera fonts.
+Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved.
+Copyright (c) 2006 by Tavmjong Bah.
+
+Bitstream Vera License (permissive): the fonts may be reproduced and
+distributed, in whole or in part, in any medium, commercial or
+non-commercial, provided that (1) the fonts are not sold by themselves,
+and (2) the above copyright notice and this permission notice appear in
+all copies.
+
+Full license: https://dejavu-fonts.github.io/License.html
+
+This file is shipped with the project for commercial distribution compliance.

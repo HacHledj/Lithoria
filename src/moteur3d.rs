@@ -242,7 +242,7 @@ impl Moteur3D {
         let depth_view = depth_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
         // Font
-        let font = std::fs::read("C:/Windows/Fonts/arial.ttf").ok().and_then(|b| Font::from_bytes(b, FontSettings::default()).ok());
+        let font = Font::from_bytes(include_bytes!("../assets/fonts/DejaVuSans.ttf").as_slice(), FontSettings::default()).ok();
 
         // Atlas texture (R8Unorm)
         let atlas_texture = device.create_texture(&wgpu::TextureDescriptor {
