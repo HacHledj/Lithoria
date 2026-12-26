@@ -25,7 +25,10 @@ struct Noeud {
 
 impl PartialEq for Noeud {
     fn eq(&self, autre: &Self) -> bool {
-        self.f == autre.f && self.g == autre.g
+        self.f == autre.f
+            && self.perp == autre.perp
+            && self.g == autre.g
+            && self.position == autre.position
     }
 }
 impl Eq for Noeud {}
