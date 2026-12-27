@@ -345,7 +345,6 @@ impl App {
         moteur.ui_rect(x0 + largeur - 28.0, y0 + 3.0, 24.0, 24.0, [0.6, 0.15, 0.15, 0.95]);
         moteur.ui_text(x0 + largeur - 22.0, y0 + 6.0, "X", 16.0, [1.0,1.0,1.0,1.0]);
         let x = x0 + 24.0; let y = y0 + 42.0;
-        moteur.ui_text(x, y, "SORTS", 28.0, [1.0, 0.84, 0.0, 1.0]);
         if heros.sorts.is_empty() {
             moteur.ui_text(x + 16.0, y + 40.0, "(aucun sort)", 18.0, [0.83,0.83,0.83,1.0]);
         } else {
