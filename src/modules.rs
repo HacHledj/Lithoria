@@ -555,35 +555,58 @@ impl ModulesHud {
                 self.modules[i].deplace = true;
             }
             if magnetisme {
-                let snap_x = Self::snap_axis(x, max_x, w, largeur_fenetre);
-                let snap_y = Self::snap_axis(y, max_y, h, hauteur_fenetre);
-                if snap_x.1 || snap_y.1 {
-                    self.apercu_glissement = Some((snap_x.0, snap_y.0, w, h));
+                // Candidats d'aimantation : bords de la fenêtre et bords/centres des autres modules.
+                let mut candidats_x = vec![0.0_f32, max_x];
+                let mut candidats_y = vec![0.0_f32, max_y];
+                for (j, autre) in self.modules.iter().enumerate() {
+                    if j == i || !autre.visible {
+                        continue;
+                    }
+                    let (ox, oy) = autre.position;
+                    let (ow, oh) = autre.taille;
+                    candidats_x.push(ox);
+                    candidats_x.push(ox + ow - w);
+                    candidats_x.push(ox + ow);
+                    candidats_x.push(ox - w);
+                    candidats_x.push(ox + (ow - w) / 2.0);
+                    candidats_y.push(oy);
+                    candidats_y.push(oy + oh - h);
+                    candidats_y.push(oy + oh);
+                    candidats_y.push(oy - h);
+                    candidats_y.push(oy + (oh - h) / 2.0);
+                }
+                let mut meilleur_x = x;
+                let mut aimante_x = false;
+                let mut meilleure_dist_x = Self::SEUIL_MAGNET;
+                for c in candidats_x {
+                    let c = c.clamp(0.0, max_x);
+                    let d = (x - c).abs();
+                    if d <= Self::SEUIL_MAGNET && d < meilleure_dist_x {
+                        meilleure_dist_x = d;
+                        meilleur_x = c;
+                        aimante_x = true;
+                    }
+                }
+                let mut meilleur_y = y;
+                let mut aimante_y = false;
+                let mut meilleure_dist_y = Self::SEUIL_MAGNET;
+                for c in candidats_y {
+                    let c = c.clamp(0.0, max_y);
+                    let d = (y - c).abs();
+                    if d <= Self::SEUIL_MAGNET && d < meilleure_dist_y {
+                        meilleure_dist_y = d;
+                        meilleur_y = c;
+                        aimante_y = true;
+                    }
+                }
+                if aimante_x || aimante_y {
+                    self.apercu_glissement = Some((meilleur_x, meilleur_y, w, h));
                 } else {
                     self.apercu_glissement = None;
                 }
             } else {
                 self.apercu_glissement = None;
             }
-        }
-    }
-
-    /// Calcule l'aimantation sur un axe. Retourne (valeur, vrai si aimanté).
-    fn snap_axis(val: f32, max: f32, _taille: f32, _fenetre: f32) -> (f32, bool) {
-        let candidats = [0.0_f32, max];
-        let mut meilleur: Option<f32> = None;
-        let mut meilleure_dist = Self::SEUIL_MAGNET;
-        for c in candidats {
-            let d = (val - c).abs();
-            if d <= Self::SEUIL_MAGNET && d < meilleure_dist {
-                meilleure_dist = d;
-                meilleur = Some(c);
-            }
-        }
-        if let Some(c) = meilleur {
-            (c, true)
-        } else {
-            (val, false)
         }
     }
 
