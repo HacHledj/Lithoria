@@ -354,8 +354,8 @@ impl App {
 
     fn dessiner_panneau_inventaire(moteur: &mut Moteur3D, _sw: f32, _sh: f32, pos: (f32, f32), heros: &Heros, message_panneau: &str) {
         let x0 = pos.0; let y0 = pos.1;
-        let largeur = 480.0;
-        let hauteur = 420.0;
+        let largeur = 600.0;
+        let hauteur = 500.0;
         moteur.ui_rect(x0, y0, largeur, hauteur, [0.05, 0.05, 0.1, 0.95]);
         // Barre de titre.
         moteur.ui_rect(x0, y0, largeur, 30.0, [0.15, 0.15, 0.3, 0.95]);
@@ -466,7 +466,7 @@ impl ApplicationHandler for App {
                         if self.panneau_inventaire == false && !self.inventaire_positionnee {
                             if let Some(m) = self.moteur.as_ref() {
                                 let sw = m.size.width as f32; let sh = m.size.height as f32;
-                                self.pos_inventaire = ((sw - 480.0) / 2.0, (sh - 420.0) / 2.0);
+                                self.pos_inventaire = ((sw - 600.0) / 2.0, (sh - 500.0) / 2.0);
                             }
                             self.inventaire_positionnee = true;
                         }
@@ -779,7 +779,7 @@ impl ApplicationHandler for App {
                             }
                             if self.panneau_inventaire {
                                 let (px, py) = self.pos_inventaire;
-                                let bx = px + 480.0 - 28.0; let by = py + 3.0;
+                                let bx = px + 600.0 - 28.0; let by = py + 3.0;
                                 if mx >= bx && mx <= bx + 24.0 && my >= by && my <= by + 24.0 {
                                     self.panneau_inventaire = false; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                                 }
@@ -919,7 +919,7 @@ impl ApplicationHandler for App {
                             }) ||
                             (self.panneau_inventaire && {
                                 let (px, py) = self.pos_inventaire;
-                                mx >= px && mx <= px + 480.0 && my >= py && my <= py + 420.0
+                                mx >= px && mx <= px + 600.0 && my >= py && my <= py + 500.0
                             });
                         if dans_panneau { return; }
                     }
@@ -954,7 +954,7 @@ impl ApplicationHandler for App {
                             let (bx, by, bw, bh) = (sw - 150.0, 30.0, 120.0, 32.0);
                             if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
                                 if !self.inventaire_positionnee {
-                                    self.pos_inventaire = ((sw - 480.0) / 2.0, (sh - 420.0) / 2.0);
+                                    self.pos_inventaire = ((sw - 600.0) / 2.0, (sh - 500.0) / 2.0);
                                     self.inventaire_positionnee = true;
                                 }
                                 self.panneau_inventaire = !self.panneau_inventaire;
