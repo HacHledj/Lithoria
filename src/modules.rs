@@ -126,6 +126,23 @@ impl Module {
         }
     }
 
+    /// Libellé court du bouton fixe du module (en haut à droite).
+    pub fn libelle_bouton(&self) -> &'static str {
+        match self {
+            Module::MicroMenu => "Micro menu",
+            Module::JaugesExperiences => "Expériences",
+            Module::SuiviQuetes => "Quêtes",
+            Module::MiniCarte => "Mini carte",
+            Module::Emotes => "Emotes",
+            Module::Chat => "Chat",
+            Module::VieCaracteristiques => "Vie",
+            Module::BarreSortsObjets => "Barres",
+            Module::Groupe => "Groupe",
+            Module::Alterations => "Altérations",
+            _ => self.titre(),
+        }
+    }
+
     /// Taille par défaut (largeur, hauteur) du module.
     pub fn taille_par_defaut(&self) -> (f32, f32) {
         match self {
@@ -161,18 +178,22 @@ pub struct ModuleHud {
     pub position: (f32, f32),
     pub taille: (f32, f32),
     pub visible: bool,
+    /// Vrai si le module est activé par son bouton fixe.
+    pub actif: bool,
     /// Vrai une fois le module centré (ou déplacé) pour la première fois.
     pub positionnee: bool,
 }
 
 impl ModuleHud {
     /// Crée un module masqué à la position par défaut (40, 130).
+    /// Seul le micro menu est actif au départ.
     pub fn nouveau(module: Module) -> Self {
         ModuleHud {
             module,
             position: (40.0, 130.0),
             taille: module.taille_par_defaut(),
             visible: false,
+            actif: module == Module::MicroMenu,
             positionnee: false,
         }
     }
@@ -281,6 +302,21 @@ impl Bouton {
         let ty = y + moteur.ui_decalage_vertical(14.0, h);
         moteur.ui_text(x + 8.0, ty, &self.libelle, 14.0, [1.0, 1.0, 1.0, 1.0]);
     }
+
+    /// Dessine le bouton d'un module, coloré selon son état actif.
+    pub fn dessiner_etat(&self, moteur: &mut Moteur3D, actif: bool) {
+        let (x, y, w, h) = self.rect;
+        let fond = if actif { [0.2, 0.45, 0.25, 0.95] } else { [0.2, 0.2, 0.25, 0.95] };
+        let texte = if actif { [1.0, 1.0, 1.0, 1.0] } else { [0.6, 0.6, 0.6, 1.0] };
+        moteur.ui_rect(x, y, w, h, fond);
+        let ty = y + moteur.ui_decalage_vertical(12.0, h);
+        moteur.ui_text(x + 8.0, ty, &self.libelle, 12.0, texte);
+    }
+}
+
+/// Largeur fixe d'un bouton de module selon son libellé.
+pub fn largeur_bouton_fixe(libelle: &str) -> f32 {
+    16.0 + libelle.chars().count() as f32 * 7.0
 }
 
 /// Ensemble des modules du HUD, avec le glissement en cours.
@@ -319,6 +355,50 @@ impl ModulesHud {
     /// Affiche ou masque un module.
     pub fn afficher(&mut self, module: Module, visible: bool) {
         self.get_mut(module).visible = visible;
+    }
+
+    /// Active ou désactive un module (bouton fixe en haut à droite).
+    pub fn basculer_module(&mut self, module: Module) {
+        let m = self.get_mut(module);
+        m.actif = !m.actif;
+        m.visible = m.actif;
+    }
+
+    /// Boutons fixes des modules, alignés en haut à droite de la fenêtre.
+    /// Retourne (module, bouton, actif).
+    pub fn boutons_fixes(&self, largeur_fenetre: f32) -> Vec<(Module, Bouton, bool)> {
+        let hauteur = 26.0;
+        let y = 8.0;
+        let marge = 10.0;
+        let espace = 4.0;
+        let mut x = largeur_fenetre - marge;
+        let mut boutons = Vec::new();
+        for module in Module::TOUS.iter().rev() {
+            let libelle = module.libelle_bouton();
+            let w = self::largeur_bouton_fixe(libelle);
+            x -= w;
+            let actif = self.get(*module).actif;
+            boutons.push((*module, Bouton::nouveau(x, y, w, hauteur, libelle), actif));
+            x -= espace;
+        }
+        boutons.reverse();
+        boutons
+    }
+
+    /// Active ou désactive le module dont le bouton fixe est sous (mx, my).
+    /// Retourne vrai si un bouton a été cliqué.
+    pub fn clic_bouton_fixe(&mut self, mx: f32, my: f32, largeur_fenetre: f32) -> bool {
+        let cible = self
+            .boutons_fixes(largeur_fenetre)
+            .into_iter()
+            .find(|(_, b, _)| b.contient(mx, my))
+            .map(|(m, _, _)| m);
+        if let Some(module) = cible {
+            self.basculer_module(module);
+            true
+        } else {
+            false
+        }
     }
 
     /// Itère sur les modules visibles.
@@ -469,6 +549,40 @@ mod tests {
         assert_eq!(x, 1000.0 - w - 10.0);
         assert_eq!(y, (800.0 - h) / 2.0);
         assert!(x + w <= 1000.0 && x >= 0.0 && y >= 0.0 && y + h <= 800.0);
+    }
+
+    #[test]
+    fn boutons_fixes_des_modules_en_haut_a_droite() {
+        let mut hud = ModulesHud::nouveau();
+        let boutons = hud.boutons_fixes(1000.0);
+        // Un bouton par module, aucun pour les panneaux.
+        assert_eq!(boutons.len(), Module::TOUS.len());
+        for (m, b, _) in &boutons {
+            assert!(Module::TOUS.contains(m));
+            assert!(!m.est_panneau());
+            let (x, y, w, h) = b.rect;
+            assert!(x >= 0.0 && y == 8.0 && x + w <= 1000.0 - 10.0 + 0.01 && h > 0.0);
+        }
+        // Le dernier bouton touche le bord droit et les boutons ne se chevauchent pas.
+        let dernier = &boutons[boutons.len() - 1].1.rect;
+        assert!((dernier.0 + dernier.2 - (1000.0 - 10.0)).abs() < 0.01);
+        for i in 1..boutons.len() {
+            let a = boutons[i - 1].1.rect;
+            let b = boutons[i].1.rect;
+            assert!(a.0 + a.2 <= b.0);
+        }
+        // Seul le micro menu est actif au départ.
+        assert!(hud.get(Module::MicroMenu).actif);
+        assert!(boutons.iter().all(|(m, _, actif)| *m == Module::MicroMenu || !*actif));
+        // Un clic sur le bouton Chat l'active, un second le désactive.
+        let chat = boutons.iter().find(|(m, _, _)| *m == Module::Chat).unwrap().1.rect;
+        let (cx, cy) = (chat.0 + chat.2 / 2.0, chat.1 + chat.3 / 2.0);
+        assert!(hud.clic_bouton_fixe(cx, cy, 1000.0));
+        assert!(hud.get(Module::Chat).actif && hud.get(Module::Chat).visible);
+        assert!(hud.clic_bouton_fixe(cx, cy, 1000.0));
+        assert!(!hud.get(Module::Chat).actif && !hud.get(Module::Chat).visible);
+        // Un clic hors des boutons ne change rien.
+        assert!(!hud.clic_bouton_fixe(500.0, 500.0, 1000.0));
     }
 
     #[test]

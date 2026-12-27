@@ -814,6 +814,13 @@ impl ApplicationHandler for App {
             WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => {
                 let (mx, my) = self.mouse_pos;
                 if let Some(m) = self.moteur.as_ref() {
+                    // Boutons fixes des modules en haut à droite.
+                    if matches!(button, winit::event::MouseButton::Left) {
+                        let sw = m.size.width as f32;
+                        if self.modules.clic_bouton_fixe(mx, my, sw) {
+                            return;
+                        }
+                    }
                     // Croix de fermeture des modules (avant le glissement, car
                     // elle se trouve dans la barre de titre).
                     if matches!(button, winit::event::MouseButton::Left)
@@ -1129,7 +1136,8 @@ impl ApplicationHandler for App {
                         }
                     }
                     // Modules du HUD.
-                    let micro_visible = !self.mode_editeur && self.mode == Mode::Exploration;
+                    let micro_visible = self.modules.get(Module::MicroMenu).actif
+                        && !self.mode_editeur && self.mode == Mode::Exploration;
                     self.modules.afficher(Module::MicroMenu, micro_visible);
                     if micro_visible && !self.modules.get(Module::MicroMenu).positionnee {
                         let (sw, sh) = (m.size.width as f32, m.size.height as f32);
@@ -1151,6 +1159,11 @@ impl ApplicationHandler for App {
                                 m.ui_text(etat.position.0 + 12.0, etat.position.1 + 42.0, "Module préparé (contenu à venir)", 14.0, [0.6, 0.6, 0.6, 1.0]);
                             }
                         }
+                    }
+                    // Boutons fixes des modules, en haut à droite.
+                    let boutons_fixes = self.modules.boutons_fixes(m.size.width as f32);
+                    for (_, bouton, actif) in &boutons_fixes {
+                        bouton.dessiner_etat(m, *actif);
                     }
                 }
 
