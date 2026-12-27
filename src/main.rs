@@ -271,7 +271,7 @@ impl App {
         let bar_w = largeur - 48.0;
         let bar_h = 12.0;
         moteur.ui_rect(x, y, bar_w, bar_h, [0.15, 0.15, 0.2, 0.95]);
-        moteur.ui_rect(x, y, bar_w * ratio_xp, bar_h, [0.2, 0.75, 0.2, 0.95]);
+        moteur.ui_rect(x, y, bar_w * ratio_xp, bar_h, [0.7059, 0.3373, 0.9216, 0.95]);
         for i in 1..=20 {
             let pct = i as f32 * 0.05;
             let tx = x + bar_w * pct;
