@@ -5,7 +5,7 @@ use glam::Vec3;
 use mon_jeu_dragon::client::ClientReseau;
 use mon_jeu_dragon::donnees::{Emplacement, Objet, charger_objets, monstre_par_defaut};
 use mon_jeu_dragon::editeur::{charger_map, sauvegarder_map, lister_cartes};
-use mon_jeu_dragon::modules::{Module, ModuleHud, ModulesHud};
+use mon_jeu_dragon::modules::{Module, ModuleHud, ModulesHud, PreferencesHud};
 use mon_jeu_dragon::formes;
 use mon_jeu_dragon::moteur3d::Moteur3D;
 use mon_jeu_dragon::partie::{Partie, DELAI_TOUR_MONSTRE};
@@ -154,6 +154,14 @@ impl App {
                 format!("Lithoria 3D | {}", self.message_jeu)
             };
             w.set_title(&titre);
+        }
+    }
+
+    /// Sauvegarde les préférences du HUD.
+    fn sauvegarder_preferences(&self) {
+        let prefs = self.modules.vers_preferences();
+        if let Ok(contenu) = serde_json::to_string_pretty(&prefs) {
+            let _ = std::fs::write("preferences.json", contenu);
         }
     }
 
@@ -587,7 +595,10 @@ impl ApplicationHandler for App {
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: winit::window::WindowId, event: WindowEvent) {
         match event {
-            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::CloseRequested => {
+                self.sauvegarder_preferences();
+                event_loop.exit();
+            }
             WindowEvent::Resized(size) => {
                 let old = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32));
                 if let Some(m) = self.moteur.as_mut() { m.redimensionner(size); }
@@ -1556,6 +1567,11 @@ fn main() {
     let partie = Partie::nouvelle();
     let mut modules = ModulesHud::nouveau();
     modules.afficher(Module::MicroMenu, true);
+    if let Ok(contenu) = std::fs::read_to_string("preferences.json") {
+        if let Ok(prefs) = serde_json::from_str::<PreferencesHud>(&contenu) {
+            modules.appliquer_preferences(&prefs);
+        }
+    }
     let event_loop = EventLoop::new().unwrap();
     let mut app = App {
         moteur: None, window: None, carte, carte_chemin, cartes_dispo, index_carte,

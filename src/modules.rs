@@ -6,12 +6,13 @@
 //! contenu.
 
 use crate::moteur3d::Moteur3D;
+use serde::{Deserialize, Serialize};
 
 /// Hauteur commune de la barre de titre d'un module.
 pub const HAUTEUR_BARRE: f32 = 30.0;
 
 /// Identifiant d'un module du HUD.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Module {
     MicroMenu,
     JaugesExperiences,
@@ -385,6 +386,25 @@ pub fn largeur_bouton_fixe(libelle: &str) -> f32 {
 }
 
 /// Ensemble des modules du HUD, avec le glissement en cours.
+/// État sauvegardé d'un module.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModulePrefs {
+    pub module: Module,
+    pub position: (f32, f32),
+    pub taille: (f32, f32),
+    pub visible: bool,
+    pub actif: bool,
+    pub positionnee: bool,
+    pub deplace: bool,
+}
+
+/// Préférences complètes du HUD.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct PreferencesHud {
+    #[serde(default)]
+    pub modules: Vec<ModulePrefs>,
+}
+
 pub struct ModulesHud {
     modules: Vec<ModuleHud>,
     /// Index du module glissé et décalage du clic dans son cadre.
@@ -685,6 +705,35 @@ impl ModulesHud {
     /// Vrai si un redimensionnement est en cours.
     pub fn en_redimensionnement(&self) -> bool {
         self.redimensionnement.is_some()
+    }
+
+    /// Exporte l'état actuel des modules.
+    pub fn vers_preferences(&self) -> PreferencesHud {
+        PreferencesHud {
+            modules: self.modules.iter().map(|m| ModulePrefs {
+                module: m.module,
+                position: m.position,
+                taille: m.taille,
+                visible: m.visible,
+                actif: m.actif,
+                positionnee: m.positionnee,
+                deplace: m.deplace,
+            }).collect(),
+        }
+    }
+
+    /// Applique des préférences chargées.
+    pub fn appliquer_preferences(&mut self, prefs: &PreferencesHud) {
+        for saved in &prefs.modules {
+            if let Some(m) = self.modules.iter_mut().find(|m| m.module == saved.module) {
+                m.position = saved.position;
+                m.taille = saved.taille;
+                m.visible = saved.visible;
+                m.actif = saved.actif;
+                m.positionnee = saved.positionnee;
+                m.deplace = saved.deplace;
+            }
+        }
     }
 
     /// Retourne le module dont la barre de titre contient le point.
