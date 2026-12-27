@@ -27,18 +27,56 @@ pub struct Monstre {
 /// Emplacement d'équipement d'un objet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Emplacement {
-    Arme,
-    Armure,
-    Bijou,
+    Tete,
+    Cou,
+    EpauleG,
+    EpauleD,
+    Torse,
+    Cape,
+    PoignetG,
+    PoignetD,
+    MainG,
+    MainD,
+    Ceinture,
+    Jambe,
+    PiedG,
+    PiedD,
+    DoigtG,
+    DoigtD,
+    Pierre1,
+    Pierre2,
+    Pierre3,
+    Pierre4,
+    Pierre5,
+    Pierre6,
 }
 
 impl Emplacement {
     /// Nom affiché de l'emplacement.
     pub fn nom(&self) -> &'static str {
         match self {
-            Emplacement::Arme => "Arme",
-            Emplacement::Armure => "Armure",
-            Emplacement::Bijou => "Bijou",
+            Emplacement::Tete => "Tête",
+            Emplacement::Cou => "Cou",
+            Emplacement::EpauleG => "Épaules G",
+            Emplacement::EpauleD => "Épaules D",
+            Emplacement::Torse => "Torse",
+            Emplacement::Cape => "Cape",
+            Emplacement::PoignetG => "Poignets G",
+            Emplacement::PoignetD => "Poignets D",
+            Emplacement::MainG => "Mains G",
+            Emplacement::MainD => "Mains D",
+            Emplacement::Ceinture => "Ceinture",
+            Emplacement::Jambe => "Jambes",
+            Emplacement::PiedG => "Pieds G",
+            Emplacement::PiedD => "Pieds D",
+            Emplacement::DoigtG => "Doigt G",
+            Emplacement::DoigtD => "Doigt D",
+            Emplacement::Pierre1 => "Pierre 1",
+            Emplacement::Pierre2 => "Pierre 2",
+            Emplacement::Pierre3 => "Pierre 3",
+            Emplacement::Pierre4 => "Pierre 4",
+            Emplacement::Pierre5 => "Pierre 5",
+            Emplacement::Pierre6 => "Pierre 6",
         }
     }
 }

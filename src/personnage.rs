@@ -83,36 +83,97 @@ fn avec_signe(valeur: u32, delta: i32) -> u32 {
 /// Équipement porté : un objet au maximum par emplacement.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Equipement {
-    #[serde(default)]
-    pub arme: Option<Objet>,
-    #[serde(default)]
-    pub armure: Option<Objet>,
-    #[serde(default)]
-    pub bijou: Option<Objet>,
+    #[serde(default)] pub tete: Option<Objet>,
+    #[serde(default)] pub cou: Option<Objet>,
+    #[serde(default)] pub epaule_g: Option<Objet>,
+    #[serde(default)] pub epaule_d: Option<Objet>,
+    #[serde(default)] pub torse: Option<Objet>,
+    #[serde(default)] pub cape: Option<Objet>,
+    #[serde(default)] pub poignet_g: Option<Objet>,
+    #[serde(default)] pub poignet_d: Option<Objet>,
+    #[serde(default)] pub main_g: Option<Objet>,
+    #[serde(default)] pub main_d: Option<Objet>,
+    #[serde(default)] pub ceinture: Option<Objet>,
+    #[serde(default)] pub jambe: Option<Objet>,
+    #[serde(default)] pub pied_g: Option<Objet>,
+    #[serde(default)] pub pied_d: Option<Objet>,
+    #[serde(default)] pub doigt_g: Option<Objet>,
+    #[serde(default)] pub doigt_d: Option<Objet>,
+    #[serde(default)] pub pierre1: Option<Objet>,
+    #[serde(default)] pub pierre2: Option<Objet>,
+    #[serde(default)] pub pierre3: Option<Objet>,
+    #[serde(default)] pub pierre4: Option<Objet>,
+    #[serde(default)] pub pierre5: Option<Objet>,
+    #[serde(default)] pub pierre6: Option<Objet>,
 }
 
 impl Equipement {
     /// Accès modifiable au créneau d'un emplacement.
     pub fn creneau(&mut self, e: Emplacement) -> &mut Option<Objet> {
         match e {
-            Emplacement::Arme => &mut self.arme,
-            Emplacement::Armure => &mut self.armure,
-            Emplacement::Bijou => &mut self.bijou,
+            Emplacement::Tete => &mut self.tete,
+            Emplacement::Cou => &mut self.cou,
+            Emplacement::EpauleG => &mut self.epaule_g,
+            Emplacement::EpauleD => &mut self.epaule_d,
+            Emplacement::Torse => &mut self.torse,
+            Emplacement::Cape => &mut self.cape,
+            Emplacement::PoignetG => &mut self.poignet_g,
+            Emplacement::PoignetD => &mut self.poignet_d,
+            Emplacement::MainG => &mut self.main_g,
+            Emplacement::MainD => &mut self.main_d,
+            Emplacement::Ceinture => &mut self.ceinture,
+            Emplacement::Jambe => &mut self.jambe,
+            Emplacement::PiedG => &mut self.pied_g,
+            Emplacement::PiedD => &mut self.pied_d,
+            Emplacement::DoigtG => &mut self.doigt_g,
+            Emplacement::DoigtD => &mut self.doigt_d,
+            Emplacement::Pierre1 => &mut self.pierre1,
+            Emplacement::Pierre2 => &mut self.pierre2,
+            Emplacement::Pierre3 => &mut self.pierre3,
+            Emplacement::Pierre4 => &mut self.pierre4,
+            Emplacement::Pierre5 => &mut self.pierre5,
+            Emplacement::Pierre6 => &mut self.pierre6,
         }
     }
 
     /// Lit l'objet porté à un emplacement.
     pub fn lire(&self, e: Emplacement) -> Option<&Objet> {
         match e {
-            Emplacement::Arme => self.arme.as_ref(),
-            Emplacement::Armure => self.armure.as_ref(),
-            Emplacement::Bijou => self.bijou.as_ref(),
+            Emplacement::Tete => self.tete.as_ref(),
+            Emplacement::Cou => self.cou.as_ref(),
+            Emplacement::EpauleG => self.epaule_g.as_ref(),
+            Emplacement::EpauleD => self.epaule_d.as_ref(),
+            Emplacement::Torse => self.torse.as_ref(),
+            Emplacement::Cape => self.cape.as_ref(),
+            Emplacement::PoignetG => self.poignet_g.as_ref(),
+            Emplacement::PoignetD => self.poignet_d.as_ref(),
+            Emplacement::MainG => self.main_g.as_ref(),
+            Emplacement::MainD => self.main_d.as_ref(),
+            Emplacement::Ceinture => self.ceinture.as_ref(),
+            Emplacement::Jambe => self.jambe.as_ref(),
+            Emplacement::PiedG => self.pied_g.as_ref(),
+            Emplacement::PiedD => self.pied_d.as_ref(),
+            Emplacement::DoigtG => self.doigt_g.as_ref(),
+            Emplacement::DoigtD => self.doigt_d.as_ref(),
+            Emplacement::Pierre1 => self.pierre1.as_ref(),
+            Emplacement::Pierre2 => self.pierre2.as_ref(),
+            Emplacement::Pierre3 => self.pierre3.as_ref(),
+            Emplacement::Pierre4 => self.pierre4.as_ref(),
+            Emplacement::Pierre5 => self.pierre5.as_ref(),
+            Emplacement::Pierre6 => self.pierre6.as_ref(),
         }
     }
 
     /// Tous les objets portés.
     pub fn liste(&self) -> Vec<&Objet> {
-        [self.arme.as_ref(), self.armure.as_ref(), self.bijou.as_ref()]
+        [
+            self.tete.as_ref(), self.cou.as_ref(), self.epaule_g.as_ref(), self.epaule_d.as_ref(),
+            self.torse.as_ref(), self.cape.as_ref(), self.poignet_g.as_ref(), self.poignet_d.as_ref(),
+            self.main_g.as_ref(), self.main_d.as_ref(), self.ceinture.as_ref(), self.jambe.as_ref(),
+            self.pied_g.as_ref(), self.pied_d.as_ref(), self.doigt_g.as_ref(), self.doigt_d.as_ref(),
+            self.pierre1.as_ref(), self.pierre2.as_ref(), self.pierre3.as_ref(), self.pierre4.as_ref(),
+            self.pierre5.as_ref(), self.pierre6.as_ref(),
+        ]
             .into_iter()
             .flatten()
             .collect()
@@ -418,7 +479,7 @@ mod tests {
         let mut h = Heros::par_defaut();
         h.inventaire.push(objet(
             "Bâton",
-            Emplacement::Arme,
+            Emplacement::MainD,
             Bonus {
                 po: 1,
                 intelligence: 2,
@@ -437,14 +498,14 @@ mod tests {
     #[test]
     fn equiper_remplace_et_rend_l_ancien_au_sac() {
         let mut h = Heros::par_defaut();
-        h.inventaire.push(objet("Vieille épée", Emplacement::Arme, Bonus::default()));
-        h.inventaire.push(objet("Lance", Emplacement::Arme, Bonus::default()));
+        h.inventaire.push(objet("Vieille épée", Emplacement::MainD, Bonus::default()));
+        h.inventaire.push(objet("Lance", Emplacement::MainD, Bonus::default()));
         h.equiper(0).unwrap();
-        assert_eq!(h.equipement.arme.as_ref().unwrap().nom, "Vieille épée");
+        assert_eq!(h.equipement.main_d.as_ref().unwrap().nom, "Vieille épée");
         // Le sac ne contient plus que la Lance (index 0).
         assert_eq!(h.inventaire.len(), 1);
         h.equiper(0).unwrap();
-        assert_eq!(h.equipement.arme.as_ref().unwrap().nom, "Lance");
+        assert_eq!(h.equipement.main_d.as_ref().unwrap().nom, "Lance");
         assert_eq!(h.inventaire.len(), 1);
         assert_eq!(h.inventaire[0].nom, "Vieille épée");
     }
@@ -452,19 +513,19 @@ mod tests {
     #[test]
     fn retirer_remet_au_sac() {
         let mut h = Heros::par_defaut();
-        h.inventaire.push(objet("Cape", Emplacement::Armure, Bonus::default()));
+        h.inventaire.push(objet("Cape", Emplacement::Torse, Bonus::default()));
         h.equiper(0).unwrap();
-        assert!(h.retirer(Emplacement::Armure).is_ok());
-        assert!(h.equipement.armure.is_none());
+        assert!(h.retirer(Emplacement::Torse).is_ok());
+        assert!(h.equipement.torse.is_none());
         assert_eq!(h.inventaire.len(), 1);
         // Retirer un emplacement vide : erreur claire.
-        assert!(h.retirer(Emplacement::Armure).is_err());
+        assert!(h.retirer(Emplacement::Torse).is_err());
     }
 
     #[test]
     fn butin_ajoute_seulement_les_objets_connus() {
         let mut h = Heros::par_defaut();
-        let catalogue = vec![objet("Cape", Emplacement::Armure, Bonus::default())];
+        let catalogue = vec![objet("Cape", Emplacement::Torse, Bonus::default())];
         let recus = h.recevoir_butin(&["Cape".to_string(), "Objet inconnu".to_string()], &catalogue);
         assert_eq!(recus, vec!["Cape".to_string()]);
         assert_eq!(h.inventaire.len(), 1);
@@ -478,7 +539,7 @@ mod tests {
         h.gagner_experience(130);
         h.inventaire.push(objet(
             "Anneau",
-            Emplacement::Bijou,
+            Emplacement::DoigtD,
             Bonus {
                 pm: 1,
                 ..Default::default()

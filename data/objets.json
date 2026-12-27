@@ -1,27 +1,27 @@
 [
   {
     "nom": "Bâton noueux",
-    "emplacement": "Arme",
+    "emplacement": "MainD",
     "bonus": { "po": 1, "intelligence": 2 }
   },
   {
     "nom": "Cape de lin",
-    "emplacement": "Armure",
+    "emplacement": "Torse",
     "bonus": { "pv": 10, "vitalite": 2 }
   },
   {
     "nom": "Anneau de cuivre",
-    "emplacement": "Bijou",
+    "emplacement": "DoigtD",
     "bonus": { "pm": 1 }
   },
   {
     "nom": "Amulette de pierre",
-    "emplacement": "Bijou",
+    "emplacement": "Cou",
     "bonus": { "pv": 15 }
   },
   {
     "nom": "Épée rouillée",
-    "emplacement": "Arme",
+    "emplacement": "MainD",
     "bonus": { "force": 3, "pa": 1 }
   }
 ]

@@ -27,7 +27,7 @@ const HAUTEUR_FICHE: f32 = 575.0;
 const LARGEUR_SORTS: f32 = 940.0;
 const HAUTEUR_SORTS: f32 = 610.0;
 const LARGEUR_INVENTAIRE: f32 = 660.0;
-const HAUTEUR_INVENTAIRE: f32 = 575.0;
+const HAUTEUR_INVENTAIRE: f32 = 700.0;
 const LARGEUR_MICRO_MENU: f32 = 140.0;
 const HAUTEUR_MICRO_MENU: f32 = 130.0;
 
@@ -385,16 +385,18 @@ impl App {
         let left_x = x0 + 24.0;
         moteur.ui_text(left_x, y0 + 42.0, "Équipement", 20.0, [1.0, 0.84, 0.0, 1.0]);
         let slot_size = 45.0;
-        let empls = [Emplacement::Arme, Emplacement::Armure, Emplacement::Bijou];
-        for i in 0..3 {
-            let sy = y0 + 70.0 + i as f32 * 60.0;
-            moteur.ui_rect(left_x, sy, slot_size, slot_size, [0.12, 0.12, 0.22, 0.8]);
-            moteur.ui_text(left_x, sy - 16.0, empls[i].nom(), 14.0, [0.83, 0.83, 0.83, 1.0]);
+        let empls = [Emplacement::Tete, Emplacement::Cou, Emplacement::EpauleG, Emplacement::EpauleD, Emplacement::Torse, Emplacement::Cape, Emplacement::PoignetG, Emplacement::PoignetD, Emplacement::MainG, Emplacement::MainD, Emplacement::Ceinture, Emplacement::Jambe, Emplacement::PiedG, Emplacement::PiedD, Emplacement::DoigtG, Emplacement::DoigtD, Emplacement::Pierre1, Emplacement::Pierre2, Emplacement::Pierre3, Emplacement::Pierre4, Emplacement::Pierre5, Emplacement::Pierre6];
+        for i in 0..empls.len() {
+            let col = (i % 2) as f32;
+            let row = (i / 2) as f32;
+            let sx = left_x + col * 52.0;
+            let sy = y0 + 70.0 + row * 52.0;
+            moteur.ui_rect(sx, sy, slot_size, slot_size, [0.12, 0.12, 0.22, 0.8]);
+            moteur.ui_text(sx, sy - 14.0, empls[i].nom(), 10.0, [0.83, 0.83, 0.83, 1.0]);
             if let Some(obj) = heros.equipement.lire(empls[i]) {
-                moteur.ui_text(left_x + 4.0, sy + 8.0, &obj.nom, 12.0, [1.0, 1.0, 1.0, 1.0]);
-                moteur.ui_text(left_x + 4.0, sy + 30.0, &obj.bonus.texte(), 10.0, [0.83, 0.83, 0.83, 1.0]);
+                moteur.ui_text(sx + 3.0, sy + 6.0, &obj.nom, 9.0, [1.0, 1.0, 1.0, 1.0]);
             } else {
-                moteur.ui_text(left_x + 20.0, sy + 28.0, "vide", 12.0, [0.5, 0.5, 0.5, 1.0]);
+                moteur.ui_text(sx + 12.0, sy + 16.0, "vide", 10.0, [0.5, 0.5, 0.5, 1.0]);
             }
         }
 
@@ -931,12 +933,14 @@ impl ApplicationHandler for App {
                                 }
                             } else if self.panneau_inventaire {
                                 let (px, py) = self.pos_inventaire;
-                                let empls = [Emplacement::Arme, Emplacement::Armure, Emplacement::Bijou];
+                                let empls = [Emplacement::Tete, Emplacement::Cou, Emplacement::EpauleG, Emplacement::EpauleD, Emplacement::Torse, Emplacement::Cape, Emplacement::PoignetG, Emplacement::PoignetD, Emplacement::MainG, Emplacement::MainD, Emplacement::Ceinture, Emplacement::Jambe, Emplacement::PiedG, Emplacement::PiedD, Emplacement::DoigtG, Emplacement::DoigtD, Emplacement::Pierre1, Emplacement::Pierre2, Emplacement::Pierre3, Emplacement::Pierre4, Emplacement::Pierre5, Emplacement::Pierre6];
                                 // Clic sur un slot d'equipement = retirer.
                                 let slot_size = 45.0;
-                                for i in 0..3 {
-                                    let sx = px + 24.0;
-                                    let sy = py + 70.0 + i as f32 * 60.0;
+                                for i in 0..empls.len() {
+                                    let col = (i % 2) as f32;
+                                    let row = (i / 2) as f32;
+                                    let sx = px + 24.0 + col * 52.0;
+                                    let sy = py + 70.0 + row * 52.0;
                                     if mx >= sx && mx <= sx + slot_size && my >= sy && my <= sy + slot_size {
                                         let e = empls[i];
                                         if self.heros.equipement.lire(e).is_some() {
