@@ -1390,7 +1390,11 @@ impl ApplicationHandler for App {
                                         // Si un déplacement est en cours, on mémorise la nouvelle cible :
                                         // le changement de chemin attend l'arrivée à la prochaine case.
                                         if self.anim_en_cours {
-                                            self.cible_en_attente = Some(pos);
+                                            if self.partie.cases_de_deplacement(&self.carte).contains(&pos) {
+                                                self.cible_en_attente = Some(pos);
+                                            } else {
+                                                self.partie.message = "Case inaccessible.".to_string();
+                                            }
                                         } else {
                                             let chemin = self.partie.demander_deplacement(&self.carte, &pos);
                                             let path = self.partie.chemin.clone();

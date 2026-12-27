@@ -151,6 +151,12 @@ impl Partie {
             self.chemin.clear();
             return false;
         }
+        // Une case hors de la zone atteignable avec les PM restants ne déclenche
+        // aucun déplacement : on refuse immédiatement.
+        if !self.cases_de_deplacement(carte).contains(cible) {
+            self.chemin.clear();
+            return false;
+        }
         self.chemin =
             pathfinding_a_star_avec_obstacles(carte, &self.pos_heros, cible, &Contexte::Combat, &[self.pos_monstre]).unwrap_or_default();
         self.chemin.len() >= 2
