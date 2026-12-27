@@ -251,12 +251,12 @@ impl App {
         moteur.ui_text(x, y, "FICHE DU HÉROS", 28.0, [1.0, 0.84, 0.0, 1.0]); y += 40.0;
         moteur.ui_text(x, y, &format!("Nom : {}   |   Classe : {}   |   Niveau {}", heros.nom, heros.classe, heros.niveau), 22.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         moteur.ui_text(x, y, &format!("Expérience : {} / {}", heros.experience, Heros::experience_requise(heros.niveau)), 20.0, [1.0,1.0,1.0,1.0]); y += 32.0;
-        let spent = [heros.points_repartis.vitalite as i32, heros.points_repartis.force as i32, heros.points_repartis.agilite as i32, heros.points_repartis.intelligence as i32, heros.points_repartis.chance as i32, heros.points_repartis.sagesse as i32];
+        let spent = [heros.points_repartis.vitalite as i32, heros.points_repartis.force as i32, heros.points_repartis.intelligence as i32, heros.points_repartis.chance as i32, heros.points_repartis.agilite as i32, heros.points_repartis.sagesse as i32];
         moteur.ui_text(x, y, &format!("PV {}   PA {}   PM {}   PO {}", stats.pv_max, stats.pa, stats.pm, stats.po), 20.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         // Une ligne par caracteristique : MIN  -1  quantite  +1  MAX.
         let c = &stats.caracteristiques;
-        let noms = ["Vitalité", "Force", "Agilité", "Intelligence", "Chance", "Sagesse"];
-        let vals = [c.vitalite, c.force, c.agilite, c.intelligence, c.chance, c.sagesse];
+        let noms = ["Vitalité", "Force", "Intelligence", "Chance", "Agilité", "Sagesse"];
+        let vals = [c.vitalite, c.force, c.intelligence, c.chance, c.agilite, c.sagesse];
         for i in 0..6 {
             let by = y + i as f32 * 40.0;
             let val_affiche = (vals[i] as i32 - spent[i] + modif_carac[i]).max(0) as u32;
@@ -400,7 +400,7 @@ impl ApplicationHandler for App {
                         self.panneau_fiche = !self.panneau_fiche; self.panneau_inventaire = false; self.message_panneau.clear();
                         if self.panneau_fiche {
                             let pr = &self.heros.points_repartis;
-                            self.modif_carac = [pr.vitalite as i32, pr.force as i32, pr.agilite as i32, pr.intelligence as i32, pr.chance as i32, pr.sagesse as i32];
+                            self.modif_carac = [pr.vitalite as i32, pr.force as i32, pr.intelligence as i32, pr.chance as i32, pr.agilite as i32, pr.sagesse as i32];
                             self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
                         }
                         self.mettre_a_jour_titre(); return;
@@ -733,14 +733,14 @@ impl ApplicationHandler for App {
                                     let pr = &mut self.heros.points_repartis;
                                     pr.vitalite = self.modif_carac[0].max(0) as u32;
                                     pr.force = self.modif_carac[1].max(0) as u32;
-                                    pr.agilite = self.modif_carac[2].max(0) as u32;
-                                    pr.intelligence = self.modif_carac[3].max(0) as u32;
-                                    pr.chance = self.modif_carac[4].max(0) as u32;
+                                    pr.intelligence = self.modif_carac[2].max(0) as u32;
+                                    pr.chance = self.modif_carac[3].max(0) as u32;
+                                    pr.agilite = self.modif_carac[4].max(0) as u32;
                                     pr.sagesse = self.modif_carac[5].max(0) as u32;
                                     let _ = self.heros.sauvegarder(CHEMIN_SAUVEGARDE);
                                     self.message_panneau = "Caractéristiques mises à jour.".to_string();
                                     let pr2 = &self.heros.points_repartis;
-                                    self.modif_carac = [pr2.vitalite as i32, pr2.force as i32, pr2.agilite as i32, pr2.intelligence as i32, pr2.chance as i32, pr2.sagesse as i32];
+                                    self.modif_carac = [pr2.vitalite as i32, pr2.force as i32, pr2.intelligence as i32, pr2.chance as i32, pr2.agilite as i32, pr2.sagesse as i32];
                                     self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
                                     self.mettre_a_jour_titre(); return;
                                 }
@@ -794,7 +794,7 @@ impl ApplicationHandler for App {
                                 self.panneau_fiche = true; self.panneau_inventaire = false;
                                 self.message_panneau.clear();
                                 let pr = &self.heros.points_repartis;
-                                self.modif_carac = [pr.vitalite as i32, pr.force as i32, pr.agilite as i32, pr.intelligence as i32, pr.chance as i32, pr.sagesse as i32];
+                                self.modif_carac = [pr.vitalite as i32, pr.force as i32, pr.intelligence as i32, pr.chance as i32, pr.agilite as i32, pr.sagesse as i32];
                                 self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
                                 self.mettre_a_jour_titre(); return;
                             }
