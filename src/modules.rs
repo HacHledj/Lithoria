@@ -1149,7 +1149,7 @@ mod tests {
         }
         // Le dernier bouton touche le bord droit et les boutons ne se chevauchent pas.
         let dernier = &boutons[boutons.len() - 1].1.rect;
-        assert!((dernier.0 + dernier.2 - (1000.0 - 10.0)).abs() < 0.01);
+        assert!((dernier.0 + dernier.2 - (1000.0 - 10.0 - 160.0)).abs() < 0.01);
         for i in 1..boutons.len() {
             let a = boutons[i - 1].1.rect;
             let b = boutons[i].1.rect;

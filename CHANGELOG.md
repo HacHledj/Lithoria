@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-27
+
+### Fixed
+
+- Test `boutons_fixes_des_modules_en_haut_a_droite` mis à jour pour refléter le décalage des boutons fixes (place laissée au bouton Menu Principal).
+
 ## [0.8.0] - 2026-12-27
 
 ### Added
