@@ -771,6 +771,48 @@ impl ApplicationHandler for App {
                 if let Some(m) = self.moteur.as_ref() {
                     let sw = m.size.width as f32;
                     let sh = m.size.height as f32;
+                    // Micro menu : glissement et boutons, meme si un panneau est ouvert.
+                    if !self.mode_editeur && self.mode == Mode::Exploration && matches!(button, winit::event::MouseButton::Left) {
+                        let (px, py) = self.pos_micro_menu;
+                        if my >= py && my <= py + 30.0 && mx >= px && mx <= px + LARGEUR_MICRO_MENU {
+                            self.drag_panneau = Some(3); self.drag_offset = (mx - px, my - py);
+                        }
+                        let (bx, by, bw, bh) = (px + 8.0, py + 34.0, 124.0, 28.0);
+                        if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
+                            if !self.fiche_positionnee {
+                                self.pos_fiche = ((sw - LARGEUR_FICHE) / 2.0, (sh - HAUTEUR_FICHE) / 2.0);
+                                self.fiche_positionnee = true;
+                            }
+                            let ouverture = !self.panneau_fiche;
+                            self.panneau_fiche = !self.panneau_fiche;
+                            self.message_panneau.clear();
+                            if ouverture {
+                                let pr = &self.heros.points_repartis;
+                                self.modif_carac = [pr.vitalite as i32, pr.force as i32, pr.intelligence as i32, pr.chance as i32, pr.agilite as i32, pr.sagesse as i32];
+                                self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
+                            }
+                            self.mettre_a_jour_titre(); return;
+                        }
+                        let (bx, by, bw, bh) = (px + 8.0, py + 66.0, 124.0, 28.0);
+                        if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
+                            if !self.sorts_positionnee {
+                                self.pos_sorts = ((sw - LARGEUR_SORTS) / 2.0, (sh - HAUTEUR_SORTS) / 2.0);
+                                self.sorts_positionnee = true;
+                            }
+                            self.panneau_sorts = !self.panneau_sorts;
+                            self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
+                        }
+                        let (bx, by, bw, bh) = (px + 8.0, py + 98.0, 124.0, 28.0);
+                        if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
+                            if !self.inventaire_positionnee {
+                                self.pos_inventaire = ((sw - LARGEUR_INVENTAIRE) / 2.0, (sh - HAUTEUR_INVENTAIRE) / 2.0);
+                                self.inventaire_positionnee = true;
+                            }
+                            self.panneau_inventaire = !self.panneau_inventaire;
+                            self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
+                        }
+                    }
+
                     // Boutons cliquables des panneaux (ouvrir / fermer).
                     if self.panneau_fiche || self.panneau_inventaire || self.panneau_sorts {
                         // Boutons "Fermer" (croix) de chaque panneau ouvert.
@@ -946,56 +988,6 @@ impl ApplicationHandler for App {
                                 mx >= px && mx <= px + LARGEUR_MICRO_MENU && my >= py && my <= py + HAUTEUR_MICRO_MENU
                             });
                         if dans_panneau { return; }
-                    }
-                    if !self.mode_editeur && self.mode == Mode::Exploration {
-                        // Glisser le micro menu par sa barre de titre.
-                        if matches!(button, winit::event::MouseButton::Left) {
-                            let (px, py) = self.pos_micro_menu;
-                            if my >= py && my <= py + 30.0 && mx >= px && mx <= px + LARGEUR_MICRO_MENU {
-                                self.drag_panneau = Some(3); self.drag_offset = (mx - px, my - py);
-                            }
-                        }
-                        // Boutons du micro menu.
-                        if matches!(button, winit::event::MouseButton::Left) {
-                            let (px, py) = self.pos_micro_menu;
-                            // Fiche
-                            let (bx, by, bw, bh) = (px + 8.0, py + 34.0, 124.0, 28.0);
-                            if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
-                                if !self.fiche_positionnee {
-                                    self.pos_fiche = ((sw - LARGEUR_FICHE) / 2.0, (sh - HAUTEUR_FICHE) / 2.0);
-                                    self.fiche_positionnee = true;
-                                }
-                                let ouverture = !self.panneau_fiche;
-                                self.panneau_fiche = !self.panneau_fiche;
-                                self.message_panneau.clear();
-                                if ouverture {
-                                    let pr = &self.heros.points_repartis;
-                                    self.modif_carac = [pr.vitalite as i32, pr.force as i32, pr.intelligence as i32, pr.chance as i32, pr.agilite as i32, pr.sagesse as i32];
-                                    self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
-                                }
-                                self.mettre_a_jour_titre(); return;
-                            }
-                            // Sorts
-                            let (bx, by, bw, bh) = (px + 8.0, py + 66.0, 124.0, 28.0);
-                            if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
-                                if !self.sorts_positionnee {
-                                    self.pos_sorts = ((sw - LARGEUR_SORTS) / 2.0, (sh - HAUTEUR_SORTS) / 2.0);
-                                    self.sorts_positionnee = true;
-                                }
-                                self.panneau_sorts = !self.panneau_sorts;
-                                self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
-                            }
-                            // Inventaire
-                            let (bx, by, bw, bh) = (px + 8.0, py + 98.0, 124.0, 28.0);
-                            if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
-                                if !self.inventaire_positionnee {
-                                    self.pos_inventaire = ((sw - LARGEUR_INVENTAIRE) / 2.0, (sh - HAUTEUR_INVENTAIRE) / 2.0);
-                                    self.inventaire_positionnee = true;
-                                }
-                                self.panneau_inventaire = !self.panneau_inventaire;
-                                self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
-                            }
-                        }
                     }
                     if let Some(pos) = Self::case_sous_souris(m, mx, my) {
                         if self.carte.est_dans(&pos) {
