@@ -149,6 +149,27 @@ impl Partie {
         cases_atteignables_avec_obstacles(carte, &self.pos_heros, self.etat.pm_restants, &Contexte::Combat, &[self.pos_monstre])
     }
 
+    /// Cases valides pour lancer le sort courant (portée + cases praticables).
+    pub fn cases_de_sort(&self, carte: &Grille) -> Vec<Position> {
+        let mut cases = Vec::new();
+        let min = self.sort.portee_min as i32;
+        let max = self.portee_max_effective() as i32;
+        for y in 0..carte.hauteur as i32 {
+            for x in 0..carte.largeur as i32 {
+                let p = Position::nouveau(x, y);
+                let dist = self.pos_heros.distance_manhattan(&p);
+                if dist >= min && dist <= max {
+                    if let Some(t) = carte.case(&p) {
+                        if t.est_praticable_dans(&Contexte::Combat) {
+                            cases.push(p);
+                        }
+                    }
+                }
+            }
+        }
+        cases
+    }
+
     /// Recalcule le chemin vers `cible`. Retourne vrai si le héros doit marcher.
     /// Refusé hors du tour du joueur.
     pub fn demander_deplacement(&mut self, carte: &Grille, cible: &Position) -> bool {

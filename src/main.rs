@@ -55,6 +55,8 @@ struct App {
     ctrl_down: bool,
     // Combat.
     partie: Partie,
+    // Vrai si un sort est sélectionné (mode lancement de sort).
+    sort_selectionne: bool,
     // Héros et objets.
     heros: Heros,
     objets: Vec<Objet>,
@@ -988,8 +990,20 @@ impl ApplicationHandler for App {
                         };
                         if let Some(i) = i_sort {
                             if i < self.partie.sorts.len() {
-                                self.partie.sort = self.partie.sorts[i].clone();
-                                self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
+                                // Bascule : si le sort est déjà sélectionné, on le déselectionne.
+                                if self.sort_selectionne && self.partie.sort.nom == self.partie.sorts[i].nom {
+                                    self.sort_selectionne = false;
+                                } else {
+                                    self.partie.sort = self.partie.sorts[i].clone();
+                                    self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
+                                    self.sort_selectionne = true;
+                                    if self.anim_en_cours {
+                                        self.anim_en_cours = false;
+                                        self.progression_anim = 0.0;
+                                        self.chemin_anim.clear();
+                                        self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
+                                    }
+                                }
                             }
                             self.mettre_a_jour_titre(); return;
                         }
@@ -999,7 +1013,7 @@ impl ApplicationHandler for App {
                             _ => None,
                         };
                         if let Some((dx,dy)) = delta {
-                            if self.partie.etat.est_tour_joueur() {
+                            if self.partie.etat.est_tour_joueur() && !self.sort_selectionne {
                                 if self.anim_en_cours {
                                     self.anim_en_cours = false;
                                     self.progression_anim = 0.0;
@@ -1361,6 +1375,39 @@ impl ApplicationHandler for App {
                             }
                         }
                     }
+                    // Clic sur une case de la barre de sorts : sélectionne/déselectionne le sort.
+                    if matches!(button, winit::event::MouseButton::Left) && self.mode == Mode::Combat && !self.partie.combat_termine {
+                        let etat_barre = self.modules.get(Module::BarreSortsObjets);
+                        if etat_barre.visible {
+                            let (x0, y0) = etat_barre.position;
+                            let cell = 48.0_f32;
+                            let gap = 6.0_f32;
+                            for (i, s) in self.heros.sorts.iter().take(6).enumerate() {
+                                let cx = x0 + 8.0 + i as f32 * (cell + gap);
+                                let cy = y0 + 36.0;
+                                if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
+                                    // Bascule la sélection du sort.
+                                    if self.sort_selectionne && self.partie.sort.nom == *s {
+                                        self.sort_selectionne = false;
+                                    } else {
+                                        if let Some(sort) = self.partie.sorts.iter().find(|x| x.nom == *s) {
+                                            self.partie.sort = sort.clone();
+                                            self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
+                                        }
+                                        self.sort_selectionne = true;
+                                        if self.anim_en_cours {
+                                            self.anim_en_cours = false;
+                                            self.progression_anim = 0.0;
+                                            self.chemin_anim.clear();
+                                            self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
+                                        }
+                                    }
+                                    self.mettre_a_jour_titre();
+                                    return;
+                                }
+                            }
+                        }
+                    }
                     // Un module du HUD bloque le deplacement du heros.
                     if self.modules.sous(mx, my).is_some() {
                         return;
@@ -1398,7 +1445,21 @@ impl ApplicationHandler for App {
                                 if !self.partie.etat.est_tour_joueur() {
                                     self.partie.set_message("Attends ton tour !".to_string());
                                 } else if matches!(button, winit::event::MouseButton::Left) {
-                                    if !self.carte.est_dans(&pos) {
+                                    // Mode lancement de sort : clic sur une case valide lance le sort.
+                                    if self.sort_selectionne {
+                                        let valides = self.partie.cases_de_sort(&self.carte);
+                                        if valides.contains(&pos) {
+                                            if self.anim_en_cours {
+                                                self.anim_en_cours = false;
+                                                self.progression_anim = 0.0;
+                                                self.chemin_anim.clear();
+                                                self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
+                                            }
+                                            self.partie.lancer_sort(&self.carte, &pos);
+                                        }
+                                        // Tout clic (valide ou non) déselectionne le sort.
+                                        self.sort_selectionne = false;
+                                    } else if !self.carte.est_dans(&pos) {
                                         self.partie.set_message("Clic hors de la carte !".to_string());
                                     } else {
                                         // Si un déplacement est en cours, on mémorise la nouvelle cible :
@@ -1423,14 +1484,6 @@ impl ApplicationHandler for App {
                                             }
                                         }
                                     }
-                                } else if matches!(button, winit::event::MouseButton::Right) {
-                                    if self.anim_en_cours {
-                                        self.anim_en_cours = false;
-                                        self.progression_anim = 0.0;
-                                        self.chemin_anim.clear();
-                                        self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
-                                    }
-                                    self.partie.lancer_sort(&self.carte, &pos);
                                 }
                             } else if self.mode == Mode::Multijoueur {
                                 if let Some(c) = self.client.as_mut() {
@@ -1753,14 +1806,23 @@ impl ApplicationHandler for App {
                     }
                     // Surbrillance des cases atteignables en combat.
                     let mut surbrillance: Vec<(i32, i32)> = Vec::new();
+                    let mut couleur_surbrillance = [0.30, 0.62, 0.16];
                     if self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.etat.est_tour_joueur() {
-                        for p in self.partie.cases_de_deplacement(&self.carte) {
-                            surbrillance.push((p.x, (h - 1) - p.y));
+                        if self.sort_selectionne {
+                            for p in self.partie.cases_de_sort(&self.carte) {
+                                surbrillance.push((p.x, (h - 1) - p.y));
+                            }
+                            couleur_surbrillance = [0.90, 0.48, 0.08];
+                        } else {
+                            for p in self.partie.cases_de_deplacement(&self.carte) {
+                                surbrillance.push((p.x, (h - 1) - p.y));
+                            }
+                            couleur_surbrillance = [0.30, 0.62, 0.16];
                         }
                     }
                     // Sorties de la carte courante.
                     let sorties: Vec<(i32, i32)> = self.carte.sorties.iter().map(|s| (s.x, (h - 1) - s.y)).collect();
-                    m.rendre_frame(&cases, joueur_render, monstre_render, &extra, &surbrillance, &sorties);
+                    m.rendre_frame(&cases, joueur_render, monstre_render, &extra, &surbrillance, couleur_surbrillance, &sorties);
                 }
 
                 if let Some(w) = self.window.as_ref() { w.request_redraw(); }
@@ -1800,6 +1862,7 @@ fn main() {
         message_jeu: "Explore la carte. Approche le monstre pour combattre !".to_string(),
         message_panneau: String::new(),
         chat_historique: Vec::new(), chat_dernier_seq: 0,
+        sort_selectionne: false,
         mode: Mode::Exploration,
         monstre_attente: 0.0, retour_attente: 0.0, combat_retourne: false,
         client: None,

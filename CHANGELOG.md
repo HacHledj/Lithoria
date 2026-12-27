@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
+### Added
+
+- Sélection d'un sort en combat par clic gauche sur la barre de sorts (ou touche `1` à `9`).
+- Mode lancement de sort : les cases PM sont remplacées par les cases de portée (PO), colorées selon les badges du module de vie.
+- Les cases PM reprennent la couleur du badge PM du module de vie.
+- Un clic gauche sur une case valide lance le sort ; tout autre clic déselectionne le sort et réaffiche les cases PM.
+- La touche `1` (raccourci AZERTY) bascule la sélection du sort (sélectionne puis déselectionne).
+
+### Removed
+
+- Clic droit pour lancer le sort (raccourci temporaire de prototypage).
+
 ## [0.4.1] - 2026-12-27
 
 ### Changed

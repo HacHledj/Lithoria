@@ -51,7 +51,7 @@ impl ApplicationHandler for App {
             }
             WindowEvent::RedrawRequested => {
                 if let Some(m) = self.moteur.as_mut() {
-                    m.rendre_frame(&self.cases, self.joueur, None, &[], &[], &[]);
+                    m.rendre_frame(&self.cases, self.joueur, None, &[], &[], [0.3, 0.6, 0.2], &[]);
                 }
                 if let Some(w) = self.window.as_ref() {
                     w.request_redraw();
