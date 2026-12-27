@@ -592,10 +592,6 @@ impl ApplicationHandler for App {
                 if let Some(m) = self.moteur.as_mut() { m.redimensionner(size); }
                 let sw = size.width as f32;
                 let sh = size.height as f32;
-                let (rx, ry) = match old {
-                    Some((ow, oh)) if ow > 0.0 && oh > 0.0 => (sw / ow, sh / oh),
-                    _ => (1.0, 1.0),
-                };
                 for module in Module::TOUS {
                     let etat = self.modules.get_mut(module);
                     if !etat.visible {
@@ -603,14 +599,29 @@ impl ApplicationHandler for App {
                         else {
                             let (w, h) = etat.taille;
                             let (x, y) = etat.position;
-                            etat.position = ((x * rx).clamp(0.0, (sw - w).max(0.0)), (y * ry).clamp(0.0, (sh - h).max(0.0)));
+                            let (ow, oh) = old.unwrap_or((sw, sh));
+                            let fx = if ow - w > 0.0 { (x / (ow - w)).clamp(0.0, 1.0) } else { 0.0 };
+                            let fy = if oh - h > 0.0 { (y / (oh - h)).clamp(0.0, 1.0) } else { 0.0 };
+                            // Accrochage aux bords pour éviter les décalages.
+                            let fx = if fx < 0.01 { 0.0 } else if fx > 0.99 { 1.0 } else { fx };
+                            let fy = if fy < 0.01 { 0.0 } else if fy > 0.99 { 1.0 } else { fy };
+                            let nx = (fx * (sw - w).max(0.0)).clamp(0.0, (sw - w).max(0.0));
+                            let ny = (fy * (sh - h).max(0.0)).clamp(0.0, (sh - h).max(0.0));
+                            etat.position = (nx, ny);
                         }
                         continue;
                     }
                     if etat.deplace {
                         let (w, h) = etat.taille;
                         let (x, y) = etat.position;
-                        etat.position = ((x * rx).clamp(0.0, (sw - w).max(0.0)), (y * ry).clamp(0.0, (sh - h).max(0.0)));
+                        let (ow, oh) = old.unwrap_or((sw, sh));
+                        let fx = if ow - w > 0.0 { (x / (ow - w)).clamp(0.0, 1.0) } else { 0.0 };
+                        let fy = if oh - h > 0.0 { (y / (oh - h)).clamp(0.0, 1.0) } else { 0.0 };
+                        let fx = if fx < 0.01 { 0.0 } else if fx > 0.99 { 1.0 } else { fx };
+                        let fy = if fy < 0.01 { 0.0 } else if fy > 0.99 { 1.0 } else { fy };
+                        let nx = (fx * (sw - w).max(0.0)).clamp(0.0, (sw - w).max(0.0));
+                        let ny = (fy * (sh - h).max(0.0)).clamp(0.0, (sh - h).max(0.0));
+                        etat.position = (nx, ny);
                     } else {
                         match module {
                             Module::MicroMenu => etat.placer_a_droite(sw, sh),
