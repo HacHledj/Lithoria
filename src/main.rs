@@ -292,14 +292,6 @@ impl App {
         // Bouton Reinitialiser.
         moteur.ui_rect(x + 360.0, y, 130.0, 32.0, [0.3, 0.15, 0.15, 0.95]);
         moteur.ui_text(x + 372.0, y + 8.0, "Réinitialiser", 14.0, [1.0,1.0,1.0,1.0]);
-        y += 40.0;
-        let sorts = if heros.sorts.is_empty() { "(aucun)".to_string() } else { heros.sorts.join(", ") };
-        moteur.ui_text(x, y, &format!("Sorts : {}", sorts), 18.0, [1.0,1.0,1.0,1.0]); y += 40.0;
-        moteur.ui_text(x, y, "Équipement :", 20.0, [1.0,0.84,0.0,1.0]); y += 28.0;
-        for (label, obj) in [("Arme", heros.equipement.arme.as_ref()), ("Armure", heros.equipement.armure.as_ref()), ("Bijou", heros.equipement.bijou.as_ref())] {
-            let txt = match obj { Some(o) => format!("{} : {} ({})", label, o.nom, o.bonus.texte()), None => format!("{} : (vide)", label) };
-            moteur.ui_text(x + 16.0, y, &txt, 18.0, [0.83,0.83,0.83,1.0]); y += 26.0;
-        }
         if !message_panneau.is_empty() {
             moteur.ui_text(x, y0 + hauteur - 56.0, &message_panneau, 18.0, [1.0,0.65,0.0,1.0]);
         }
