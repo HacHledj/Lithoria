@@ -54,6 +54,7 @@ struct App {
     objets: Vec<Objet>,
     panneau_fiche: bool,
     panneau_inventaire: bool,
+    panneau_sorts: bool,
     // Modifications en attente dans la fiche (points a ajouter par caracteristique).
     modif_carac: [i32; 6],
     champ_carac: Option<usize>,
@@ -298,6 +299,28 @@ impl App {
         moteur.ui_text(x, y0 + hauteur - 24.0, "C ou Échap = fermer", 16.0, [0.83,0.83,0.83,1.0]);
     }
 
+    fn dessiner_panneau_sorts(moteur: &mut Moteur3D, sw: f32, sh: f32, heros: &Heros, message_panneau: &str) {
+        let x0 = 40.0; let y0 = 130.0;
+        let largeur = (sw - 80.0).max(100.0);
+        let hauteur = (sh - 130.0 - 30.0).max(100.0);
+        moteur.ui_rect(x0, y0, largeur, hauteur, [0.05, 0.05, 0.1, 0.95]);
+        moteur.ui_rect(x0 + largeur - 100.0, y0 + 10.0, 90.0, 30.0, [0.6, 0.15, 0.15, 0.95]);
+        moteur.ui_text(x0 + largeur - 92.0, y0 + 18.0, "Fermer", 16.0, [1.0,1.0,1.0,1.0]);
+        let x = x0 + 24.0; let mut y = y0 + 42.0;
+        moteur.ui_text(x, y, "SORTS", 28.0, [1.0, 0.84, 0.0, 1.0]); y += 40.0;
+        if heros.sorts.is_empty() {
+            moteur.ui_text(x + 16.0, y, "(aucun sort)", 18.0, [0.83,0.83,0.83,1.0]); y += 26.0;
+        } else {
+            for sort in &heros.sorts {
+                moteur.ui_text(x + 16.0, y, sort, 18.0, [0.83,0.83,0.83,1.0]); y += 26.0;
+            }
+        }
+        if !message_panneau.is_empty() {
+            moteur.ui_text(x, y0 + hauteur - 56.0, &message_panneau, 18.0, [1.0,0.65,0.0,1.0]);
+        }
+        moteur.ui_text(x, y0 + hauteur - 24.0, "C ou Échap = fermer", 16.0, [0.83,0.83,0.83,1.0]);
+    }
+
     fn dessiner_panneau_inventaire(moteur: &mut Moteur3D, sw: f32, sh: f32, heros: &Heros, message_panneau: &str) {
         let x0 = 40.0; let y0 = 130.0;
         let largeur = (sw - 80.0).max(100.0);
@@ -369,8 +392,8 @@ impl ApplicationHandler for App {
                     if self.mode_editeur {
                         // keep editor but maybe exit? keep
                     }
-                    if self.panneau_fiche || self.panneau_inventaire {
-                        self.panneau_fiche = false; self.panneau_inventaire = false; self.mettre_a_jour_titre(); return;
+                    if self.panneau_fiche || self.panneau_inventaire || self.panneau_sorts {
+                        self.panneau_fiche = false; self.panneau_inventaire = false; self.panneau_sorts = false; self.mettre_a_jour_titre(); return;
                     }
                     if self.mode == Mode::Multijoueur {
                         if let Some(c) = self.client.as_mut() { c.quitter(); }
@@ -389,7 +412,7 @@ impl ApplicationHandler for App {
                 // Panneaux
                 if !self.mode_editeur && self.mode == Mode::Exploration {
                     if code == KeyCode::KeyC {
-                        self.panneau_fiche = !self.panneau_fiche; self.panneau_inventaire = false; self.message_panneau.clear();
+                        self.panneau_fiche = !self.panneau_fiche; self.panneau_inventaire = false; self.panneau_sorts = false; self.message_panneau.clear();
                         if self.panneau_fiche {
                             let pr = &self.heros.points_repartis;
                             self.modif_carac = [pr.vitalite as i32, pr.force as i32, pr.intelligence as i32, pr.chance as i32, pr.agilite as i32, pr.sagesse as i32];
@@ -398,7 +421,10 @@ impl ApplicationHandler for App {
                         self.mettre_a_jour_titre(); return;
                     }
                     if code == KeyCode::KeyI {
-                        self.panneau_inventaire = !self.panneau_inventaire; self.panneau_fiche = false; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
+                        self.panneau_inventaire = !self.panneau_inventaire; self.panneau_fiche = false; self.panneau_sorts = false; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
+                    }
+                    if code == KeyCode::KeyS {
+                        self.panneau_sorts = !self.panneau_sorts; self.panneau_fiche = false; self.panneau_inventaire = false; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                     }
                 }
 
@@ -666,12 +692,12 @@ impl ApplicationHandler for App {
                     let sw = m.size.width as f32;
                     let _sh = m.size.height as f32;
                     // Boutons cliquables des panneaux (ouvrir / fermer).
-                    if self.panneau_fiche || self.panneau_inventaire {
+                    if self.panneau_fiche || self.panneau_inventaire || self.panneau_sorts {
                         // Bouton "Fermer" en haut a droite du panneau.
                         let bx = sw - 140.0; let by = 140.0;
                         if matches!(button, winit::event::MouseButton::Left)
                             && mx >= bx && mx <= bx + 90.0 && my >= by && my <= by + 30.0 {
-                            self.panneau_fiche = false; self.panneau_inventaire = false;
+                            self.panneau_fiche = false; self.panneau_inventaire = false; self.panneau_sorts = false;
                             self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                         }
                         if matches!(button, winit::event::MouseButton::Left) {
@@ -781,18 +807,23 @@ impl ApplicationHandler for App {
                     if !self.mode_editeur && self.mode == Mode::Exploration {
                         // Bouton "Fiche".
                         if matches!(button, winit::event::MouseButton::Left) {
-                            let (bx, by, bw, bh) = (sw - 250.0, 30.0, 110.0, 32.0);
+                            let (bx, by, bw, bh) = (sw - 380.0, 30.0, 110.0, 32.0);
                             if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
-                                self.panneau_fiche = true; self.panneau_inventaire = false;
+                                self.panneau_fiche = true; self.panneau_inventaire = false; self.panneau_sorts = false;
                                 self.message_panneau.clear();
                                 let pr = &self.heros.points_repartis;
                                 self.modif_carac = [pr.vitalite as i32, pr.force as i32, pr.intelligence as i32, pr.chance as i32, pr.agilite as i32, pr.sagesse as i32];
                                 self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
                                 self.mettre_a_jour_titre(); return;
                             }
-                            let (bx, by, bw, bh) = (sw - 130.0, 30.0, 120.0, 32.0);
+                            let (bx, by, bw, bh) = (sw - 260.0, 30.0, 100.0, 32.0);
                             if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
-                                self.panneau_inventaire = true; self.panneau_fiche = false;
+                                self.panneau_sorts = true; self.panneau_fiche = false; self.panneau_inventaire = false;
+                                self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
+                            }
+                            let (bx, by, bw, bh) = (sw - 150.0, 30.0, 120.0, 32.0);
+                            if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
+                                self.panneau_inventaire = true; self.panneau_fiche = false; self.panneau_sorts = false;
                                 self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                             }
                         }
@@ -920,10 +951,12 @@ impl ApplicationHandler for App {
                         m.ui_text(20.0, 70.0, &self.message_jeu, 20.0, [0.83,0.83,0.83,1.0]);
                         m.ui_text(20.0, 100.0, "Clic = déplacer | C = fiche | I = inventaire | N = carte | M = multijoueur | E = éditeur", 16.0, [0.83,0.83,0.83,1.0]);
                         // Boutons cliquables pour ouvrir les panneaux.
-                        m.ui_rect(sw - 250.0, 30.0, 110.0, 32.0, [0.15, 0.15, 0.3, 0.9]);
-                        m.ui_text(sw - 242.0, 38.0, "Fiche (C)", 16.0, [1.0,1.0,1.0,1.0]);
-                        m.ui_rect(sw - 130.0, 30.0, 120.0, 32.0, [0.15, 0.15, 0.3, 0.9]);
-                        m.ui_text(sw - 122.0, 38.0, "Inventaire (I)", 16.0, [1.0,1.0,1.0,1.0]);
+                        m.ui_rect(sw - 380.0, 30.0, 110.0, 32.0, [0.15, 0.15, 0.3, 0.9]);
+                        m.ui_text(sw - 372.0, 38.0, "Fiche (C)", 16.0, [1.0,1.0,1.0,1.0]);
+                        m.ui_rect(sw - 260.0, 30.0, 100.0, 32.0, [0.15, 0.15, 0.3, 0.9]);
+                        m.ui_text(sw - 252.0, 38.0, "Sorts (S)", 16.0, [1.0,1.0,1.0,1.0]);
+                        m.ui_rect(sw - 150.0, 30.0, 120.0, 32.0, [0.15, 0.15, 0.3, 0.9]);
+                        m.ui_text(sw - 142.0, 38.0, "Inventaire (I)", 16.0, [1.0,1.0,1.0,1.0]);
                         m.ui_text(20.0, 125.0, "Tuile cyan = sortie vers une autre carte", 14.0, [0.0,0.8,0.8,1.0]);
                     }
                     if self.mode_editeur {
@@ -945,8 +978,9 @@ impl ApplicationHandler for App {
                             }
                         }
                     }
-                    if self.panneau_fiche { App::dessiner_panneau_fiche(m, sw, sh, &self.heros, &self.modif_carac, self.champ_carac, &self.texte_champ, &self.message_panneau); }
-                    if self.panneau_inventaire { App::dessiner_panneau_inventaire(m, sw, sh, &self.heros, &self.message_panneau); }
+                                         if self.panneau_fiche { App::dessiner_panneau_fiche(m, sw, sh, &self.heros, &self.modif_carac, self.champ_carac, &self.texte_champ, &self.message_panneau); }
+                     if self.panneau_sorts { App::dessiner_panneau_sorts(m, sw, sh, &self.heros, &self.message_panneau); }
+                     if self.panneau_inventaire { App::dessiner_panneau_inventaire(m, sw, sh, &self.heros, &self.message_panneau); }
                 }
 
                 // Rendu
@@ -1005,7 +1039,7 @@ fn main() {
         chemin_anim: Vec::new(), etape_anim: 0, progression_anim: 0.0, anim_en_cours: false,
         monstre_pos,
         mode_editeur: false, type_selectionne: TypeCase::Herbe, cursor: Position::nouveau(0, 0), ctrl_down: false,
-        partie, heros, objets, panneau_fiche: false, panneau_inventaire: false,
+        partie, heros, objets, panneau_fiche: false, panneau_inventaire: false, panneau_sorts: false,
         modif_carac: [0; 6], champ_carac: None, texte_champ: String::new(), champ_nouveau: false,
         message_jeu: "Explore la carte. Approche le monstre pour combattre !".to_string(),
         message_panneau: String::new(), mode: Mode::Exploration,
