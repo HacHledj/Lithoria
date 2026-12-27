@@ -285,7 +285,7 @@ impl App {
         let total_dispo2 = heros.points_carac as i32 + spent2.iter().sum::<i32>();
         let restants2 = (total_dispo2 - modif_carac.iter().sum::<i32>()).max(0);
         // Compteur a gauche du bouton Valider.
-        moteur.ui_text(x, y + 8.0, &format!("Points à répartir : {}", restants2), 16.0, [0.83,0.83,0.83,1.0]);
+        moteur.ui_text(x, y + 8.0, &format!("Points à répartir : {} / {}", restants2, total_dispo2), 16.0, [0.83,0.83,0.83,1.0]);
         // Bouton Valider.
         moteur.ui_rect(x + 230.0, y, 120.0, 32.0, [0.15, 0.3, 0.5, 0.95]);
         moteur.ui_text(x + 254.0, y + 8.0, "Valider", 16.0, [1.0,1.0,1.0,1.0]);
