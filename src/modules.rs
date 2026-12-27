@@ -579,12 +579,10 @@ impl ModulesHud {
                     candidats_x.push(ox + ow - w);
                     candidats_x.push(ox + ow);
                     candidats_x.push(ox - w);
-                    candidats_x.push(ox + (ow - w) / 2.0);
                     candidats_y.push(oy);
                     candidats_y.push(oy + oh - h);
                     candidats_y.push(oy + oh);
                     candidats_y.push(oy - h);
-                    candidats_y.push(oy + (oh - h) / 2.0);
                 }
                 let mut meilleur_x = x;
                 let mut aimante_x = false;

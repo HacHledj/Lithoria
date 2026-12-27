@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-27
+
+### Fixed
+
+- Suppression de l'aimantation sur les centres des modules (magnétisme limité aux bords et aux modules).
+
 ## [0.1.9] - 2026-12-27
 
 ### Changed
