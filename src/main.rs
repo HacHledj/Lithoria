@@ -1586,7 +1586,6 @@ impl ApplicationHandler for App {
                             }
                             Module::MiniCarte => {
                                 let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 8.0, y0 + 8.0, &self.carte_chemin, 10.0, [0.83, 0.83, 0.83, 1.0]);
                                 m.ui_text(x0 + 8.0, y0 + etat.taille.1 - 18.0, &format!("Joueur : ({}, {})", self.pos_joueur.x, self.pos_joueur.y), 10.0, [1.0, 1.0, 1.0, 1.0]);
                             }
                             Module::Emotes => {
