@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-27
+
+### Added
+
+- Canaux de chat (Global, Map, Combat, Rivé) avec boutons cochables dans le module Chat : les messages des canaux sélectionnés s'affichent dans l'ordre chronologique, les canaux non sélectionnés sont masqués et leurs messages réapparaissent à la re-sélection.
+
 ## [0.7.0] - 2026-12-27
 
 ### Added

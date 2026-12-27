@@ -31,6 +31,35 @@ enum Mode {
     Multijoueur,
 }
 
+// Canaux de chat disponibles (ordre d'affichage des boutons cochables).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CanalChat {
+    Global,
+    Map,
+    Combat,
+    Prive,
+}
+
+impl CanalChat {
+    fn nom(&self) -> &'static str {
+        match self {
+            CanalChat::Global => "Global",
+            CanalChat::Map => "Map",
+            CanalChat::Combat => "Combat",
+            CanalChat::Prive => "Rivé",
+        }
+    }
+}
+
+const CANAUX_CHAT: [CanalChat; 4] = [CanalChat::Global, CanalChat::Map, CanalChat::Combat, CanalChat::Prive];
+
+#[derive(Clone)]
+struct MessageChat {
+    canal: CanalChat,
+    texte: String,
+    seq: u64,
+}
+
 struct App {
     moteur: Option<Moteur3D>,
     window: Option<Arc<Window>>,
@@ -69,9 +98,13 @@ struct App {
     champ_nouveau: bool,
     message_jeu: String,
     message_panneau: String,
-    // Historique du chat (messages de combat).
-    chat_historique: Vec<String>,
+    // Historique du chat (messages par canal, ordre chronologique).
+    chat_messages: Vec<MessageChat>,
     chat_dernier_seq: u64,
+    // Compteur global de messages de chat (ordre chronologique).
+    chat_seq_counter: u64,
+    // Canaux actifs (cochés) dans le chat.
+    chat_canaux_actifs: [bool; 4],
     mode: Mode,
     monstre_attente: f32,
     retour_attente: f32,
@@ -280,10 +313,15 @@ impl App {
         // Synchronise le dernier message de combat vers l'historique du chat.
         if self.partie.message_seq != self.chat_dernier_seq {
             if !self.partie.message.is_empty() {
-                self.chat_historique.push(self.partie.message.clone());
-                if self.chat_historique.len() > 50 {
-                    let excess = self.chat_historique.len() - 50;
-                    self.chat_historique.drain(0..excess);
+                self.chat_seq_counter += 1;
+                self.chat_messages.push(MessageChat {
+                    canal: CanalChat::Combat,
+                    texte: self.partie.message.clone(),
+                    seq: self.chat_seq_counter,
+                });
+                if self.chat_messages.len() > 200 {
+                    let excess = self.chat_messages.len() - 200;
+                    self.chat_messages.drain(0..excess);
                 }
             }
             self.chat_dernier_seq = self.partie.message_seq;
@@ -1217,6 +1255,25 @@ impl ApplicationHandler for App {
                     }
                     return;
                 }
+                // Boutons canaux du module Chat (cochables).
+                if matches!(button, winit::event::MouseButton::Left) && self.modules.get(Module::Chat).visible {
+                    let etat = self.modules.get(Module::Chat);
+                    let (cx0, cy0) = etat.position;
+                    let cw = etat.taille.0;
+                    let nb_canaux = CANAUX_CHAT.len();
+                    let btn_gap = 4.0f32;
+                    let btn_h = 20.0f32;
+                    let btn_w = (cw - 16.0 - btn_gap * (nb_canaux as f32 - 1.0)) / nb_canaux as f32;
+                    let by = cy0 + 36.0;
+                    let mut bx = cx0 + 8.0;
+                    for i in 0..nb_canaux {
+                        if mx >= bx && mx <= bx + btn_w && my >= by && my <= by + btn_h {
+                            self.chat_canaux_actifs[i] = !self.chat_canaux_actifs[i];
+                            return;
+                        }
+                        bx += btn_w + btn_gap;
+                    }
+                }
                 if let Some(m) = self.moteur.as_ref() {
                     // Boutons fixes des modules en haut à droite.
                     if matches!(button, winit::event::MouseButton::Left) {
@@ -1760,18 +1817,47 @@ impl ApplicationHandler for App {
                                 let (x0, y0) = etat.position;
                                 let w = etat.taille.0;
                                 let h = etat.taille.1;
-                                m.ui_rect(x0 + 8.0, y0 + 36.0, w - 16.0, h - 80.0, [0.08, 0.08, 0.14, 0.9]);
-                                // Affiche les derniers messages de l'historique.
-                                let nb = self.chat_historique.len();
-                                let max_lignes = ((h - 80.0) / 14.0) as usize;
-                                let debut = nb.saturating_sub(max_lignes);
-                                let mut ly = y0 + 44.0;
-                                for msg in &self.chat_historique[debut..] {
-                                    m.ui_text(x0 + 12.0, ly, msg, 11.0, [0.9, 0.9, 0.9, 1.0]);
+                                // Boutons cochables des canaux (en haut du module).
+                                let nb_canaux = CANAUX_CHAT.len();
+                                let btn_gap = 4.0f32;
+                                let btn_h = 20.0f32;
+                                let btn_w = (w - 16.0 - btn_gap * (nb_canaux as f32 - 1.0)) / nb_canaux as f32;
+                                let mut bx = x0 + 8.0;
+                                let by = y0 + 36.0;
+                                for (i, canal) in CANAUX_CHAT.iter().enumerate() {
+                                    let actif = self.chat_canaux_actifs[i];
+                                    let bg = if actif { [0.2, 0.4, 0.7, 0.95] } else { [0.18, 0.18, 0.24, 0.9] };
+                                    m.ui_rect(bx, by, btn_w, btn_h, bg);
+                                    let tc = if actif { [1.0, 1.0, 1.0, 1.0] } else { [0.55, 0.55, 0.6, 1.0] };
+                                    m.ui_text(bx + 4.0, by + 4.0, canal.nom(), 10.0, tc);
+                                    bx += btn_w + btn_gap;
+                                }
+                                // Zone des messages.
+                                let msg_top = by + btn_h + 4.0;
+                                let msg_h = h - (msg_top - y0) - 40.0;
+                                m.ui_rect(x0 + 8.0, msg_top, w - 16.0, msg_h.max(20.0), [0.08, 0.08, 0.14, 0.9]);
+                                // Filtre les messages des canaux actifs, dans l'ordre chronologique.
+                                let mut visibles: Vec<&MessageChat> = self
+                                    .chat_messages
+                                    .iter()
+                                    .filter(|msg| {
+                                        CANAUX_CHAT
+                                            .iter()
+                                            .enumerate()
+                                            .any(|(i, c)| *c == msg.canal && self.chat_canaux_actifs[i])
+                                    })
+                                    .collect();
+                                visibles.sort_by_key(|m| m.seq);
+                                // Tri par seq (ordre chronologique) déjà garanti par l'insertion.
+                                let max_lignes = (msg_h / 14.0).max(1.0) as usize;
+                                let debut = visibles.len().saturating_sub(max_lignes);
+                                let mut ly = msg_top + 8.0;
+                                for msg in &visibles[debut..] {
+                                    m.ui_text(x0 + 12.0, ly, &msg.texte, 11.0, [0.9, 0.9, 0.9, 1.0]);
                                     ly += 14.0;
                                 }
-                                if nb == 0 {
-                                    m.ui_text(x0 + 12.0, y0 + 44.0, "(aucun message)", 12.0, [0.6, 0.6, 0.6, 1.0]);
+                                if visibles.is_empty() {
+                                    m.ui_text(x0 + 12.0, msg_top + 8.0, "(aucun message)", 12.0, [0.6, 0.6, 0.6, 1.0]);
                                 }
                                 m.ui_rect(x0 + 8.0, y0 + h - 36.0, w - 16.0, 24.0, [0.12, 0.12, 0.22, 0.9]);
                                 m.ui_text(x0 + 12.0, y0 + h - 32.0, "Tapez un message...", 11.0, [0.5, 0.5, 0.5, 1.0]);
@@ -1996,7 +2082,9 @@ fn main() {
         modif_carac: [0; 6], champ_carac: None, texte_champ: String::new(), champ_nouveau: false,
         message_jeu: "Explore la carte. Approche le monstre pour combattre !".to_string(),
         message_panneau: String::new(),
-        chat_historique: Vec::new(), chat_dernier_seq: 0,
+        chat_messages: Vec::new(), chat_dernier_seq: 0,
+        chat_seq_counter: 0,
+        chat_canaux_actifs: [true; 4],
         sort_selectionne: false,
         mode: Mode::Exploration,
         monstre_attente: 0.0, retour_attente: 0.0, combat_retourne: false,
