@@ -60,6 +60,8 @@ pub struct Partie {
     pub zone_sort: Vec<Position>,
     /// Message à afficher sous le HUD.
     pub message: String,
+    /// Compteur incrémenté à chaque nouveau message (pour le chat).
+    pub message_seq: u64,
     /// Vrai dès qu'un camp est mort.
     pub combat_termine: bool,
     /// Vrai quand le monstre a déjà joué son tour.
@@ -67,6 +69,12 @@ pub struct Partie {
 }
 
 impl Partie {
+    /// Met à jour le message courant et incrémente le compteur de messages.
+    pub fn set_message(&mut self, msg: String) {
+        self.message = msg;
+        self.message_seq += 1;
+    }
+
     /// Un combat neuf avec le héros de départ (fiche par défaut).
     pub fn nouvelle() -> Self {
         Self::avec_heros(&Heros::par_defaut())
@@ -120,6 +128,7 @@ impl Partie {
             chemin: Vec::new(),
             zone_sort: Vec::new(),
             message: MESSAGE_JEU.to_string(),
+            message_seq: 0,
             combat_termine: false,
             monstre_a_joue: false,
         }
@@ -188,28 +197,28 @@ impl Partie {
     /// carte, PA, portée, zone, dégâts, mort du monstre.
     pub fn lancer_sort(&mut self, carte: &Grille, vise: &Position) {
         if !self.etat.est_tour_joueur() {
-            self.message = "Attends ton tour !".to_string();
+            self.set_message("Attends ton tour !".to_string());
             self.zone_sort.clear();
             return;
         }
         if !carte.est_dans(vise) {
-            self.message = "Clic hors de la carte !".to_string();
+            self.set_message("Clic hors de la carte !".to_string());
             return;
         }
 
         if !self.etat.peut_lancer(&self.sort) {
-            self.message = "Pas assez de PA pour ce sort !".to_string();
+            self.set_message("Pas assez de PA pour ce sort !".to_string());
             self.zone_sort.clear();
             return;
         }
 
         let dist = self.pos_heros.distance_chebyshev(vise) as u32;
         if dist < self.sort.portee_min || dist > self.portee_max_effective() {
-            self.message = format!(
+            self.set_message(format!(
                 "Hors portée ({} cases, max {})",
                 dist,
                 self.portee_max_effective()
-            );
+            ));
             self.zone_sort.clear();
             return;
         }
@@ -218,12 +227,12 @@ impl Partie {
         self.zone_sort = cases_dans_zone(vise, &self.sort.forme, self.sort.taille_zone, carte);
 
         if self.pv_monstre <= 0 {
-            self.message = "Le monstre est déjà vaincu.".to_string();
+            self.set_message("Le monstre est déjà vaincu.".to_string());
             return;
         }
 
         if !self.zone_sort.contains(&self.pos_monstre) {
-            self.message = "Sort lancé, mais le monstre n'est pas dans la zone.".to_string();
+            self.set_message("Sort lancé, mais le monstre n'est pas dans la zone.".to_string());
             return;
         }
 
@@ -235,14 +244,14 @@ impl Partie {
             false,
         );
         self.pv_monstre -= degats as i32;
-        self.message = format!(
+        self.set_message(format!(
             "{} ! {} dégâts ({} PA / {} PM restants)",
             self.sort.nom, degats, self.etat.pa_restants, self.etat.pm_restants
-        );
+        ));
 
         if self.pv_monstre <= 0 {
             self.pv_monstre = 0;
-            self.message = "MONSTRE VAINCU !".to_string();
+            self.set_message("MONSTRE VAINCU !".to_string());
             self.combat_termine = true;
         }
     }
@@ -256,7 +265,7 @@ impl Partie {
         self.etat.pa_restants = self.etat.pa_max;
         self.etat.pm_restants = self.etat.pm_max;
         self.etat.num_tour = self.etat_joueur.num_tour;
-        self.message = "Tour du monstre...".to_string();
+        self.set_message("Tour du monstre...".to_string());
         self.monstre_a_joue = false;
     }
 
@@ -271,12 +280,12 @@ impl Partie {
         );
         self.pos_monstre = tour.nouvelle_position;
         self.pv_heros -= tour.degats_infliges as i32;
-        self.message = tour.message;
+        self.set_message(tour.message);
         self.monstre_a_joue = true;
 
         if self.pv_heros <= 0 {
             self.pv_heros = 0;
-            self.message = "TU AS ÉTÉ VAINCU...".to_string();
+            self.set_message("TU AS ÉTÉ VAINCU...".to_string());
             self.combat_termine = true;
         }
     }
@@ -289,14 +298,14 @@ impl Partie {
         self.etat.pa_restants = self.etat.pa_max;
         self.etat.pm_restants = self.etat.pm_max;
         self.etat.num_tour += 1;
-        self.message = format!("Tour {} — à toi de jouer !", self.etat.num_tour);
+        self.set_message(format!("Tour {} — à toi de jouer !", self.etat.num_tour));
         self.monstre_a_joue = false;
     }
 
     /// Remet le combat à zéro (touche R).
     pub fn recommencer(&mut self) {
         *self = Partie::nouvelle();
-        self.message = "Nouveau combat !".to_string();
+        self.set_message("Nouveau combat !".to_string());
     }
 
     /// Prépare un combat avec la fiche du héros et des positions de départ

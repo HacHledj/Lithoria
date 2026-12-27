@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+### Changed
+
+- Les messages de combat sont désormais écrits dans le module Chat (historique) au lieu de la ligne de texte à l'écran.
+
 ## [0.3.2] - 2026-12-27
 
 ### Fixed

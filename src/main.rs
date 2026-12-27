@@ -67,6 +67,9 @@ struct App {
     champ_nouveau: bool,
     message_jeu: String,
     message_panneau: String,
+    // Historique du chat (messages de combat).
+    chat_historique: Vec<String>,
+    chat_dernier_seq: u64,
     mode: Mode,
     monstre_attente: f32,
     retour_attente: f32,
@@ -268,6 +271,17 @@ impl App {
     }
 
     fn update(&mut self, dt: f32) {
+        // Synchronise le dernier message de combat vers l'historique du chat.
+        if self.partie.message_seq != self.chat_dernier_seq {
+            if !self.partie.message.is_empty() {
+                self.chat_historique.push(self.partie.message.clone());
+                if self.chat_historique.len() > 50 {
+                    let excess = self.chat_historique.len() - 50;
+                    self.chat_historique.drain(0..excess);
+                }
+            }
+            self.chat_dernier_seq = self.partie.message_seq;
+        }
         if self.mode == Mode::Combat && !self.partie.combat_termine {
             if !self.partie.etat.est_tour_joueur() {
                 if !self.partie.monstre_a_joue {
@@ -382,9 +396,9 @@ impl App {
                                     self.etape_anim = 0;
                                     self.progression_anim = 0.0;
                                     self.anim_en_cours = true;
-                                    self.partie.message = format!("Déplacement vers ({}, {}).", cible.x, cible.y);
+                                    self.partie.set_message(format!("Déplacement vers ({}, {}).", cible.x, cible.y));
                                 } else if !chemin_ok && cible != self.partie.pos_heros {
-                                    self.partie.message = "Case inaccessible.".to_string();
+                                    self.partie.set_message("Case inaccessible.".to_string());
                                 }
                             }
                             break 'anim;
@@ -409,9 +423,9 @@ impl App {
                                 self.etape_anim = 0;
                                 self.progression_anim = 0.0;
                                 self.anim_en_cours = true;
-                                self.partie.message = format!("Déplacement vers ({}, {}).", cible.x, cible.y);
+                                self.partie.set_message(format!("Déplacement vers ({}, {}).", cible.x, cible.y));
                             } else if !chemin_ok && cible != self.partie.pos_heros {
-                                self.partie.message = "Case inaccessible.".to_string();
+                                self.partie.set_message("Case inaccessible.".to_string());
                             }
                         }
                         if self.etape_anim + 1 >= self.chemin_anim.len() {
@@ -1382,10 +1396,10 @@ impl ApplicationHandler for App {
                                 }
                             } else if self.mode == Mode::Combat && !self.partie.combat_termine {
                                 if !self.partie.etat.est_tour_joueur() {
-                                    self.partie.message = "Attends ton tour !".to_string();
+                                    self.partie.set_message("Attends ton tour !".to_string());
                                 } else if matches!(button, winit::event::MouseButton::Left) {
                                     if !self.carte.est_dans(&pos) {
-                                        self.partie.message = "Clic hors de la carte !".to_string();
+                                        self.partie.set_message("Clic hors de la carte !".to_string());
                                     } else {
                                         // Si un déplacement est en cours, on mémorise la nouvelle cible :
                                         // le changement de chemin attend l'arrivée à la prochaine case.
@@ -1393,7 +1407,7 @@ impl ApplicationHandler for App {
                                             if self.partie.cases_de_deplacement(&self.carte).contains(&pos) {
                                                 self.cible_en_attente = Some(pos);
                                             } else {
-                                                self.partie.message = "Case inaccessible.".to_string();
+                                                self.partie.set_message("Case inaccessible.".to_string());
                                             }
                                         } else {
                                             let chemin = self.partie.demander_deplacement(&self.carte, &pos);
@@ -1403,9 +1417,9 @@ impl ApplicationHandler for App {
                                                 self.etape_anim = 0;
                                                 self.progression_anim = 0.0;
                                                 self.anim_en_cours = true;
-                                                self.partie.message = format!("Déplacement vers ({}, {}).", pos.x, pos.y);
+                                                self.partie.set_message(format!("Déplacement vers ({}, {}).", pos.x, pos.y));
                                             } else if !chemin && pos != self.partie.pos_heros {
-                                                self.partie.message = "Case inaccessible.".to_string();
+                                                self.partie.set_message("Case inaccessible.".to_string());
                                             }
                                         }
                                     }
@@ -1489,7 +1503,6 @@ impl ApplicationHandler for App {
                     }
                     if self.mode == Mode::Combat {
                         m.ui_text(20.0, 40.0, &format!("PA : {} / {}  |  PM : {} / {}  |  Tour {}  |  {}  |  Sort: {} ({})", self.partie.etat.pa_restants, self.partie.etat.pa_max, self.partie.etat.pm_restants, self.partie.etat.pm_max, self.partie.etat.num_tour, if self.partie.etat.est_tour_joueur() {"TON TOUR"} else {"TOUR DU MONSTRE"}, self.partie.sort.nom, self.partie.texte_portee()), 20.0, if self.partie.etat.est_tour_joueur() {[0.0,1.0,0.0,1.0]} else {[1.0,0.65,0.0,1.0]});
-                        m.ui_text(20.0, 70.0, &self.partie.message, 20.0, [0.83,0.83,0.83,1.0]);
                         if self.partie.combat_termine { m.ui_text(20.0, 110.0, "R = retour / recommencer", 24.0, [1.0,0.84,0.0,1.0]); }
                     }
                     if self.mode == Mode::Multijoueur {
@@ -1614,10 +1627,22 @@ impl ApplicationHandler for App {
                             Module::Chat => {
                                 let (x0, y0) = etat.position;
                                 let w = etat.taille.0;
-                                m.ui_rect(x0 + 8.0, y0 + 36.0, w - 16.0, etat.taille.1 - 80.0, [0.08, 0.08, 0.14, 0.9]);
-                                m.ui_text(x0 + 12.0, y0 + 44.0, "(aucun message)", 12.0, [0.6, 0.6, 0.6, 1.0]);
-                                m.ui_rect(x0 + 8.0, y0 + etat.taille.1 - 36.0, w - 16.0, 24.0, [0.12, 0.12, 0.22, 0.9]);
-                                m.ui_text(x0 + 12.0, y0 + etat.taille.1 - 32.0, "Tapez un message...", 11.0, [0.5, 0.5, 0.5, 1.0]);
+                                let h = etat.taille.1;
+                                m.ui_rect(x0 + 8.0, y0 + 36.0, w - 16.0, h - 80.0, [0.08, 0.08, 0.14, 0.9]);
+                                // Affiche les derniers messages de l'historique.
+                                let nb = self.chat_historique.len();
+                                let max_lignes = ((h - 80.0) / 14.0) as usize;
+                                let debut = nb.saturating_sub(max_lignes);
+                                let mut ly = y0 + 44.0;
+                                for msg in &self.chat_historique[debut..] {
+                                    m.ui_text(x0 + 12.0, ly, msg, 11.0, [0.9, 0.9, 0.9, 1.0]);
+                                    ly += 14.0;
+                                }
+                                if nb == 0 {
+                                    m.ui_text(x0 + 12.0, y0 + 44.0, "(aucun message)", 12.0, [0.6, 0.6, 0.6, 1.0]);
+                                }
+                                m.ui_rect(x0 + 8.0, y0 + h - 36.0, w - 16.0, 24.0, [0.12, 0.12, 0.22, 0.9]);
+                                m.ui_text(x0 + 12.0, y0 + h - 32.0, "Tapez un message...", 11.0, [0.5, 0.5, 0.5, 1.0]);
                             }
                             Module::BarreSortsObjets => {
                                 let (x0, y0) = etat.position;
@@ -1773,7 +1798,9 @@ fn main() {
         modules,
         modif_carac: [0; 6], champ_carac: None, texte_champ: String::new(), champ_nouveau: false,
         message_jeu: "Explore la carte. Approche le monstre pour combattre !".to_string(),
-        message_panneau: String::new(), mode: Mode::Exploration,
+        message_panneau: String::new(),
+        chat_historique: Vec::new(), chat_dernier_seq: 0,
+        mode: Mode::Exploration,
         monstre_attente: 0.0, retour_attente: 0.0, combat_retourne: false,
         client: None,
         dernier_instant: None, mouse_pos: (0.0, 0.0), zoom_camera: 1.0,
