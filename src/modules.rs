@@ -229,7 +229,7 @@ impl ModuleHud {
     pub fn placer_en_bas_centre(&mut self, largeur_fenetre: f32, hauteur_fenetre: f32) {
         self.position = (
             (largeur_fenetre - self.taille.0) / 2.0,
-            hauteur_fenetre - self.taille.1 - 10.0,
+            hauteur_fenetre - self.taille.1,
         );
         self.positionnee = true;
     }
@@ -670,7 +670,7 @@ mod tests {
         let (x, y, w, h) = m.rect();
         assert!(m.positionnee);
         assert_eq!(x, (1000.0 - w) / 2.0);
-        assert_eq!(y, 800.0 - h - 10.0);
+        assert_eq!(y, 800.0 - h);
         assert!(x >= 0.0 && y >= 0.0 && x + w <= 1000.0 && y + h <= 800.0);
     }
 
