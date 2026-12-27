@@ -612,6 +612,8 @@ impl ApplicationHandler for App {
                 if let Some(m) = self.moteur.as_mut() { m.redimensionner(size); }
                 let sw = size.width as f32;
                 let sh = size.height as f32;
+                let mut vie_pos = (0.0_f32, 0.0_f32);
+                let mut vie_taille = (100.0_f32, 100.0_f32);
                 for module in Module::TOUS {
                     let etat = self.modules.get_mut(module);
                     if !etat.visible {
@@ -645,7 +647,12 @@ impl ApplicationHandler for App {
                     } else {
                         match module {
                             Module::MicroMenu => etat.placer_a_droite(sw, sh),
-                            Module::VieCaracteristiques => etat.placer_en_bas_centre(sw, sh),
+                            Module::VieCaracteristiques => {
+                                etat.placer_en_bas_centre(sw, sh);
+                                vie_pos = etat.position;
+                                vie_taille = etat.taille;
+                            }
+                            Module::BarreSortsObjets => etat.placer_a_droite_de(vie_pos, vie_taille, sw, sh),
                             Module::MiniCarte => etat.placer_en_bas_droite(sw, sh),
                             Module::Chat => etat.placer_en_bas_gauche(sw, sh),
                             _ => {
@@ -1028,10 +1035,20 @@ impl ApplicationHandler for App {
                                 .unwrap_or(false);
                             if est_double {
                                 if let Some((sw, sh)) = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32)) {
+                                    let vie_info = if module == Module::BarreSortsObjets {
+                                        let v = self.modules.get(Module::VieCaracteristiques);
+                                        Some((v.position, v.taille))
+                                    } else {
+                                        None
+                                    };
                                     let etat = self.modules.get_mut(module);
                                     match module {
                                         Module::MicroMenu => etat.placer_a_droite(sw, sh),
                                         Module::VieCaracteristiques => etat.placer_en_bas_centre(sw, sh),
+                                        Module::BarreSortsObjets => {
+                                            let (vp, vt) = vie_info.unwrap();
+                                            etat.placer_a_droite_de(vp, vt, sw, sh);
+                                        }
                                         Module::MiniCarte => etat.placer_en_bas_droite(sw, sh),
                                         Module::Chat => etat.placer_en_bas_gauche(sw, sh),
                                         _ => etat.centrer(sw, sh),
@@ -1375,6 +1392,16 @@ impl ApplicationHandler for App {
                     {
                         let (sw, sh) = (m.size.width as f32, m.size.height as f32);
                         self.modules.get_mut(Module::VieCaracteristiques).placer_en_bas_centre(sw, sh);
+                    }
+                    if self.modules.get(Module::BarreSortsObjets).visible
+                        && !self.modules.get(Module::BarreSortsObjets).positionnee
+                    {
+                        let (sw, sh) = (m.size.width as f32, m.size.height as f32);
+                        let (vie_pos, vie_taille) = {
+                            let v = self.modules.get(Module::VieCaracteristiques);
+                            (v.position, v.taille)
+                        };
+                        self.modules.get_mut(Module::BarreSortsObjets).placer_a_droite_de(vie_pos, vie_taille, sw, sh);
                     }
                     if self.modules.get(Module::MiniCarte).visible
                         && !self.modules.get(Module::MiniCarte).positionnee

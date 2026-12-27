@@ -299,6 +299,17 @@ impl ModuleHud {
         self.placer_en_bas_gauche(largeur_fenetre, hauteur_fenetre);
     }
 
+    /// Place le module juste à droite d'un autre module, en alignant les bas.
+    pub fn placer_a_droite_de(&mut self, autre_position: (f32, f32), autre_taille: (f32, f32), largeur_fenetre: f32, hauteur_fenetre: f32) {
+        let x = autre_position.0 + autre_taille.0 + 10.0;
+        let y = autre_position.1 + autre_taille.1 - self.taille.1;
+        let max_x = (largeur_fenetre - self.taille.0).max(0.0);
+        let max_y = (hauteur_fenetre - self.taille.1).max(0.0);
+        self.position = (x.clamp(0.0, max_x), y.clamp(0.0, max_y));
+        self.positionnee = true;
+        self.deplace = false;
+    }
+
     /// Dessine le fond, la barre de titre (titre centré) et la croix de
     /// fermeture du module.
     pub fn dessiner_cadre(&self, moteur: &mut Moteur3D) {
