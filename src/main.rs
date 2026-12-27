@@ -100,6 +100,7 @@ struct App {
     // Animation du monstre (déplacement case par case).
     monstre_visuel: (f32, f32),
     monstre_chemin_anim: Vec<Position>,
+    fin_tour_demandee: bool,
     monstre_etape_anim: usize,
     monstre_progression_anim: f32,
     monstre_anim_en_cours: bool,
@@ -497,6 +498,9 @@ impl App {
                 }
             }
             Mode::Combat => {
+                if !self.anim_en_cours {
+                    self.fin_tour_demandee = false;
+                }
                 if self.anim_en_cours {
                     self.progression_anim += VITESSE * dt;
                     'anim: while self.anim_en_cours && self.progression_anim >= 1.0 {
@@ -547,6 +551,12 @@ impl App {
                         if self.etape_anim + 1 >= self.chemin_anim.len() {
                             self.anim_en_cours = false;
                             self.progression_anim = 0.0;
+                            if self.fin_tour_demandee {
+                                self.fin_tour_demandee = false;
+                                self.cible_en_attente = None;
+                                self.partie.terminer_tour_joueur();
+                                self.monstre_attente = 0.0;
+                            }
                         }
                     }
                     if self.anim_en_cours && self.etape_anim + 1 < self.chemin_anim.len() {
@@ -1079,8 +1089,13 @@ impl ApplicationHandler for App {
 
                 // Espace pour passer le tour, meme si un panneau est ouvert.
                 if self.mode == Mode::Combat && !self.partie.combat_termine && code == KeyCode::Space && self.partie.etat.est_tour_joueur() {
-                    self.partie.terminer_tour_joueur();
-                    self.monstre_attente = 0.0;
+                    if self.anim_en_cours {
+                        // On laisse le déplacement se terminer avant de passer le tour.
+                        self.fin_tour_demandee = true;
+                    } else {
+                        self.partie.terminer_tour_joueur();
+                        self.monstre_attente = 0.0;
+                    }
                     self.mettre_a_jour_titre(); return;
                 }
 
@@ -1231,14 +1246,13 @@ impl ApplicationHandler for App {
                         }
                         if code == KeyCode::Space && self.partie.etat.est_tour_joueur() {
                             if self.anim_en_cours {
-                                self.anim_en_cours = false;
-                                self.progression_anim = 0.0;
-                                self.chemin_anim.clear();
-                                self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
+                                // On laisse le déplacement se terminer avant de passer le tour.
+                                self.fin_tour_demandee = true;
+                            } else {
+                                self.cible_en_attente = None;
+                                self.partie.terminer_tour_joueur();
+                                self.monstre_attente = 0.0;
                             }
-                            self.cible_en_attente = None;
-                            self.partie.terminer_tour_joueur();
-                            self.monstre_attente = 0.0;
                             self.mettre_a_jour_titre(); return;
                         }
                     }
@@ -2309,6 +2323,7 @@ fn main() {
         chemin_anim: Vec::new(), etape_anim: 0, progression_anim: 0.0, anim_en_cours: false, cible_en_attente: None,
         monstre_pos,
         monstre_visuel: (0.0, 0.0), monstre_chemin_anim: Vec::new(), monstre_etape_anim: 0, monstre_progression_anim: 0.0, monstre_anim_en_cours: false, monstre_nouvelle_pos: None,
+        fin_tour_demandee: false,
         mode_editeur: false, type_selectionne: TypeCase::Herbe, cursor: Position::nouveau(0, 0), ctrl_down: false,
         partie, heros, objets,
         modules,

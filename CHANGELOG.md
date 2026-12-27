@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.5] - 2026-12-27
+
+### Fixed
+
+- Passer son tour pendant un déplacement laisse le personnage finir son déplacement avant de passer le tour.
+
 ## [0.10.4] - 2026-12-27
 
 ### Fixed
