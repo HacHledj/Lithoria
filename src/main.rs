@@ -11,7 +11,7 @@ use mon_jeu_dragon::personnage::{CHEMIN_SAUVEGARDE, Heros, POINTS_PAR_NIVEAU};
 use mon_jeu_dragon::reseau::Action;
 use mon_jeu_dragon::serveur::ADRESSE_DEFAUT;
 use mon_jeu_dragon::pathfinding::pathfinding_a_star;
-use mon_jeu_dragon::sort::Caracteristique;
+
 use mon_jeu_dragon::{Contexte, Grille, Position, TypeCase};
 use std::sync::Arc;
 use std::time::Instant;
@@ -251,8 +251,10 @@ impl App {
         moteur.ui_text(x, y, "FICHE DU HÉROS", 28.0, [1.0, 0.84, 0.0, 1.0]); y += 40.0;
         moteur.ui_text(x, y, &format!("Nom : {}   |   Classe : {}   |   Niveau {}", heros.nom, heros.classe, heros.niveau), 22.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         moteur.ui_text(x, y, &format!("Expérience : {} / {}", heros.experience, Heros::experience_requise(heros.niveau)), 20.0, [1.0,1.0,1.0,1.0]); y += 32.0;
+        let spent = [heros.points_repartis.force as i32, heros.points_repartis.agilite as i32, heros.points_repartis.intelligence as i32, heros.points_repartis.chance as i32, heros.points_repartis.vitalite as i32, heros.points_repartis.sagesse as i32];
+        let total_dispo = heros.points_carac as i32 + spent.iter().sum::<i32>();
         let total_modif: i32 = modif_carac.iter().sum();
-        let restants = (heros.points_carac as i32 - total_modif).max(0) as u32;
+        let restants = (total_dispo - total_modif).max(0) as u32;
         let cp = if restants > 0 { [0.0,1.0,0.0,1.0] } else { [1.0,1.0,1.0,1.0] };
         moteur.ui_text(x, y, &format!("Points à répartir : {}", restants), 20.0, cp); y += 28.0;
         moteur.ui_text(x, y, "1=Force 2=Agilité 3=Intelligence 4=Chance 5=Vitalité 6=Sagesse", 16.0, [0.83,0.83,0.83,1.0]); y += 36.0;
@@ -262,7 +264,8 @@ impl App {
         let vals = [c.force, c.agilite, c.intelligence, c.chance, c.vitalite, c.sagesse];
         for i in 0..6 {
             let by = y + i as f32 * 40.0;
-            moteur.ui_text(x, by + 6.0, &format!("{} : {}", noms[i], vals[i]), 16.0, [1.0,1.0,1.0,1.0]);
+            let val_affiche = (vals[i] as i32 - spent[i] + modif_carac[i]).max(0) as u32;
+            moteur.ui_text(x, by + 6.0, &format!("{} : {}", noms[i], val_affiche), 16.0, [1.0,1.0,1.0,1.0]);
             // MIN
             moteur.ui_rect(x + 150.0, by, 50.0, 28.0, [0.3, 0.15, 0.15, 0.9]);
             moteur.ui_text(x + 160.0, by + 6.0, "MIN", 14.0, [1.0,1.0,1.0,1.0]);
@@ -283,7 +286,9 @@ impl App {
             moteur.ui_text(x + 390.0, by + 6.0, "MAX", 14.0, [1.0,1.0,1.0,1.0]);
         }
         y += 6.0 * 40.0 + 10.0;
-        let restants2 = (heros.points_carac as i32 - modif_carac.iter().sum::<i32>()).max(0);
+        let spent2 = [heros.points_repartis.force as i32, heros.points_repartis.agilite as i32, heros.points_repartis.intelligence as i32, heros.points_repartis.chance as i32, heros.points_repartis.vitalite as i32, heros.points_repartis.sagesse as i32];
+        let total_dispo2 = heros.points_carac as i32 + spent2.iter().sum::<i32>();
+        let restants2 = (total_dispo2 - modif_carac.iter().sum::<i32>()).max(0);
         // Compteur a gauche du bouton Valider.
         moteur.ui_text(x, y + 8.0, &format!("Points à répartir : {}", restants2), 16.0, [0.83,0.83,0.83,1.0]);
         // Bouton Valider.
@@ -400,7 +405,11 @@ impl ApplicationHandler for App {
                 if !self.mode_editeur && self.mode == Mode::Exploration {
                     if code == KeyCode::KeyC {
                         self.panneau_fiche = !self.panneau_fiche; self.panneau_inventaire = false; self.message_panneau.clear();
-                        if self.panneau_fiche { self.modif_carac = [0; 6]; self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false; }
+                        if self.panneau_fiche {
+                            let pr = &self.heros.points_repartis;
+                            self.modif_carac = [pr.force as i32, pr.agilite as i32, pr.intelligence as i32, pr.chance as i32, pr.vitalite as i32, pr.sagesse as i32];
+                            self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
+                        }
                         self.mettre_a_jour_titre(); return;
                     }
                     if code == KeyCode::KeyI {
@@ -436,9 +445,11 @@ impl ApplicationHandler for App {
                             if code == KeyCode::Enter {
                                 let i = self.champ_carac.unwrap();
                                 if let Ok(v) = self.texte_champ.parse::<i32>() {
+                                    let spent = [self.heros.points_repartis.force as i32, self.heros.points_repartis.agilite as i32, self.heros.points_repartis.intelligence as i32, self.heros.points_repartis.chance as i32, self.heros.points_repartis.vitalite as i32, self.heros.points_repartis.sagesse as i32];
+                                    let total_dispo = self.heros.points_carac as i32 + spent.iter().sum::<i32>();
                                     let total_other: i32 = self.modif_carac.iter().enumerate()
                                         .filter(|(j, _)| *j != i).map(|(_, v)| *v).sum();
-                                    let max_for_i = (self.heros.points_carac as i32 - total_other).max(0);
+                                    let max_for_i = (total_dispo - total_other).max(0);
                                     self.modif_carac[i] = v.clamp(0, max_for_i);
                                 }
                                 self.texte_champ = self.modif_carac[i].to_string();
@@ -680,9 +691,10 @@ impl ApplicationHandler for App {
                         }
                         if matches!(button, winit::event::MouseButton::Left) {
                             if self.panneau_fiche {
-                                let caracs = [Caracteristique::Force, Caracteristique::Agilite, Caracteristique::Intelligence, Caracteristique::Chance, Caracteristique::Vitalite, Caracteristique::Sagesse];
+                                let spent = [self.heros.points_repartis.force as i32, self.heros.points_repartis.agilite as i32, self.heros.points_repartis.intelligence as i32, self.heros.points_repartis.chance as i32, self.heros.points_repartis.vitalite as i32, self.heros.points_repartis.sagesse as i32];
+                                let total_dispo = self.heros.points_carac as i32 + spent.iter().sum::<i32>();
                                 let total_modif: i32 = self.modif_carac.iter().sum();
-                                let restants = self.heros.points_carac as i32 - total_modif;
+                                let restants = total_dispo - total_modif;
                                 for i in 0..6 {
                                     let by = 340.0 + i as f32 * 40.0;
                                     // MIN
@@ -721,14 +733,21 @@ impl ApplicationHandler for App {
                                 let valider_y = 340.0 + 6.0 * 40.0 + 10.0;
                                 if mx >= 64.0 + 230.0 && mx <= 64.0 + 230.0 + 120.0 && my >= valider_y && my <= valider_y + 32.0 {
                                     // Applique les modifications.
-                                    for i in 0..6 {
-                                        for _ in 0..self.modif_carac[i] {
-                                            let _ = self.heros.depenser_point(caracs[i]);
-                                        }
-                                    }
+                                    let old_spent = [self.heros.points_repartis.force as i32, self.heros.points_repartis.agilite as i32, self.heros.points_repartis.intelligence as i32, self.heros.points_repartis.chance as i32, self.heros.points_repartis.vitalite as i32, self.heros.points_repartis.sagesse as i32];
+                                    let total_dispo = self.heros.points_carac as i32 + old_spent.iter().sum::<i32>();
+                                    let total_modif: i32 = self.modif_carac.iter().sum();
+                                    self.heros.points_carac = (total_dispo - total_modif).max(0) as u32;
+                                    let pr = &mut self.heros.points_repartis;
+                                    pr.force = self.modif_carac[0].max(0) as u32;
+                                    pr.agilite = self.modif_carac[1].max(0) as u32;
+                                    pr.intelligence = self.modif_carac[2].max(0) as u32;
+                                    pr.chance = self.modif_carac[3].max(0) as u32;
+                                    pr.vitalite = self.modif_carac[4].max(0) as u32;
+                                    pr.sagesse = self.modif_carac[5].max(0) as u32;
                                     let _ = self.heros.sauvegarder(CHEMIN_SAUVEGARDE);
                                     self.message_panneau = "Caractéristiques mises à jour.".to_string();
-                                    self.modif_carac = [0; 6];
+                                    let pr2 = &self.heros.points_repartis;
+                                    self.modif_carac = [pr2.force as i32, pr2.agilite as i32, pr2.intelligence as i32, pr2.chance as i32, pr2.vitalite as i32, pr2.sagesse as i32];
                                     self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
                                     self.mettre_a_jour_titre(); return;
                                 }
@@ -780,7 +799,10 @@ impl ApplicationHandler for App {
                             let (bx, by, bw, bh) = (sw - 250.0, 30.0, 110.0, 32.0);
                             if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
                                 self.panneau_fiche = true; self.panneau_inventaire = false;
-                                self.message_panneau.clear(); self.modif_carac = [0; 6]; self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
+                                self.message_panneau.clear();
+                                let pr = &self.heros.points_repartis;
+                                self.modif_carac = [pr.force as i32, pr.agilite as i32, pr.intelligence as i32, pr.chance as i32, pr.vitalite as i32, pr.sagesse as i32];
+                                self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
                                 self.mettre_a_jour_titre(); return;
                             }
                             let (bx, by, bw, bh) = (sw - 130.0, 30.0, 120.0, 32.0);
