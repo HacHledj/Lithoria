@@ -24,8 +24,8 @@ use winit::window::Window;
 // Dimensions fixes des panneaux (largeur, hauteur).
 const LARGEUR_FICHE: f32 = 520.0;
 const HAUTEUR_FICHE: f32 = 500.0;
-const LARGEUR_SORTS: f32 = 400.0;
-const HAUTEUR_SORTS: f32 = 300.0;
+const LARGEUR_SORTS: f32 = 940.0;
+const HAUTEUR_SORTS: f32 = 610.0;
 const LARGEUR_INVENTAIRE: f32 = 660.0;
 const HAUTEUR_INVENTAIRE: f32 = 575.0;
 
@@ -356,7 +356,6 @@ impl App {
         if !message_panneau.is_empty() {
             moteur.ui_text(x, y0 + hauteur - 56.0, &message_panneau, 18.0, [1.0,0.65,0.0,1.0]);
         }
-        moteur.ui_text(x, y0 + hauteur - 24.0, "C ou Échap = fermer", 16.0, [0.83,0.83,0.83,1.0]);
     }
 
     fn dessiner_panneau_inventaire(moteur: &mut Moteur3D, _sw: f32, _sh: f32, pos: (f32, f32), heros: &Heros, message_panneau: &str) {
