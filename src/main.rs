@@ -341,28 +341,27 @@ impl App {
         moteur.ui_text(cx - w / 2.0, ty, &texte, taille, [1.0, 1.0, 1.0, 1.0]);
     }
 
-    /// Module « Vie / PA / PM / PO / PI » : cœur de vie et badges.
+    /// Module « Vie / PA / PM / PO / PI » : cœur de vie et badges (100×100).
     fn dessiner_module_vie(moteur: &mut Moteur3D, module: &ModuleHud, pv: i32, pv_max: i32, pa: u32, pm: u32, po: u32, pi: u32) {
         let (x0, y0) = module.position;
         let w = module.taille.0;
         let cx = x0 + w / 2.0;
-        // Cœur : liseré, fond sombre, puis partie remplie selon les PV.
-        let hw = 130.0;
-        let hh = 116.0;
-        let hy = y0 + 34.0 + hh / 2.0;
-        let liseré = formes::coeur(cx, hy, hw + 9.0, hh + 9.0);
+        // Cœur compact.
+        let hw = 56.0;
+        let hh = 50.0;
+        let hy = y0 + 8.0 + hh / 2.0;
+        let liseré = formes::coeur(cx, hy, hw + 5.0, hh + 5.0);
         moteur.ui_polygone(&liseré, [0.42, 0.34, 0.52, 1.0]);
         let c = formes::coeur(cx, hy, hw, hh);
         moteur.ui_polygone(&c, [0.26, 0.07, 0.10, 1.0]);
         let ratio = if pv_max > 0 { (pv as f32 / pv_max as f32).clamp(0.0, 1.0) } else { 0.0 };
         let haut = hy - hh / 2.0;
         let bas = hy + hh / 2.0;
-        // Le cœur se vide par le haut : on garde la partie basse.
         let niveau = bas - (bas - haut) * ratio;
         let plein = formes::couper_bas(&c, niveau);
         if plein.len() >= 3 {
             moteur.ui_polygone(&plein, [0.80, 0.10, 0.16, 1.0]);
-            let reflet = formes::coeur(cx - 18.0, hy - 18.0, hw * 0.42, hh * 0.42);
+            let reflet = formes::coeur(cx - 8.0, hy - 8.0, hw * 0.42, hh * 0.42);
             let reflet = formes::couper_bas(&reflet, niveau);
             if reflet.len() >= 3 {
                 moteur.ui_polygone(&reflet, [0.98, 0.48, 0.50, 0.32]);
@@ -371,49 +370,47 @@ impl App {
         // PV actuel au-dessus, PV max en dessous, séparés par un double trait.
         let actuel = pv.to_string();
         let maximum = pv_max.to_string();
-        let ty1 = hy - 36.0;
-        let w1 = moteur.ui_text_largeur(&actuel, 26.0);
-        moteur.ui_text(cx - w1 / 2.0 + 1.0, ty1 + 1.0, &actuel, 26.0, [0.15, 0.02, 0.04, 0.9]);
-        moteur.ui_text(cx - w1 / 2.0, ty1, &actuel, 26.0, [1.0, 1.0, 1.0, 1.0]);
-        moteur.ui_rect(cx - 32.0, hy - 6.0, 64.0, 3.0, [1.0, 1.0, 1.0, 0.85]);
-        moteur.ui_rect(cx - 32.0, hy - 1.0, 64.0, 3.0, [1.0, 1.0, 1.0, 0.85]);
-        let ty2 = hy + 8.0;
-        let w2 = moteur.ui_text_largeur(&maximum, 20.0);
-        moteur.ui_text(cx - w2 / 2.0 + 1.0, ty2 + 1.0, &maximum, 20.0, [0.15, 0.02, 0.04, 0.9]);
-        moteur.ui_text(cx - w2 / 2.0, ty2, &maximum, 20.0, [0.96, 0.92, 0.94, 1.0]);
-        // Badges : PA (étoile bleue), PM (losange vert), PO (pentagone orange), PI (hexagone violet).
-        let cy_b = y0 + 190.0;
-        let (x_pa, rayon_pa) = (x0 + 56.0, 29.0);
+        let ty1 = hy - 18.0;
+        let w1 = moteur.ui_text_largeur(&actuel, 16.0);
+        moteur.ui_text(cx - w1 / 2.0 + 1.0, ty1 + 1.0, &actuel, 16.0, [0.15, 0.02, 0.04, 0.9]);
+        moteur.ui_text(cx - w1 / 2.0, ty1, &actuel, 16.0, [1.0, 1.0, 1.0, 1.0]);
+        moteur.ui_rect(cx - 18.0, hy - 3.0, 36.0, 2.0, [1.0, 1.0, 1.0, 0.85]);
+        moteur.ui_rect(cx - 18.0, hy + 1.0, 36.0, 2.0, [1.0, 1.0, 1.0, 0.85]);
+        let ty2 = hy + 4.0;
+        let w2 = moteur.ui_text_largeur(&maximum, 12.0);
+        moteur.ui_text(cx - w2 / 2.0 + 1.0, ty2 + 1.0, &maximum, 12.0, [0.15, 0.02, 0.04, 0.9]);
+        moteur.ui_text(cx - w2 / 2.0, ty2, &maximum, 12.0, [0.96, 0.92, 0.94, 1.0]);
+        // Badges en bas : PA, PM, PO, PI.
+        let cy_b = y0 + 82.0;
+        let r = 11.0;
+        let xs = [x0 + 14.0, x0 + 38.0, x0 + 62.0, x0 + 86.0];
         App::dessiner_badge(
             moteur,
-            &formes::etoile(x_pa, cy_b, rayon_pa + 3.5, 5),
-            &formes::etoile(x_pa, cy_b, rayon_pa, 5),
+            &formes::etoile(xs[0], cy_b, r + 2.5, 5),
+            &formes::etoile(xs[0], cy_b, r, 5),
             [0.16, 0.38, 0.86, 1.0],
-            x_pa, cy_b, pa, 18.0,
+            xs[0], cy_b, pa, 11.0,
         );
-        let (x_pm, cy_pm) = (x0 + 202.0, cy_b);
         App::dessiner_badge(
             moteur,
-            &formes::losange(x_pm, cy_pm, 30.0, 31.0),
-            &formes::losange(x_pm, cy_pm, 27.0, 28.0),
+            &formes::losange(xs[1], cy_b, r + 2.0, r + 2.5),
+            &formes::losange(xs[1], cy_b, r - 1.0, r + 0.5),
             [0.30, 0.62, 0.16, 1.0],
-            x_pm, cy_pm, pm, 18.0,
+            xs[1], cy_b, pm, 11.0,
         );
-        let (x_po, cy_petit) = (x0 + 103.0, y0 + 216.0);
         App::dessiner_badge(
             moteur,
-            &formes::polygone_regulier(x_po, cy_petit, 20.0, 5, 0.0),
-            &formes::polygone_regulier(x_po, cy_petit, 17.0, 5, 0.0),
+            &formes::polygone_regulier(xs[2], cy_b, r + 2.0, 5, 0.0),
+            &formes::polygone_regulier(xs[2], cy_b, r - 1.0, 5, 0.0),
             [0.90, 0.48, 0.08, 1.0],
-            x_po, cy_petit, po, 14.0,
+            xs[2], cy_b, po, 11.0,
         );
-        let (x_pi, cy_pi) = (x0 + 157.0, y0 + 216.0);
         App::dessiner_badge(
             moteur,
-            &formes::polygone_regulier(x_pi, cy_pi, 20.0, 6, 0.0),
-            &formes::polygone_regulier(x_pi, cy_pi, 17.0, 6, 0.0),
+            &formes::polygone_regulier(xs[3], cy_b, r + 2.0, 6, 0.0),
+            &formes::polygone_regulier(xs[3], cy_b, r - 1.0, 6, 0.0),
             [0.54, 0.24, 0.82, 1.0],
-            x_pi, cy_pi, pi, 14.0,
+            xs[3], cy_b, pi, 11.0,
         );
     }
 
