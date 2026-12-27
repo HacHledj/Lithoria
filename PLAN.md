@@ -78,6 +78,40 @@ Puis points restants de l'étape 3 et contenu de l'étape 5 (PNJ, dialogues, qu�
 - Architecture : `carac_lanceur` suit `sort.caracteristique`, base de stats à 6 valeurs, `Heros::avec_classe`, sans fallback « tous les sorts ».
 - Reste : PNJ, dialogues, quêtes ; économie ; plusieurs sorts en multijoueur ; choix du nom ; plusieurs salons.
 
+## Étape 7 : communication et visibilité
+
+Objectif : faire connaître Lithoria pendant le développement, sans ralentir le code.
+
+### 1. Rendre la page GitHub attractive
+
+- Ajouter en haut du `README.md` un GIF ou une courte vidéo de combat.
+- Montrer le moteur 3D `wgpu`, le déplacement sur la grille et le lancer d'un sort.
+- Ajouter une section « Vision du jeu » en trois lignes.
+- Expliquer ce qui rend Lithoria unique (RPG tactique 3D, moteur maison en Rust).
+- Ajouter un lien d'invitation Discord dans le `README.md`.
+
+### 2. Raconter l'histoire du projet (devlog)
+
+- Angle narratif : un professeur de mathématiques en France code son propre moteur 3D en Rust pour créer un RPG tactique.
+- Publier des clips de 15 à 30 secondes sur Reddit.
+- Communautés cibles : `r/rust_gamedev`, `r/indiegames`, `r/tacticalrpg`, `r/jeuxvideo`.
+- Publier des courts devlogs sur YouTube, TikTok et X (Twitter).
+- Montrer l'évolution technique (ex. : « Semaine 1 vs Semaine 10 »).
+
+### 3. Faciliter le test pour les joueurs non développeurs
+
+- Publier des versions compilées dans GitHub Releases.
+- Fournir un fichier `.zip` prêt à lancer (Windows / Linux).
+- Créer une page gratuite sur itch.io avec captures d'écran et fichier `.zip`.
+
+### 4. Actions concrètes dès maintenant
+
+- Mettre une étoile (Star) sur le dépôt GitHub `HacHledj/Lithoria`.
+- Tester le jeu et signaler les bugs dans l'onglet Issues.
+- Proposer des idées de sorts, de monstres et de noms.
+- Aider sur la communication et les visuels (logo, icônes, montage vidéo, Discord).
+- Laisser le développeur se concentrer sur le code Rust.
+
 ## HUD modulaire (modules et panneaux flottants)
 
 Suites proposées, classées par valeur :

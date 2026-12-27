@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-27
+
+### Added
+
+- Étape 7 du plan : communication et visibilité (GitHub, devlog, releases, itch.io).
+
 ## [0.1.6] - 2026-12-27
 
 ### Added
