@@ -562,9 +562,9 @@ impl ModulesHud {
 
     const MARGE_REDIM: f32 = 8.0;
 
-    /// Poignée de redimensionnement sous le point, pour la mini carte.
+    /// Poignée de redimensionnement sous le point.
     fn poignee_pour(module: &ModuleHud, mx: f32, my: f32) -> Option<PoigneeRedimensionnement> {
-        if module.module != Module::MiniCarte || !module.visible {
+        if !module.visible {
             return None;
         }
         let (x, y, w, h) = module.rect();
@@ -599,13 +599,13 @@ impl ModulesHud {
         }
     }
 
-    /// Poignée sous le point (pour le curseur), mini carte uniquement.
+    /// Poignée sous le point (pour le curseur).
     pub fn poignee_sous(&self, mx: f32, my: f32) -> Option<PoigneeRedimensionnement> {
         self.modules
             .iter()
             .rev()
             .find_map(|m| {
-                if m.visible && m.module == Module::MiniCarte {
+                if m.visible {
                     Self::poignee_pour(m, mx, my)
                 } else {
                     None
@@ -613,18 +613,18 @@ impl ModulesHud {
             })
     }
 
-    /// Commence un redimensionnement si le point touche un bord de la mini carte.
-    pub fn commencer_redimensionnement(&mut self, mx: f32, my: f32) -> bool {
+    /// Commence un redimensionnement si le point touche un bord d'un module.
+    pub fn commencer_redimensionnement(&mut self, mx: f32, my: f32) -> Option<Module> {
         for m in self.modules.iter().rev() {
-            if !m.visible || m.module != Module::MiniCarte {
+            if !m.visible {
                 continue;
             }
             if let Some(poignee) = Self::poignee_pour(m, mx, my) {
                 self.redimensionnement = Some((m.module, poignee, (m.position.0, m.position.1, m.taille.0, m.taille.1)));
-                return true;
+                return Some(m.module);
             }
         }
-        false
+        None
     }
 
     /// Applique le redimensionnement en cours.

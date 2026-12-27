@@ -198,9 +198,11 @@ impl App {
             self.texte_champ.clear();
             self.champ_nouveau = false;
         }
-        self.message_panneau.clear();
+                self.message_panneau.clear();
         self.mettre_a_jour_titre();
+        self.sauvegarder_preferences();
     }
+
 
     /// Ferme tous les panneaux du héros.
     fn fermer_panneaux(&mut self) {
@@ -209,6 +211,7 @@ impl App {
         }
         self.message_panneau.clear();
         self.mettre_a_jour_titre();
+        self.sauvegarder_preferences();
     }
 
     fn update(&mut self, dt: f32) {
@@ -954,6 +957,7 @@ impl ApplicationHandler for App {
                 if matches!(button, winit::event::MouseButton::Left) {
                     self.modules.fin_glissement();
                     self.modules.fin_redimensionnement();
+                    self.sauvegarder_preferences();
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
@@ -990,6 +994,7 @@ impl ApplicationHandler for App {
                     if matches!(button, winit::event::MouseButton::Left) {
                         let sw = m.size.width as f32;
                         if self.modules.clic_bouton_fixe(mx, my, sw) {
+                            self.sauvegarder_preferences();
                             return;
                         }
                     }
@@ -1004,6 +1009,7 @@ impl ApplicationHandler for App {
                     {
                         self.message_panneau.clear();
                         self.mettre_a_jour_titre();
+                        self.sauvegarder_preferences();
                         return;
                     }
                     // Double-clic sur une barre de titre : retour à la position d'origine.
@@ -1028,6 +1034,7 @@ impl ApplicationHandler for App {
                                 self.dernier_clic_titre = None;
                                 self.message_panneau.clear();
                                 self.mettre_a_jour_titre();
+                                self.sauvegarder_preferences();
                                 return;
                             }
                             self.dernier_clic_titre = Some((maintenant, module));
@@ -1035,12 +1042,12 @@ impl ApplicationHandler for App {
                             self.dernier_clic_titre = None;
                         }
                     }
-                    // Redimensionnement de la mini carte par ses bords.
-                    if matches!(button, winit::event::MouseButton::Left)
-                        && self.modules.commencer_redimensionnement(mx, my)
-                    {
-                        self.modules.mettre_au_devant(Module::MiniCarte);
-                        return;
+                    // Redimensionnement d'un module par ses bords.
+                    if matches!(button, winit::event::MouseButton::Left) {
+                        if let Some(module) = self.modules.commencer_redimensionnement(mx, my) {
+                            self.modules.mettre_au_devant(module);
+                            return;
+                        }
                     }
                     // Modules du HUD : glissement par la barre de titre.
                     if matches!(button, winit::event::MouseButton::Left)
