@@ -77,3 +77,18 @@ Puis points restants de l'étape 3 et contenu de l'étape 5 (PNJ, dialogues, qu�
 - Police DejaVu embarquée (open source).
 - Architecture : `carac_lanceur` suit `sort.caracteristique`, base de stats à 6 valeurs, `Heros::avec_classe`, sans fallback « tous les sorts ».
 - Reste : PNJ, dialogues, quêtes ; économie ; plusieurs sorts en multijoueur ; choix du nom ; plusieurs salons.
+
+## HUD modulaire (modules et panneaux flottants)
+
+Suites proposées, classées par valeur :
+
+1. Remplir le contenu des modules vides (Jauges d'expérience, Suivi de quêtes, Mini carte, Emotes, Chat, Barre sorts/objets, Groupe, Altérations) et des panneaux vides (Quêtes, Métiers, Succès, Encyclopédie, Contacts, Guilde, Boutique, Cosmétiques).
+2. Sauvegarder les positions, tailles et états ouverts des modules dans un fichier de préférences.
+3. Étendre le redimensionnement par bords/coins à tous les modules.
+4. Ajouter un magnétisme aux bords et au centre de l'écran pendant le déplacement.
+5. Permettre de verrouiller un module contre les déplacements accidentels.
+6. Enrichir la mini carte (zoom, clic pour déplacer, marqueurs).
+7. Rendre le chat fonctionnel (saisie, canaux, historique, notifications).
+8. Ajouter des raccourcis clavier et des temps de recharge à la barre sorts/objets.
+9. Proposer des profils de layout selon le mode (exploration, combat).
+10. Ajouter une échelle d'interface et un mode haute lisibilité.

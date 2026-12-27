@@ -1381,6 +1381,20 @@ impl ApplicationHandler for App {
                                 // PI (points d'initiative) : pas encore de stat dans le jeu.
                                 App::dessiner_module_vie(m, etat, pv, pv_max, pa, pm, po, 0);
                             }
+                            Module::JaugesExperiences => {
+                                let (x0, y0) = etat.position;
+                                let x = x0 + 12.0; let mut y = y0 + 42.0;
+                                m.ui_text(x, y, &format!("Niveau {}", self.heros.niveau), 18.0, [1.0, 1.0, 1.0, 1.0]); y += 24.0;
+                                let req = Heros::experience_requise(self.heros.niveau).max(1);
+                                let ratio = (self.heros.experience as f32 / req as f32).clamp(0.0, 1.0);
+                                let bar_w = etat.taille.0 - 24.0;
+                                let bar_h = 12.0;
+                                m.ui_rect(x, y, bar_w, bar_h, [0.15, 0.15, 0.2, 0.95]);
+                                m.ui_rect(x, y, bar_w * ratio, bar_h, [0.7059, 0.3373, 0.9216, 0.95]);
+                                m.ui_text(x, y + 16.0, &format!("Expérience : {} / {}", self.heros.experience, req), 12.0, [0.83, 0.83, 0.83, 1.0]);
+                                y += 36.0;
+                                m.ui_text(x, y, &format!("Points à répartir : {}", self.heros.points_carac), 14.0, [1.0, 1.0, 1.0, 1.0]);
+                            }
                             Module::Sorts => App::dessiner_panneau_sorts(m, etat, &self.heros, &self.message_panneau),
                             Module::Inventaire => App::dessiner_panneau_inventaire(m, etat, &self.heros, &self.message_panneau),
                             _ => {
