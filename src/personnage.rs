@@ -16,7 +16,7 @@ pub const POINTS_PAR_NIVEAU: u32 = 5;
 /// PV gagnés à chaque niveau (en plus de la Vitalité).
 pub const PV_PAR_NIVEAU: i32 = 10;
 /// PV gagnés par point de Vitalité au-dessus de la base de la classe.
-pub const PV_PAR_VITALITE: i32 = 5;
+pub const PV_PAR_VITALITE: i32 = 1;
 /// Fichier de sauvegarde de la fiche (dans le dossier courant).
 pub const CHEMIN_SAUVEGARDE: &str = "sauvegarde.json";
 
