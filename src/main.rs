@@ -1413,14 +1413,14 @@ impl ApplicationHandler for App {
                                 let y = y0 + 42.0;
                                 let req = Heros::experience_requise(self.heros.niveau).max(1);
                                 let ratio = (self.heros.experience as f32 / req as f32).clamp(0.0, 1.0);
-                                let bar_w = etat.taille.0 - 24.0;
+                                let bar_w = etat.taille.0 - 72.0;
                                 let bar_h = 12.0;
                                 m.ui_rect(x, y, bar_w, bar_h, [0.15, 0.15, 0.2, 0.95]);
                                 m.ui_rect(x, y, bar_w * ratio, bar_h, [0.7059, 0.3373, 0.9216, 0.95]);
                                 let texte_exp = format!("{} / {}", self.heros.experience, req);
                                 let decalage = m.ui_decalage_vertical(11.0, bar_h);
                                 m.ui_text_centre(x + bar_w / 2.0, y + decalage, &texte_exp, 11.0, [1.0, 1.0, 1.0, 0.95]);
-                                let texte_niv = format!("NIV, {}", self.heros.niveau);
+                                let texte_niv = format!("NIV. {}", self.heros.niveau);
                                 m.ui_text(x + bar_w + 6.0, y + m.ui_decalage_vertical(12.0, bar_h), &texte_niv, 12.0, [1.0, 1.0, 1.0, 1.0]);
                             }
                             Module::Sorts => App::dessiner_panneau_sorts(m, etat, &self.heros, &self.message_panneau),
