@@ -963,9 +963,9 @@ impl ApplicationHandler for App {
                                 mon_jeu_dragon::modules::PoigneeRedimensionnement::HautGauche | mon_jeu_dragon::modules::PoigneeRedimensionnement::BasDroite => CursorIcon::NwseResize,
                                 mon_jeu_dragon::modules::PoigneeRedimensionnement::HautDroite | mon_jeu_dragon::modules::PoigneeRedimensionnement::BasGauche => CursorIcon::NeswResize,
                             };
-                            window.set_cursor_icon(icon);
+                            window.set_cursor(icon);
                         } else {
-                            window.set_cursor_icon(winit::window::CursorIcon::Default);
+                            window.set_cursor(winit::window::CursorIcon::Default);
                         }
                     }
                 }
@@ -1491,9 +1491,7 @@ impl ApplicationHandler for App {
                                 m.ui_text(x0 + 24.0, y0 + 42.0, "Cosmétiques", 18.0, [1.0, 0.84, 0.0, 1.0]);
                                 m.ui_text(x0 + 24.0, y0 + 70.0, "(bientôt disponible)", 14.0, [0.6, 0.6, 0.6, 1.0]);
                             }
-                            _ => {
-                                m.ui_text(etat.position.0 + 12.0, etat.position.1 + 42.0, "Module préparé (contenu à venir)", 14.0, [0.6, 0.6, 0.6, 1.0]);
-                            }
+
                         }
                     }
                     // Boutons fixes des modules, en haut à droite.
