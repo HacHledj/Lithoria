@@ -258,8 +258,8 @@ impl App {
         moteur.ui_rect(x0, y0, largeur, 30.0, [0.15, 0.15, 0.3, 0.95]);
         moteur.ui_text(x0 + largeur / 2.0 - 60.0, y0 + 8.0, "FICHE DU HÉROS", 16.0, [1.0,1.0,1.0,1.0]);
         // Bouton Fermer.
-        moteur.ui_rect(x0 + largeur - 100.0, y0 + 10.0, 90.0, 30.0, [0.6, 0.15, 0.15, 0.95]);
-        moteur.ui_text(x0 + largeur - 92.0, y0 + 18.0, "Fermer", 16.0, [1.0,1.0,1.0,1.0]);
+        moteur.ui_rect(x0 + largeur - 28.0, y0 + 3.0, 24.0, 24.0, [0.6, 0.15, 0.15, 0.95]);
+        moteur.ui_text(x0 + largeur - 22.0, y0 + 6.0, "X", 16.0, [1.0,1.0,1.0,1.0]);
         let x = x0 + 24.0; let mut y = y0 + 42.0;
         let stats = heros.stats();
         moteur.ui_text(x, y, "FICHE DU HÉROS", 28.0, [1.0, 0.84, 0.0, 1.0]); y += 40.0;
@@ -321,8 +321,8 @@ impl App {
         moteur.ui_rect(x0, y0, largeur, 30.0, [0.15, 0.15, 0.3, 0.95]);
         moteur.ui_text(x0 + largeur / 2.0 - 30.0, y0 + 8.0, "SORTS", 16.0, [1.0,1.0,1.0,1.0]);
         // Bouton Fermer.
-        moteur.ui_rect(x0 + largeur - 100.0, y0 + 10.0, 90.0, 30.0, [0.6, 0.15, 0.15, 0.95]);
-        moteur.ui_text(x0 + largeur - 92.0, y0 + 18.0, "Fermer", 16.0, [1.0,1.0,1.0,1.0]);
+        moteur.ui_rect(x0 + largeur - 28.0, y0 + 3.0, 24.0, 24.0, [0.6, 0.15, 0.15, 0.95]);
+        moteur.ui_text(x0 + largeur - 22.0, y0 + 6.0, "X", 16.0, [1.0,1.0,1.0,1.0]);
         let x = x0 + 24.0; let y = y0 + 42.0;
         moteur.ui_text(x, y, "SORTS", 28.0, [1.0, 0.84, 0.0, 1.0]);
         if heros.sorts.is_empty() {
@@ -347,8 +347,8 @@ impl App {
         moteur.ui_rect(x0, y0, largeur, 30.0, [0.15, 0.15, 0.3, 0.95]);
         moteur.ui_text(x0 + largeur / 2.0 - 50.0, y0 + 8.0, "INVENTAIRE", 16.0, [1.0,1.0,1.0,1.0]);
         // Bouton Fermer.
-        moteur.ui_rect(x0 + largeur - 100.0, y0 + 10.0, 90.0, 30.0, [0.6, 0.15, 0.15, 0.95]);
-        moteur.ui_text(x0 + largeur - 92.0, y0 + 18.0, "Fermer", 16.0, [1.0,1.0,1.0,1.0]);
+        moteur.ui_rect(x0 + largeur - 28.0, y0 + 3.0, 24.0, 24.0, [0.6, 0.15, 0.15, 0.95]);
+        moteur.ui_text(x0 + largeur - 22.0, y0 + 6.0, "X", 16.0, [1.0,1.0,1.0,1.0]);
         let x = x0 + 24.0; let mut y = y0 + 42.0;
         moteur.ui_text(x, y, "INVENTAIRE", 28.0, [1.0, 0.84, 0.0, 1.0]); y += 40.0;
         moteur.ui_text(x, y, &format!("Sac ({} objet(s)) :", heros.inventaire.len()), 20.0, [1.0,1.0,1.0,1.0]); y += 30.0;
@@ -749,9 +749,9 @@ impl ApplicationHandler for App {
                         // Bouton "Fermer" en haut a droite du panneau.
                         let (px, py) = if self.panneau_fiche { self.pos_fiche } else if self.panneau_sorts { self.pos_sorts } else { self.pos_inventaire };
                         let largeur = if self.panneau_fiche { 520.0 } else { 400.0 };
-                        let bx = px + largeur - 100.0; let by = py + 10.0;
+                        let bx = px + largeur - 28.0; let by = py + 3.0;
                         if matches!(button, winit::event::MouseButton::Left)
-                            && mx >= bx && mx <= bx + 90.0 && my >= by && my <= by + 30.0 {
+                            && mx >= bx && mx <= bx + 24.0 && my >= by && my <= by + 24.0 {
                             self.panneau_fiche = false; self.panneau_inventaire = false; self.panneau_sorts = false;
                             self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                         }
