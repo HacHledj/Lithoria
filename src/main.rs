@@ -1560,7 +1560,6 @@ impl ApplicationHandler for App {
                         m.ui_text(20.0, 130.0, &self.message_jeu, 18.0, [0.83,0.83,0.83,1.0]);
                     }
                     if self.mode == Mode::Combat {
-                        m.ui_text(20.0, 40.0, &format!("PA : {} / {}  |  PM : {} / {}  |  Tour {}  |  {}  |  Sort: {} ({})", self.partie.etat.pa_restants, self.partie.etat.pa_max, self.partie.etat.pm_restants, self.partie.etat.pm_max, self.partie.etat.num_tour, if self.partie.etat.est_tour_joueur() {"TON TOUR"} else {"TOUR DU MONSTRE"}, self.partie.sort.nom, self.partie.texte_portee()), 20.0, if self.partie.etat.est_tour_joueur() {[0.0,1.0,0.0,1.0]} else {[1.0,0.65,0.0,1.0]});
                         if self.partie.combat_termine { m.ui_text(20.0, 110.0, "R = retour / recommencer", 24.0, [1.0,0.84,0.0,1.0]); }
                     }
                     if self.mode == Mode::Multijoueur {
