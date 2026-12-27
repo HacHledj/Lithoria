@@ -424,14 +424,14 @@ impl App {
         let gauche = [Emplacement::Tete, Emplacement::EpauleG, Emplacement::PoignetG, Emplacement::MainG, Emplacement::Torse, Emplacement::Jambe, Emplacement::PiedG, Emplacement::DoigtG];
         let droite = [Emplacement::Cou, Emplacement::EpauleD, Emplacement::PoignetD, Emplacement::MainD, Emplacement::Ceinture, Emplacement::Cape, Emplacement::PiedD, Emplacement::DoigtD];
         for (i, e) in gauche.iter().enumerate() {
-            v.push((*e, x0 + 20.0, y0 + 70.0 + i as f32 * 52.0));
+            v.push((*e, x0 + 22.5, y0 + 70.0 + i as f32 * 52.0));
         }
         for (i, e) in droite.iter().enumerate() {
-            v.push((*e, x0 + 280.0, y0 + 70.0 + i as f32 * 52.0));
+            v.push((*e, x0 + 282.5, y0 + 70.0 + i as f32 * 52.0));
         }
         let pierres = [Emplacement::Pierre1, Emplacement::Pierre2, Emplacement::Pierre3, Emplacement::Pierre4, Emplacement::Pierre5, Emplacement::Pierre6];
         for (i, e) in pierres.iter().enumerate() {
-            v.push((*e, x0 + 20.0 + i as f32 * 52.0, y0 + 500.0));
+            v.push((*e, x0 + 22.5 + i as f32 * 52.0, y0 + 500.0));
         }
         v
     }
