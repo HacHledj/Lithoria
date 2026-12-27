@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-27
+
+### Added
+
+- Champ de saisie réel dans le module Chat : clic sur la zone de saisie pour taper un message, Entrée pour envoyer, Échap pour annuler, retour arrière pour corriger.
+- Envoi de messages sur les canaux Global et Map via le multijoueur : le serveur diffuse le message à tous les clients connectés.
+- Couleurs par canal dans l'affichage des messages du chat.
+- Notification (badge rouge) sur le bouton d'un canal masqué lors de l'arrivée d'un nouveau message sur ce canal.
+
 ## [0.8.1] - 2026-12-27
 
 ### Fixed

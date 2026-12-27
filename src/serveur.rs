@@ -18,6 +18,7 @@ pub const ADRESSE_DEFAUT: &str = "127.0.0.1:7878";
 struct Partage {
     salon: Mutex<Salon>,
     clients: Mutex<Vec<(u32, TcpStream)>>,
+    chat_seq: Mutex<u64>,
 }
 
 /// Démarre le serveur sur `adresse` (ex. « 127.0.0.1:7878 ») et bloque.
@@ -32,7 +33,9 @@ pub fn servir(listener: TcpListener) -> std::io::Result<()> {
     let partage = Arc::new(Partage {
         salon: Mutex::new(Salon::nouvelle()),
         clients: Mutex::new(Vec::new()),
+        chat_seq: Mutex::new(0),
     });
+
     for flux in listener.incoming() {
         match flux {
             Ok(flux) => {
@@ -59,6 +62,20 @@ fn envoyer_a(partage: &Partage, id: u32, message: &MessageServeur) {
 fn diffuser(partage: &Partage) {
     let etat: EtatPartie = partage.salon.lock().unwrap().etat();
     let message = MessageServeur::Etat(etat);
+    let mut clients = partage.clients.lock().unwrap();
+    clients.retain_mut(|(_, flux)| ecrire_message(flux, &message).is_ok());
+}
+
+/// Diffuse un message de chat à tous les clients connectés.
+fn diffuser_chat(partage: &Partage, canal: &str, texte: &str) {
+    let mut seq = partage.chat_seq.lock().unwrap();
+    *seq += 1;
+    let seq = *seq;
+    let message = MessageServeur::Chat {
+        canal: canal.to_string(),
+        texte: texte.to_string(),
+        seq,
+    };
     let mut clients = partage.clients.lock().unwrap();
     clients.retain_mut(|(_, flux)| ecrire_message(flux, &message).is_ok());
 }
@@ -120,6 +137,23 @@ fn gerer_client(flux: TcpStream, partage: Arc<Partage>) {
                         envoyer_a(&partage, id, &MessageServeur::Refus { raison });
                     }
                 }
+            }
+            MessageClient::Chat { canal, texte } => {
+                let Some(_id) = mon_id else {
+                    let refus = MessageServeur::Refus {
+                        raison: "Rejoins le salon d'abord.".to_string(),
+                    };
+                    let _ = ecrire_message(&mut ecriture, &refus);
+                    continue;
+                };
+                if texte.trim().is_empty() {
+                    continue;
+                }
+                // Seuls les canaux Global et Map sont diffusés en multijoueur.
+                if canal != "Global" && canal != "Map" {
+                    continue;
+                }
+                diffuser_chat(&partage, &canal, &texte);
             }
         }
     }

@@ -28,6 +28,8 @@ pub struct ClientReseau {
     pub refus: Option<String>,
     /// Faux quand la connexion est fermée.
     pub connecte: bool,
+    /// Messages de chat reçus du serveur : (canal, texte, seq).
+    pub chat_recus: Vec<(String, String, u64)>,
 }
 
 impl ClientReseau {
@@ -66,6 +68,7 @@ impl ClientReseau {
             etat: None,
             refus: None,
             connecte: true,
+            chat_recus: Vec::new(),
         })
     }
 
@@ -82,12 +85,32 @@ impl ClientReseau {
                     self.etat = Some(etat);
                     self.refus = None;
                 }
+                MessageServeur::Chat { canal, texte, seq } => {
+                    self.chat_recus.push((canal, texte, seq));
+                }
             }
         }
         // Le fil de lecture s'arrête quand le serveur ferme la connexion.
         if self.deconnecte.load(Ordering::SeqCst) {
             self.connecte = false;
         }
+    }
+
+    /// Envoie un message de chat au serveur.
+    pub fn envoyer_chat(&mut self, canal: &str, texte: &str) -> std::io::Result<()> {
+        if !self.connecte {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::NotConnected,
+                "Connexion fermée.",
+            ));
+        }
+        ecrire_message(
+            &mut self.flux,
+            &MessageClient::Chat {
+                canal: canal.to_string(),
+                texte: texte.to_string(),
+            },
+        )
     }
 
     /// Envoie une action au serveur (le serveur décide si elle est valide).

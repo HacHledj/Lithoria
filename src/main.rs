@@ -49,6 +49,23 @@ impl CanalChat {
             CanalChat::Prive => "Rivé",
         }
     }
+    fn couleur(&self) -> [f32; 4] {
+        match self {
+            CanalChat::Global => [0.4, 0.8, 1.0, 1.0],
+            CanalChat::Map => [0.4, 1.0, 0.5, 1.0],
+            CanalChat::Combat => [1.0, 0.5, 0.4, 1.0],
+            CanalChat::Prive => [1.0, 0.85, 0.3, 1.0],
+        }
+    }
+    fn depuis_nom(nom: &str) -> Option<CanalChat> {
+        match nom {
+            "Global" => Some(CanalChat::Global),
+            "Map" => Some(CanalChat::Map),
+            "Combat" => Some(CanalChat::Combat),
+            "Rivé" | "Prive" => Some(CanalChat::Prive),
+            _ => None,
+        }
+    }
 }
 
 const CANAUX_CHAT: [CanalChat; 4] = [CanalChat::Global, CanalChat::Map, CanalChat::Combat, CanalChat::Prive];
@@ -105,6 +122,12 @@ struct App {
     chat_seq_counter: u64,
     // Canaux actifs (cochés) dans le chat.
     chat_canaux_actifs: [bool; 4],
+    // Texte en cours de saisie dans le chat.
+    chat_texte_saisi: String,
+    // Vrai si le champ de saisie du chat a le focus.
+    chat_saisie_active: bool,
+    // Compteur de nouveaux messages par canal masqué (notification).
+    chat_notif: [u32; 4],
     mode: Mode,
     monstre_attente: f32,
     retour_attente: f32,
@@ -319,6 +342,10 @@ impl App {
                     texte: self.partie.message.clone(),
                     seq: self.chat_seq_counter,
                 });
+                let ci = 2; // index Combat
+                if !self.chat_canaux_actifs[ci] {
+                    self.chat_notif[ci] += 1;
+                }
                 if self.chat_messages.len() > 200 {
                     let excess = self.chat_messages.len() - 200;
                     self.chat_messages.drain(0..excess);
@@ -845,7 +872,60 @@ impl ApplicationHandler for App {
                 self.ctrl_down = m.state().control_key();
                 if self.ctrl_down && self.modules.en_glissement() { self.modules.annuler_apercu(); }
             }
-            WindowEvent::KeyboardInput { event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Pressed, .. }, .. } => {
+            WindowEvent::KeyboardInput { event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Pressed, text, .. }, .. } => {
+                // Saisie dans le chat.
+                if self.chat_saisie_active {
+                    if code == KeyCode::Escape {
+                        self.chat_saisie_active = false;
+                        self.mettre_a_jour_titre();
+                        return;
+                    }
+                    if code == KeyCode::Backspace {
+                        self.chat_texte_saisi.pop();
+                        self.mettre_a_jour_titre();
+                        return;
+                    }
+                    if code == KeyCode::Enter {
+                        let texte = self.chat_texte_saisi.trim().to_string();
+                        if !texte.is_empty() {
+                            // Détermine le canal d'envoi : le premier canal actif, sinon Global.
+                            let canal_idx = self.chat_canaux_actifs.iter().position(|&a| a).unwrap_or(0);
+                            let canal = CANAUX_CHAT[canal_idx];
+                            // En multijoueur, diffuse Global/Map via le réseau.
+                            if self.mode == Mode::Multijoueur && (canal == CanalChat::Global || canal == CanalChat::Map) {
+                                if let Some(c) = self.client.as_mut() {
+                                    let _ = c.envoyer_chat(canal.nom(), &texte);
+                                }
+                            } else {
+                                // Message local.
+                                self.chat_seq_counter += 1;
+                                self.chat_messages.push(MessageChat {
+                                    canal,
+                                    texte: texte.clone(),
+                                    seq: self.chat_seq_counter,
+                                });
+                                let i = canal_idx;
+                                if !self.chat_canaux_actifs[i] {
+                                    self.chat_notif[i] += 1;
+                                }
+                            }
+                        }
+                        self.chat_texte_saisi.clear();
+                        self.chat_saisie_active = false;
+                        self.mettre_a_jour_titre();
+                        return;
+                    }
+                    if let Some(t) = text {
+                        for ch in t.chars() {
+                            if !ch.is_control() {
+                                self.chat_texte_saisi.push(ch);
+                            }
+                        }
+                        self.mettre_a_jour_titre();
+                        return;
+                    }
+                    return;
+                }
                 // Track ctrl via key too
                 if code == KeyCode::ControlLeft || code == KeyCode::ControlRight { self.ctrl_down = true; if self.modules.en_glissement() { self.modules.annuler_apercu(); } }
 
@@ -1269,9 +1349,29 @@ impl ApplicationHandler for App {
                     for i in 0..nb_canaux {
                         if mx >= bx && mx <= bx + btn_w && my >= by && my <= by + btn_h {
                             self.chat_canaux_actifs[i] = !self.chat_canaux_actifs[i];
+                            if self.chat_canaux_actifs[i] {
+                                self.chat_notif[i] = 0;
+                            }
                             return;
                         }
                         bx += btn_w + btn_gap;
+                    }
+                    // Clic dans la zone de saisie du chat : active la saisie.
+                    if matches!(button, winit::event::MouseButton::Left) && self.modules.get(Module::Chat).visible {
+                        let etat = self.modules.get(Module::Chat);
+                        let (cx0, cy0) = etat.position;
+                        let cw = etat.taille.0;
+                        let ch = etat.taille.1;
+                        let ix = cx0 + 8.0;
+                        let iy = cy0 + ch - 36.0;
+                        let iw = cw - 16.0;
+                        let ih = 24.0;
+                        if mx >= ix && mx <= ix + iw && my >= iy && my <= iy + ih {
+                            self.chat_saisie_active = true;
+                            return;
+                        } else {
+                            self.chat_saisie_active = false;
+                        }
                     }
                 }
                 if let Some(m) = self.moteur.as_ref() {
@@ -1640,6 +1740,22 @@ impl ApplicationHandler for App {
                     let mut perte: Option<String> = None;
                     if let Some(c) = self.client.as_mut() {
                         c.mettre_a_jour();
+                        // Intègre les messages de chat reçus du serveur.
+                        let recus = std::mem::take(&mut c.chat_recus);
+                        for (canal_nom, texte, _seq) in recus {
+                            if let Some(canal) = CanalChat::depuis_nom(&canal_nom) {
+                                let i = CANAUX_CHAT.iter().position(|x| *x == canal).unwrap_or(0);
+                                self.chat_seq_counter += 1;
+                                self.chat_messages.push(MessageChat {
+                                    canal,
+                                    texte,
+                                    seq: self.chat_seq_counter,
+                                });
+                                if !self.chat_canaux_actifs[i] {
+                                    self.chat_notif[i] += 1;
+                                }
+                            }
+                        }
                         if !c.connecte {
                             perte = Some(c.refus.clone().unwrap_or_else(|| "Connexion perdue.".to_string()));
                         }
@@ -1830,6 +1946,13 @@ impl ApplicationHandler for App {
                                     m.ui_rect(bx, by, btn_w, btn_h, bg);
                                     let tc = if actif { [1.0, 1.0, 1.0, 1.0] } else { [0.55, 0.55, 0.6, 1.0] };
                                     m.ui_text(bx + 4.0, by + 4.0, canal.nom(), 10.0, tc);
+                                    // Badge de notification si nouveaux messages sur canal masqué.
+                                    let notif = self.chat_notif[i];
+                                    if !actif && notif > 0 {
+                                        let badge = format!("{}", notif);
+                                        m.ui_rect(bx + btn_w - 16.0, by + 2.0, 14.0, 14.0, [0.9, 0.2, 0.2, 0.95]);
+                                        m.ui_text(bx + btn_w - 14.0, by + 4.0, &badge, 9.0, [1.0, 1.0, 1.0, 1.0]);
+                                    }
                                     bx += btn_w + btn_gap;
                                 }
                                 // Zone des messages.
@@ -1853,14 +1976,26 @@ impl ApplicationHandler for App {
                                 let debut = visibles.len().saturating_sub(max_lignes);
                                 let mut ly = msg_top + 8.0;
                                 for msg in &visibles[debut..] {
-                                    m.ui_text(x0 + 12.0, ly, &msg.texte, 11.0, [0.9, 0.9, 0.9, 1.0]);
+                                    let col = msg.canal.couleur();
+                                    m.ui_text(x0 + 12.0, ly, &msg.texte, 11.0, col);
                                     ly += 14.0;
                                 }
                                 if visibles.is_empty() {
                                     m.ui_text(x0 + 12.0, msg_top + 8.0, "(aucun message)", 12.0, [0.6, 0.6, 0.6, 1.0]);
                                 }
                                 m.ui_rect(x0 + 8.0, y0 + h - 36.0, w - 16.0, 24.0, [0.12, 0.12, 0.22, 0.9]);
-                                m.ui_text(x0 + 12.0, y0 + h - 32.0, "Tapez un message...", 11.0, [0.5, 0.5, 0.5, 1.0]);
+                                if self.chat_saisie_active {
+                                    let aff = if self.chat_texte_saisi.is_empty() {
+                                        "|".to_string()
+                                    } else {
+                                        format!("{}|", self.chat_texte_saisi)
+                                    };
+                                    m.ui_text(x0 + 12.0, y0 + h - 32.0, &aff, 11.0, [1.0, 1.0, 1.0, 1.0]);
+                                } else if self.chat_texte_saisi.is_empty() {
+                                    m.ui_text(x0 + 12.0, y0 + h - 32.0, "Cliquez pour saisir...", 11.0, [0.5, 0.5, 0.5, 1.0]);
+                                } else {
+                                    m.ui_text(x0 + 12.0, y0 + h - 32.0, &self.chat_texte_saisi, 11.0, [0.9, 0.9, 0.9, 1.0]);
+                                }
                             }
                             Module::BarreSortsObjets => {
                                 let (x0, y0) = etat.position;
@@ -2085,6 +2220,9 @@ fn main() {
         chat_messages: Vec::new(), chat_dernier_seq: 0,
         chat_seq_counter: 0,
         chat_canaux_actifs: [true; 4],
+        chat_texte_saisi: String::new(),
+        chat_saisie_active: false,
+        chat_notif: [0; 4],
         sort_selectionne: false,
         mode: Mode::Exploration,
         monstre_attente: 0.0, retour_attente: 0.0, combat_retourne: false,

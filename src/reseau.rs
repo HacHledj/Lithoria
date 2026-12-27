@@ -42,6 +42,8 @@ pub enum MessageClient {
     Rejoindre { nom: String },
     /// Demander une action en combat.
     Action(Action),
+    /// Envoyer un message de chat sur un canal (Global ou Map).
+    Chat { canal: String, texte: String },
 }
 
 /// Message envoyé par le serveur à un client.
@@ -53,6 +55,8 @@ pub enum MessageServeur {
     Refus { raison: String },
     /// État complet et autoritaire du combat.
     Etat(EtatPartie),
+    /// Message de chat diffusé à tous les clients.
+    Chat { canal: String, texte: String, seq: u64 },
 }
 
 /// Un combattant tel que le serveur le montre à tous.
