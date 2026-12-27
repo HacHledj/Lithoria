@@ -8,6 +8,7 @@ use mon_jeu_dragon::editeur::{charger_map, sauvegarder_map, lister_cartes};
 use mon_jeu_dragon::modules::{ActionMenu, Module, ModuleHud, ModulesHud, PreferencesHud};
 use mon_jeu_dragon::formes;
 use mon_jeu_dragon::moteur3d::Moteur3D;
+use mon_jeu_dragon::ia::calculer_tour_ia;
 use mon_jeu_dragon::partie::{Partie, DELAI_TOUR_MONSTRE};
 use mon_jeu_dragon::personnage::{CHEMIN_SAUVEGARDE, Heros, POINTS_PAR_NIVEAU};
 use mon_jeu_dragon::reseau::Action;
@@ -96,6 +97,13 @@ struct App {
     // on attend d'arriver à la prochaine case avant de recalculer le chemin.
     cible_en_attente: Option<Position>,
     monstre_pos: Option<Position>,
+    // Animation du monstre (déplacement case par case).
+    monstre_visuel: (f32, f32),
+    monstre_chemin_anim: Vec<Position>,
+    monstre_etape_anim: usize,
+    monstre_progression_anim: f32,
+    monstre_anim_en_cours: bool,
+    monstre_nouvelle_pos: Option<Position>,
     mode_editeur: bool,
     type_selectionne: TypeCase,
     cursor: Position,
@@ -363,7 +371,37 @@ impl App {
         if self.mode == Mode::Combat && !self.partie.combat_termine {
             if !self.partie.etat.est_tour_joueur() {
                 if !self.partie.monstre_a_joue {
-                    self.partie.jouer_tour_monstre(&self.carte);
+                    // Calcule le tour du monstre sans téléporter : on anime
+                    // ensuite le déplacement case par case.
+                    let tour = calculer_tour_ia(
+                        &self.carte,
+                        &self.partie.pos_monstre,
+                        &self.partie.pos_heros,
+                        self.partie.pm_monstre,
+                        self.partie.degats_monstre,
+                    );
+                    // Applique les dégâts.
+                    self.partie.pv_heros = (self.partie.pv_heros as i32 - tour.degats_infliges as i32).max(0);
+                    if self.partie.pv_heros == 0 {
+                        self.partie.pv_heros = 0;
+                        self.partie.combat_termine = true;
+                        self.partie.set_message("TU AS ÉTÉ VAINCU...".to_string());
+                    } else {
+                        self.partie.set_message(tour.message.clone());
+                    }
+                    self.partie.monstre_a_joue = true;
+                    // Animation du déplacement (si le monstre bouge).
+                    if tour.chemin.len() >= 2 {
+                        self.monstre_chemin_anim = tour.chemin.clone();
+                        self.monstre_etape_anim = 0;
+                        self.monstre_progression_anim = 0.0;
+                        self.monstre_anim_en_cours = true;
+                        self.monstre_nouvelle_pos = Some(tour.nouvelle_position);
+                        self.monstre_visuel = (self.partie.pos_monstre.x as f32, self.partie.pos_monstre.y as f32);
+                    } else {
+                        self.partie.pos_monstre = tour.nouvelle_position;
+                        self.monstre_visuel = (tour.nouvelle_position.x as f32, tour.nouvelle_position.y as f32);
+                    }
                     self.monstre_attente = 0.0;
                 } else {
                     self.monstre_attente += dt;
@@ -529,6 +567,36 @@ impl App {
                     let t = (10.0 * dt).min(1.0);
                     self.hero_visuel.0 += dx * t;
                     self.hero_visuel.1 += dz * t;
+                    // Animation du monstre (déplacement case par case).
+                    if self.monstre_anim_en_cours {
+                        self.monstre_progression_anim += VITESSE * dt;
+                        'manim: while self.monstre_anim_en_cours && self.monstre_progression_anim >= 1.0 {
+                            if self.monstre_etape_anim + 1 >= self.monstre_chemin_anim.len() {
+                                self.monstre_anim_en_cours = false;
+                                self.monstre_progression_anim = 0.0;
+                                if let Some(pos) = self.monstre_nouvelle_pos.take() {
+                                    self.partie.pos_monstre = pos;
+                                }
+                                self.monstre_chemin_anim.clear();
+                                break 'manim;
+                            }
+                            self.monstre_etape_anim += 1;
+                            self.monstre_progression_anim -= 1.0;
+                        }
+                        if self.monstre_anim_en_cours && self.monstre_etape_anim + 1 < self.monstre_chemin_anim.len() {
+                            let a = self.monstre_chemin_anim[self.monstre_etape_anim];
+                            let b = self.monstre_chemin_anim[self.monstre_etape_anim + 1];
+                            let tt = self.monstre_progression_anim.clamp(0.0, 1.0);
+                            self.monstre_visuel = (
+                                a.x as f32 + (b.x as f32 - a.x as f32) * tt,
+                                a.y as f32 + (b.y as f32 - a.y as f32) * tt,
+                            );
+                        } else if !self.monstre_anim_en_cours {
+                            self.monstre_visuel = (self.partie.pos_monstre.x as f32, self.partie.pos_monstre.y as f32);
+                        }
+                    } else {
+                        self.monstre_visuel = (self.partie.pos_monstre.x as f32, self.partie.pos_monstre.y as f32);
+                    }
                 }
             }
             Mode::Multijoueur => {
@@ -2181,7 +2249,7 @@ impl ApplicationHandler for App {
                     let joueur_render = (self.hero_visuel.0, (h - 1) as f32 - self.hero_visuel.1);
                     let monstre_render = match self.mode {
                         Mode::Exploration => self.monstre_pos.map(|p| (p.x as f32, (h - 1) as f32 - p.y as f32)),
-                        Mode::Combat => Some((self.partie.pos_monstre.x as f32, (h - 1) as f32 - self.partie.pos_monstre.y as f32)),
+                        Mode::Combat => Some((self.monstre_visuel.0, (h - 1) as f32 - self.monstre_visuel.1)),
                         Mode::Multijoueur => None,
                     };
                     // extra cubes: editor cursor
@@ -2240,6 +2308,7 @@ fn main() {
         pos_joueur: Position::nouveau(0, 0), hero_visuel: (0.0, 0.0),
         chemin_anim: Vec::new(), etape_anim: 0, progression_anim: 0.0, anim_en_cours: false, cible_en_attente: None,
         monstre_pos,
+        monstre_visuel: (0.0, 0.0), monstre_chemin_anim: Vec::new(), monstre_etape_anim: 0, monstre_progression_anim: 0.0, monstre_anim_en_cours: false, monstre_nouvelle_pos: None,
         mode_editeur: false, type_selectionne: TypeCase::Herbe, cursor: Position::nouveau(0, 0), ctrl_down: false,
         partie, heros, objets,
         modules,

@@ -13,6 +13,8 @@ use crate::{Contexte, Grille, Position};
 pub struct TourIA {
     /// Nouvelle position du monstre après déplacement.
     pub nouvelle_position: Position,
+    /// Chemin parcouru par le monstre (positions case par case).
+    pub chemin: Vec<Position>,
     /// Dégâts infligés au héros (0 si pas d'attaque).
     pub degats_infliges: u32,
     /// Message descriptif pour le HUD.
@@ -67,8 +69,10 @@ pub fn calculer_tour_ia(
         )
     };
 
+    let chemin_vec = chemin.clone().unwrap_or_default();
     TourIA {
         nouvelle_position: pos_courante,
+        chemin: chemin_vec,
         degats_infliges: degats,
         message,
     }
