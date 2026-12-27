@@ -848,7 +848,7 @@ impl ApplicationHandler for App {
                                     self.message_panneau = "Modifications annulées.".to_string();
                                     self.mettre_a_jour_titre(); return;
                                 }
-                            } else {
+                            } else if self.panneau_inventaire {
                                 // Clic sur une ligne d'objet = equiper.
                                 let len = self.heros.inventaire.len().min(9);
                                 let row_x = 76.0;
