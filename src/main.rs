@@ -6,6 +6,7 @@ use mon_jeu_dragon::client::ClientReseau;
 use mon_jeu_dragon::donnees::{Emplacement, Objet, charger_objets, monstre_par_defaut};
 use mon_jeu_dragon::editeur::{charger_map, sauvegarder_map, lister_cartes};
 use mon_jeu_dragon::modules::{Module, ModuleHud, ModulesHud};
+use mon_jeu_dragon::formes;
 use mon_jeu_dragon::moteur3d::Moteur3D;
 use mon_jeu_dragon::partie::{Partie, DELAI_TOUR_MONSTRE};
 use mon_jeu_dragon::personnage::{CHEMIN_SAUVEGARDE, Heros, POINTS_PAR_NIVEAU};
@@ -327,6 +328,92 @@ impl App {
     /// Avance ou recule la camera sur le personnage (molette de la souris).
     fn zoomer_camera(&mut self, delta: f32) {
         self.zoom_camera = (self.zoom_camera - delta * 0.001).clamp(0.4, 2.5);
+    }
+
+    /// Dessine le badge d'une caractéristique (PA, PM, PO, PI).
+    fn dessiner_badge(moteur: &mut Moteur3D, contour: &[(f32, f32)], fond: &[(f32, f32)], couleur: [f32; 4], cx: f32, cy: f32, valeur: u32, taille: f32) {
+        moteur.ui_polygone(contour, [couleur[0] * 0.45, couleur[1] * 0.45, couleur[2] * 0.45, 1.0]);
+        moteur.ui_polygone(fond, couleur);
+        let texte = valeur.to_string();
+        let ty = cy + moteur.ui_decalage_vertical(taille, 0.0);
+        let w = moteur.ui_text_largeur(&texte, taille);
+        moteur.ui_text(cx - w / 2.0 + 1.0, ty + 1.0, &texte, taille, [0.0, 0.0, 0.0, 0.75]);
+        moteur.ui_text(cx - w / 2.0, ty, &texte, taille, [1.0, 1.0, 1.0, 1.0]);
+    }
+
+    /// Module « Vie / PA / PM / PO / PI » : cœur de vie et badges.
+    fn dessiner_module_vie(moteur: &mut Moteur3D, module: &ModuleHud, pv: i32, pv_max: i32, pa: u32, pm: u32, po: u32, pi: u32) {
+        let (x0, y0) = module.position;
+        let w = module.taille.0;
+        let cx = x0 + w / 2.0;
+        // Cœur : liseré, fond sombre, puis partie remplie selon les PV.
+        let hw = 130.0;
+        let hh = 116.0;
+        let hy = y0 + 34.0 + hh / 2.0;
+        let liseré = formes::coeur(cx, hy, hw + 9.0, hh + 9.0);
+        moteur.ui_polygone(&liseré, [0.42, 0.34, 0.52, 1.0]);
+        let c = formes::coeur(cx, hy, hw, hh);
+        moteur.ui_polygone(&c, [0.26, 0.07, 0.10, 1.0]);
+        let ratio = if pv_max > 0 { (pv as f32 / pv_max as f32).clamp(0.0, 1.0) } else { 0.0 };
+        let haut = hy - hh / 2.0;
+        let bas = hy + hh / 2.0;
+        let niveau = haut + (bas - haut) * ratio;
+        let plein = formes::couper_haut(&c, niveau);
+        if plein.len() >= 3 {
+            moteur.ui_polygone(&plein, [0.80, 0.10, 0.16, 1.0]);
+            let reflet = formes::coeur(cx - 18.0, hy - 18.0, hw * 0.42, hh * 0.42);
+            let reflet = formes::couper_haut(&reflet, niveau);
+            if reflet.len() >= 3 {
+                moteur.ui_polygone(&reflet, [0.98, 0.48, 0.50, 0.32]);
+            }
+        }
+        // PV actuel au-dessus, PV max en dessous, séparés par un double trait.
+        let actuel = pv.to_string();
+        let maximum = pv_max.to_string();
+        let ty1 = hy - 36.0;
+        let w1 = moteur.ui_text_largeur(&actuel, 26.0);
+        moteur.ui_text(cx - w1 / 2.0 + 1.0, ty1 + 1.0, &actuel, 26.0, [0.15, 0.02, 0.04, 0.9]);
+        moteur.ui_text(cx - w1 / 2.0, ty1, &actuel, 26.0, [1.0, 1.0, 1.0, 1.0]);
+        moteur.ui_rect(cx - 32.0, hy - 6.0, 64.0, 3.0, [1.0, 1.0, 1.0, 0.85]);
+        moteur.ui_rect(cx - 32.0, hy - 1.0, 64.0, 3.0, [1.0, 1.0, 1.0, 0.85]);
+        let ty2 = hy + 8.0;
+        let w2 = moteur.ui_text_largeur(&maximum, 20.0);
+        moteur.ui_text(cx - w2 / 2.0 + 1.0, ty2 + 1.0, &maximum, 20.0, [0.15, 0.02, 0.04, 0.9]);
+        moteur.ui_text(cx - w2 / 2.0, ty2, &maximum, 20.0, [0.96, 0.92, 0.94, 1.0]);
+        // Badges : PA (étoile bleue), PM (losange vert), PO (pentagone orange), PI (hexagone violet).
+        let cy_b = y0 + 190.0;
+        let (x_pa, rayon_pa) = (x0 + 56.0, 29.0);
+        App::dessiner_badge(
+            moteur,
+            &formes::etoile(x_pa, cy_b, rayon_pa + 3.5, 5),
+            &formes::etoile(x_pa, cy_b, rayon_pa, 5),
+            [0.16, 0.38, 0.86, 1.0],
+            x_pa, cy_b, pa, 18.0,
+        );
+        let (x_pm, cy_pm) = (x0 + 202.0, cy_b);
+        App::dessiner_badge(
+            moteur,
+            &formes::losange(x_pm, cy_pm, 30.0, 31.0),
+            &formes::losange(x_pm, cy_pm, 27.0, 28.0),
+            [0.30, 0.62, 0.16, 1.0],
+            x_pm, cy_pm, pm, 18.0,
+        );
+        let (x_po, cy_petit) = (x0 + 103.0, y0 + 216.0);
+        App::dessiner_badge(
+            moteur,
+            &formes::polygone_regulier(x_po, cy_petit, 20.0, 5, 0.0),
+            &formes::polygone_regulier(x_po, cy_petit, 17.0, 5, 0.0),
+            [0.90, 0.48, 0.08, 1.0],
+            x_po, cy_petit, po, 14.0,
+        );
+        let (x_pi, cy_pi) = (x0 + 157.0, y0 + 216.0);
+        App::dessiner_badge(
+            moteur,
+            &formes::polygone_regulier(x_pi, cy_pi, 20.0, 6, 0.0),
+            &formes::polygone_regulier(x_pi, cy_pi, 17.0, 6, 0.0),
+            [0.54, 0.24, 0.82, 1.0],
+            x_pi, cy_pi, pi, 14.0,
+        );
     }
 
     fn dessiner_panneau_fiche(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, modif_carac: &[i32; 6], champ_carac: Option<usize>, texte_champ: &str, message_panneau: &str) {
@@ -1157,6 +1244,17 @@ impl ApplicationHandler for App {
                                 }
                             }
                             Module::FicheHeros => App::dessiner_panneau_fiche(m, etat, &self.heros, &self.modif_carac, self.champ_carac, &self.texte_champ, &self.message_panneau),
+                            Module::VieCaracteristiques => {
+                                let stats = self.heros.stats();
+                                let (pv, pv_max, pa, pm, po) = if self.mode == Mode::Combat {
+                                    let e = &self.partie.etat_joueur;
+                                    (self.partie.pv_heros, self.partie.pv_heros_max, e.pa_restants, e.pm_restants, stats.po + self.partie.po_bonus)
+                                } else {
+                                    (stats.pv_max, stats.pv_max, stats.pa, stats.pm, stats.po)
+                                };
+                                // PI (points d'initiative) : pas encore de stat dans le jeu.
+                                App::dessiner_module_vie(m, etat, pv, pv_max, pa, pm, po, 0);
+                            }
                             Module::Sorts => App::dessiner_panneau_sorts(m, etat, &self.heros, &self.message_panneau),
                             Module::Inventaire => App::dessiner_panneau_inventaire(m, etat, &self.heros, &self.message_panneau),
                             _ => {

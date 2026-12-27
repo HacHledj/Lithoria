@@ -152,7 +152,7 @@ impl Module {
             Module::MiniCarte => (220.0, 220.0),
             Module::Emotes => (220.0, 120.0),
             Module::Chat => (340.0, 170.0),
-            Module::VieCaracteristiques => (300.0, 90.0),
+            Module::VieCaracteristiques => (260.0, 240.0),
             Module::BarreSortsObjets => (380.0, 80.0),
             Module::Groupe => (220.0, 130.0),
             Module::Alterations => (240.0, 90.0),
@@ -185,12 +185,12 @@ pub struct ModuleHud {
 }
 
 impl ModuleHud {
-    /// Crée un module masqué à la position par défaut (40, 130).
+    /// Crée un module masqué à la position par défaut (40, 160).
     /// Seul le micro menu est actif au départ.
     pub fn nouveau(module: Module) -> Self {
         ModuleHud {
             module,
-            position: (40.0, 130.0),
+            position: (40.0, 160.0),
             taille: module.taille_par_defaut(),
             visible: false,
             actif: module == Module::MicroMenu,

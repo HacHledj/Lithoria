@@ -368,6 +368,20 @@ impl Moteur3D {
         self.ui_draws.push((start, 6, 1)); // white
     }
 
+    /// Dessine un polygone rempli d'une couleur unie (triangles en éventail).
+    pub fn ui_polygone(&mut self, points: &[(f32, f32)], color: [f32; 4]) {
+        if points.len() < 3 { return; }
+        let start = self.ui_vertices.len() as u32;
+        let p0 = points[0];
+        for i in 1..points.len() - 1 {
+            for p in [p0, points[i], points[i + 1]] {
+                self.ui_vertices.push(UiVertex { pos: [p.0, p.1], color, uv: [0.5, 0.5] });
+            }
+        }
+        let count = self.ui_vertices.len() as u32 - start;
+        self.ui_draws.push((start, count, 1)); // white
+    }
+
     pub fn ui_text(&mut self, mut x: f32, mut y: f32, text: &str, size: f32, color: [f32; 4]) {
         if self.font.is_none() { return; }
         let start_x = x;

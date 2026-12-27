@@ -13,6 +13,7 @@
 /// un jour une map dépasse le coin (0,0).
 pub mod pathfinding;
 pub mod modules;
+pub mod formes;
 pub mod sort;
 pub mod combat;
 pub mod ia;
