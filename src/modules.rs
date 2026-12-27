@@ -1,0 +1,477 @@
+//! Lithoria — HUD : socle commun des « modules » (panneaux flottants).
+//!
+//! Un module est un cadre flottant que l'on peut déplacer par sa barre de
+//! titre. Le micro menu est le premier module converti ; les autres sont
+//! préparés ici (identifiant, titre, taille par défaut) en attendant leur
+//! contenu.
+
+use crate::moteur3d::Moteur3D;
+
+/// Hauteur commune de la barre de titre d'un module.
+pub const HAUTEUR_BARRE: f32 = 30.0;
+
+/// Identifiant d'un module du HUD.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Module {
+    MicroMenu,
+    JaugesExperiences,
+    SuiviQuetes,
+    MiniCarte,
+    Emotes,
+    Chat,
+    VieCaracteristiques,
+    BarreSortsObjets,
+    Groupe,
+    Alterations,
+    FicheHeros,
+    Sorts,
+    Inventaire,
+    Quetes,
+    Metiers,
+    Succes,
+    Encyclopedie,
+    Contacts,
+    Guilde,
+    Boutique,
+    Cosmetiques,
+}
+
+impl Module {
+    /// Tous les modules, dans l'ordre d'affichage.
+    pub const TOUS: [Module; 10] = [
+        Module::MicroMenu,
+        Module::JaugesExperiences,
+        Module::SuiviQuetes,
+        Module::MiniCarte,
+        Module::Emotes,
+        Module::Chat,
+        Module::VieCaracteristiques,
+        Module::BarreSortsObjets,
+        Module::Groupe,
+        Module::Alterations,
+    ];
+
+    /// Panneaux du héros et fenêtres du micro menu.
+    pub const PANNEAUX: [Module; 11] = [
+        Module::FicheHeros,
+        Module::Sorts,
+        Module::Inventaire,
+        Module::Quetes,
+        Module::Metiers,
+        Module::Succes,
+        Module::Encyclopedie,
+        Module::Contacts,
+        Module::Guilde,
+        Module::Boutique,
+        Module::Cosmetiques,
+    ];
+
+    /// Boutons du micro menu : libellé et panneau ouvert par le bouton.
+    pub const MICRO_BOUTONS: [(&'static str, Module); 11] = [
+        ("Fiche (C)", Module::FicheHeros),
+        ("Sorts (S)", Module::Sorts),
+        ("Inventaire (I)", Module::Inventaire),
+        ("Quêtes", Module::Quetes),
+        ("Métiers", Module::Metiers),
+        ("Succès", Module::Succes),
+        ("Encyclopédie", Module::Encyclopedie),
+        ("Contacts", Module::Contacts),
+        ("Guilde", Module::Guilde),
+        ("Boutique", Module::Boutique),
+        ("Cosmétiques", Module::Cosmetiques),
+    ];
+
+    /// Vrai si le module est un panneau (fenêtre fermable du micro menu).
+    pub fn est_panneau(&self) -> bool {
+        matches!(
+            self,
+            Module::FicheHeros
+                | Module::Sorts
+                | Module::Inventaire
+                | Module::Quetes
+                | Module::Metiers
+                | Module::Succes
+                | Module::Encyclopedie
+                | Module::Contacts
+                | Module::Guilde
+                | Module::Boutique
+                | Module::Cosmetiques
+        )
+    }
+
+    /// Titre affiché dans la barre de titre.
+    pub fn titre(&self) -> &'static str {
+        match self {
+            Module::MicroMenu => "Micro Menu",
+            Module::JaugesExperiences => "Expériences : personnage et métiers",
+            Module::SuiviQuetes => "Suivi de quêtes",
+            Module::MiniCarte => "Mini carte",
+            Module::Emotes => "Emotes",
+            Module::Chat => "Chat",
+            Module::VieCaracteristiques => "Vie / PA / PM / PO / PI",
+            Module::BarreSortsObjets => "Barre de sort / Barre d'objet",
+            Module::Groupe => "Groupe",
+            Module::Alterations => "Altérations",
+            Module::FicheHeros => "FICHE DU HÉROS",
+            Module::Sorts => "SORTS",
+            Module::Inventaire => "INVENTAIRE",
+            Module::Quetes => "QUÊTES",
+            Module::Metiers => "MÉTIERS",
+            Module::Succes => "SUCCÈS",
+            Module::Encyclopedie => "ENCYCLOPÉDIE",
+            Module::Contacts => "CONTACTS",
+            Module::Guilde => "GUILDE",
+            Module::Boutique => "BOUTIQUE",
+            Module::Cosmetiques => "COSMÉTIQUES",
+        }
+    }
+
+    /// Taille par défaut (largeur, hauteur) du module.
+    pub fn taille_par_defaut(&self) -> (f32, f32) {
+        match self {
+            Module::MicroMenu => (140.0, 40.0 + Module::MICRO_BOUTONS.len() as f32 * 32.0),
+            Module::JaugesExperiences => (300.0, 90.0),
+            Module::SuiviQuetes => (280.0, 180.0),
+            Module::MiniCarte => (220.0, 220.0),
+            Module::Emotes => (220.0, 120.0),
+            Module::Chat => (340.0, 170.0),
+            Module::VieCaracteristiques => (300.0, 90.0),
+            Module::BarreSortsObjets => (380.0, 80.0),
+            Module::Groupe => (220.0, 130.0),
+            Module::Alterations => (240.0, 90.0),
+            Module::FicheHeros => (520.0, 575.0),
+            Module::Sorts => (940.0, 610.0),
+            Module::Inventaire => (660.0, 700.0),
+            Module::Quetes => (760.0, 560.0),
+            Module::Metiers => (700.0, 560.0),
+            Module::Succes => (760.0, 560.0),
+            Module::Encyclopedie => (820.0, 600.0),
+            Module::Contacts => (480.0, 520.0),
+            Module::Guilde => (680.0, 540.0),
+            Module::Boutique => (760.0, 600.0),
+            Module::Cosmetiques => (720.0, 580.0),
+        }
+    }
+}
+
+/// État d'un module dans le HUD : position, taille, visibilité.
+#[derive(Debug, Clone)]
+pub struct ModuleHud {
+    pub module: Module,
+    pub position: (f32, f32),
+    pub taille: (f32, f32),
+    pub visible: bool,
+    /// Vrai une fois le module centré (ou déplacé) pour la première fois.
+    pub positionnee: bool,
+}
+
+impl ModuleHud {
+    /// Crée un module masqué à la position par défaut (40, 130).
+    pub fn nouveau(module: Module) -> Self {
+        ModuleHud {
+            module,
+            position: (40.0, 130.0),
+            taille: module.taille_par_defaut(),
+            visible: false,
+            positionnee: false,
+        }
+    }
+
+    /// Rectangle du module : (x, y, largeur, hauteur).
+    pub fn rect(&self) -> (f32, f32, f32, f32) {
+        (self.position.0, self.position.1, self.taille.0, self.taille.1)
+    }
+
+    /// Vrai si le point (mx, my) est dans le module.
+    pub fn contient(&self, mx: f32, my: f32) -> bool {
+        let (x, y, w, h) = self.rect();
+        mx >= x && mx <= x + w && my >= y && my <= y + h
+    }
+
+    /// Vrai si le point (mx, my) est dans la barre de titre du module.
+    pub fn dans_barre(&self, mx: f32, my: f32) -> bool {
+        let (x, y, w, _) = self.rect();
+        mx >= x && mx <= x + w && my >= y && my <= y + HAUTEUR_BARRE
+    }
+
+    /// Centre le module dans la fenêtre.
+    pub fn centrer(&mut self, largeur_fenetre: f32, hauteur_fenetre: f32) {
+        self.position = (
+            (largeur_fenetre - self.taille.0) / 2.0,
+            (hauteur_fenetre - self.taille.1) / 2.0,
+        );
+        self.positionnee = true;
+    }
+
+    /// Dessine le fond, la barre de titre (titre centré) et la croix de
+    /// fermeture du module.
+    pub fn dessiner_cadre(&self, moteur: &mut Moteur3D) {
+        let (x, y, w, h) = self.rect();
+        moteur.ui_rect(x, y, w, h, [0.05, 0.05, 0.1, 0.95]);
+        moteur.ui_rect(x, y, w, HAUTEUR_BARRE, [0.15, 0.15, 0.3, 0.95]);
+        if let Some(croix) = self.bouton_fermer() {
+            croix.dessiner(moteur);
+        }
+        let ty = y + moteur.ui_decalage_vertical(14.0, HAUTEUR_BARRE);
+        moteur.ui_text_centre(x + w / 2.0, ty, self.module.titre(), 14.0, [1.0, 1.0, 1.0, 1.0]);
+    }
+
+    /// Boutons cliquables du module (pour l'instant ceux du micro menu).
+    pub fn boutons(&self) -> Vec<Bouton> {
+        match self.module {
+            Module::MicroMenu => {
+                let (x, y, _, _) = self.rect();
+                Module::MICRO_BOUTONS
+                    .iter()
+                    .enumerate()
+                    .map(|(i, (label, _))| {
+                        Bouton::nouveau(x + 8.0, y + 34.0 + i as f32 * 32.0, 124.0, 28.0, label)
+                    })
+                    .collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Bouton de fermeture (croix) des panneaux du héros.
+    pub fn bouton_fermer(&self) -> Option<Bouton> {
+        if self.module.est_panneau() {
+            let (x, y, w, _) = self.rect();
+            Some(Bouton::nouveau(x + w - 28.0, y + 3.0, 24.0, 24.0, "X"))
+        } else {
+            None
+        }
+    }
+}
+
+/// Bouton cliquable à l'intérieur d'un module.
+#[derive(Debug, Clone)]
+pub struct Bouton {
+    pub rect: (f32, f32, f32, f32),
+    pub libelle: String,
+}
+
+impl Bouton {
+    pub fn nouveau(x: f32, y: f32, largeur: f32, hauteur: f32, libelle: &str) -> Self {
+        Bouton {
+            rect: (x, y, largeur, hauteur),
+            libelle: libelle.to_string(),
+        }
+    }
+
+    /// Vrai si le point (mx, my) est sur le bouton.
+    pub fn contient(&self, mx: f32, my: f32) -> bool {
+        let (x, y, w, h) = self.rect;
+        mx >= x && mx <= x + w && my >= y && my <= y + h
+    }
+
+    /// Dessine le bouton et son libellé.
+    pub fn dessiner(&self, moteur: &mut Moteur3D) {
+        let (x, y, w, h) = self.rect;
+        moteur.ui_rect(x, y, w, h, [0.15, 0.15, 0.3, 0.9]);
+        let ty = y + moteur.ui_decalage_vertical(14.0, h);
+        moteur.ui_text(x + 8.0, ty, &self.libelle, 14.0, [1.0, 1.0, 1.0, 1.0]);
+    }
+}
+
+/// Ensemble des modules du HUD, avec le glissement en cours.
+pub struct ModulesHud {
+    modules: Vec<ModuleHud>,
+    /// Index du module glissé et décalage du clic dans son cadre.
+    glissage: Option<(usize, (f32, f32))>,
+}
+
+impl ModulesHud {
+    pub fn nouveau() -> Self {
+        ModulesHud {
+            modules: Module::TOUS
+                .iter()
+                .chain(Module::PANNEAUX.iter())
+                .map(|m| ModuleHud::nouveau(*m))
+                .collect(),
+            glissage: None,
+        }
+    }
+
+    pub fn get(&self, module: Module) -> &ModuleHud {
+        self.modules
+            .iter()
+            .find(|m| m.module == module)
+            .expect("module inconnu")
+    }
+
+    pub fn get_mut(&mut self, module: Module) -> &mut ModuleHud {
+        self.modules
+            .iter_mut()
+            .find(|m| m.module == module)
+            .expect("module inconnu")
+    }
+
+    /// Affiche ou masque un module.
+    pub fn afficher(&mut self, module: Module, visible: bool) {
+        self.get_mut(module).visible = visible;
+    }
+
+    /// Itère sur les modules visibles.
+    pub fn visibles(&self) -> impl Iterator<Item = &ModuleHud> {
+        self.modules.iter().filter(|m| m.visible)
+    }
+
+    /// Ferme le panneau dont la croix de fermeture est sous (mx, my).
+    /// Retourne le module fermé.
+    pub fn fermer_sous(&mut self, mx: f32, my: f32) -> Option<Module> {
+        for i in (0..self.modules.len()).rev() {
+            let m = &self.modules[i];
+            if !m.visible {
+                continue;
+            }
+            if let Some(b) = m.bouton_fermer() {
+                if b.contient(mx, my) {
+                    let module = m.module;
+                    self.modules[i].visible = false;
+                    return Some(module);
+                }
+            }
+        }
+        None
+    }
+
+    /// Commence le glissement si le clic touche la barre de titre d'un module
+    /// visible. Le dernier module de la liste (le plus en avant) est testé
+    /// en premier. Retourne vrai si un glissement a démarré.
+    pub fn commencer_glissement(&mut self, mx: f32, my: f32) -> bool {
+        let mut trouve = None;
+        for (i, m) in self.modules.iter().enumerate().rev() {
+            if m.visible && m.dans_barre(mx, my) {
+                trouve = Some((i, (mx - m.position.0, my - m.position.1)));
+                break;
+            }
+        }
+        if let Some(t) = trouve {
+            self.glissage = Some(t);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Déplace le module en cours de glissement.
+    pub fn glisser(&mut self, mx: f32, my: f32) {
+        if let Some((i, (ox, oy))) = self.glissage {
+            self.modules[i].position = (mx - ox, my - oy);
+        }
+    }
+
+    /// Arrête le glissement en cours.
+    pub fn fin_glissement(&mut self) {
+        self.glissage = None;
+    }
+
+    /// Vrai si un module est en cours de glissement.
+    pub fn en_glissement(&self) -> bool {
+        self.glissage.is_some()
+    }
+
+    /// Retourne le module visible sous le point (le plus en avant).
+    pub fn sous(&self, mx: f32, my: f32) -> Option<Module> {
+        self.modules
+            .iter()
+            .rev()
+            .find(|m| m.visible && m.contient(mx, my))
+            .map(|m| m.module)
+    }
+}
+
+// ============================================================
+//  TESTS UNITAIRES
+// ============================================================
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tous_les_modules_ont_un_titre_et_une_taille() {
+        assert_eq!(Module::TOUS.len(), 10);
+        for m in Module::TOUS {
+            assert!(!m.titre().is_empty());
+            let (w, h) = m.taille_par_defaut();
+            assert!(w > 0.0 && h > 0.0);
+        }
+    }
+
+    #[test]
+    fn glissement_par_la_barre_de_titre() {
+        let mut hud = ModulesHud::nouveau();
+        hud.afficher(Module::MicroMenu, true);
+        let pos = hud.get(Module::MicroMenu).position;
+        // Clic dans la barre de titre (y + 10).
+        assert!(hud.commencer_glissement(pos.0 + 20.0, pos.1 + 10.0));
+        assert!(hud.en_glissement());
+        hud.glisser(pos.0 + 120.0, pos.1 + 60.0);
+        // Le décalage du clic est conservé : le module a bougé de (+100, +50).
+        assert_eq!(hud.get(Module::MicroMenu).position, (pos.0 + 100.0, pos.1 + 50.0));
+        hud.fin_glissement();
+        assert!(!hud.en_glissement());
+    }
+
+    #[test]
+    fn clic_hors_barre_ne_glisse_pas() {
+        let mut hud = ModulesHud::nouveau();
+        hud.afficher(Module::MicroMenu, true);
+        let pos = hud.get(Module::MicroMenu).position;
+        // Clic dans le corps du module (pas la barre).
+        assert!(!hud.commencer_glissement(pos.0 + 20.0, pos.1 + 60.0));
+        assert!(!hud.en_glissement());
+    }
+
+    #[test]
+    fn module_masque_ignore_par_les_clics() {
+        let mut hud = ModulesHud::nouveau();
+        let pos = hud.get(Module::MiniCarte).position;
+        assert!(hud.sous(pos.0 + 20.0, pos.1 + 20.0).is_none());
+        assert!(!hud.commencer_glissement(pos.0 + 20.0, pos.1 + 10.0));
+    }
+
+    #[test]
+    fn boutons_micro_menu_cliquables() {
+        let hud = ModulesHud::nouveau();
+        let m = hud.get(Module::MicroMenu);
+        let boutons = m.boutons();
+        assert_eq!(boutons.len(), Module::MICRO_BOUTONS.len());
+        for b in &boutons {
+            let (x, y, w, h) = b.rect;
+            assert!(b.contient(x + w / 2.0, y + h / 2.0));
+            assert!(m.contient(x + w / 2.0, y + h / 2.0));
+        }
+        // Chaque bouton ouvre un panneau centré et fermable.
+        for (_, module) in Module::MICRO_BOUTONS {
+            assert!(module.est_panneau());
+            assert!(Module::PANNEAUX.contains(&module));
+        }
+    }
+
+    #[test]
+    fn panneaux_centres_et_fermes_par_la_croix() {
+        let mut hud = ModulesHud::nouveau();
+        for p in Module::PANNEAUX {
+            assert!(p.est_panneau());
+            let m = hud.get_mut(p);
+            m.centrer(1000.0, 800.0);
+            assert!(m.positionnee);
+            assert_eq!(m.position, ((1000.0 - m.taille.0) / 2.0, (800.0 - m.taille.1) / 2.0));
+            let pos = m.position;
+            m.visible = true;
+            let b = m.bouton_fermer().expect("croix de fermeture");
+            let (bx, by, bw, bh) = b.rect;
+            let (cx, cy) = (bx + bw / 2.0, by + bh / 2.0);
+            // La croix est dans la barre de titre et dans le panneau.
+            assert!(m.dans_barre(cx, cy));
+            assert!(m.contient(cx, cy));
+            assert_eq!(hud.fermer_sous(cx, cy), Some(p));
+            assert!(!hud.get(p).visible);
+            assert_eq!(hud.get(p).position, pos);
+        }
+        // Le micro menu n'a pas de croix de fermeture.
+        assert!(hud.get(Module::MicroMenu).bouton_fermer().is_none());
+    }
+}

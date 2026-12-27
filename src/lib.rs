@@ -12,6 +12,7 @@
 /// avec `abs()` sans risque, et autoriser des coordonnées négatives si
 /// un jour une map dépasse le coin (0,0).
 pub mod pathfinding;
+pub mod modules;
 pub mod sort;
 pub mod combat;
 pub mod ia;
@@ -63,7 +64,7 @@ impl Position {
 
     /// Vrai si le déplacement self -> autre est une diagonale pure
     /// (dx = 1 ET dy = 1).
-    fn est_diagonale(&self, autre: &Position) -> bool {
+    pub fn est_diagonale(&self, autre: &Position) -> bool {
         let dx = (autre.x - self.x).abs();
         let dy = (autre.y - self.y).abs();
         dx == 1 && dy == 1
@@ -234,6 +235,25 @@ impl Grille {
             return None;
         }
 
+        // 3bis. Corner cutting : un déplacement diagonal n'est pas autorisé
+        // si les deux cases adjacentes (les "côtés") sont toutes deux
+        // infranchissables dans ce contexte (murs/obstacles). On ne peut
+        // pas passer entre deux cases bloquantes.
+        if depuis.est_diagonale(vers) {
+            let adj1 = Position::nouveau(vers.x, depuis.y);
+            let adj2 = Position::nouveau(depuis.x, vers.y);
+            let bloquant = |p: &Position| -> bool {
+                !self.est_dans(p)
+                    || !self
+                        .case(p)
+                        .map(|t| t.est_praticable_dans(contexte))
+                        .unwrap_or(false)
+            };
+            if bloquant(&adj1) && bloquant(&adj2) {
+                return None;
+            }
+        }
+
         // 4. Application des règles de coût du GDD.
         match contexte {
             // En exploration, diagonale et orthogonal coûtent pareil : 1.
@@ -295,10 +315,10 @@ mod tests {
     #[test]
     fn diagonal_en_combat_coute_2_pm() {
         let g = grille_test();
-        // (1,0) -> (2,1) : diagonale vers une case d'herbe.
+        // (1,0) -> (0,1) : diagonale vers une case d'herbe, un seul côté bloquant.
         let cout = g.cout_deplacement(
             &Position::nouveau(1, 0),
-            &Position::nouveau(2, 1),
+            &Position::nouveau(0, 1),
             &Contexte::Combat,
         );
         assert_eq!(cout, Some(2));
@@ -309,7 +329,7 @@ mod tests {
         let g = grille_test();
         let cout = g.cout_deplacement(
             &Position::nouveau(1, 0),
-            &Position::nouveau(2, 1),
+            &Position::nouveau(0, 1),
             &Contexte::Exploration,
         );
         assert_eq!(cout, Some(1)); // en RP, diagonale = 1
@@ -373,6 +393,19 @@ mod tests {
         let cout = g.cout_deplacement(
             &Position::nouveau(0, 0),
             &Position::nouveau(5, 5), // hors 3x3
+            &Contexte::Combat,
+        );
+        assert_eq!(cout, None);
+    }
+
+    #[test]
+    fn diagonal_coin_bloque_impossible() {
+        let g = grille_test();
+        // (1,0) -> (2,1) : les deux cases adjacentes (2,0)=Eau et (1,1)=Mur
+        // sont bloquantes -> passage diagonal interdit.
+        let cout = g.cout_deplacement(
+            &Position::nouveau(1, 0),
+            &Position::nouveau(2, 1),
             &Contexte::Combat,
         );
         assert_eq!(cout, None);

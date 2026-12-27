@@ -154,6 +154,24 @@ pub fn pathfinding_a_star_avec_obstacles(
                 continue;
             }
 
+            // Corner cutting : un diagonal n'est pas autorisé si les deux
+            // cases adjacentes sont toutes deux bloquantes (terrain ou entité).
+            if courant.position.est_diagonale(&voisin) {
+                let adj1 = Position::nouveau(voisin.x, courant.position.y);
+                let adj2 = Position::nouveau(courant.position.x, voisin.y);
+                let bloquant = |p: &Position| -> bool {
+                    !grille.est_dans(p)
+                        || !grille
+                            .case(p)
+                            .map(|t| t.est_praticable_dans(contexte))
+                            .unwrap_or(false)
+                        || (bloques.contains(p) && *p != *arrivee)
+                };
+                if bloquant(&adj1) && bloquant(&adj2) {
+                    continue;
+                }
+            }
+
             let cout_pas = match grille.cout_deplacement(&courant.position, &voisin, contexte) {
                 Some(c) => c,
                 None => continue,
@@ -263,6 +281,24 @@ pub fn cases_atteignables_avec_obstacles(
             // Une case occupée par une autre entité est infranchissable.
             if bloques.contains(&voisin) {
                 continue;
+            }
+
+            // Corner cutting : un diagonal n'est pas autorisé si les deux
+            // cases adjacentes sont toutes deux bloquantes (terrain ou entité).
+            if pos.est_diagonale(&voisin) {
+                let adj1 = Position::nouveau(voisin.x, pos.y);
+                let adj2 = Position::nouveau(pos.x, voisin.y);
+                let bloquant = |p: &Position| -> bool {
+                    !grille.est_dans(p)
+                        || !grille
+                            .case(p)
+                            .map(|t| t.est_praticable_dans(contexte))
+                            .unwrap_or(false)
+                        || bloques.contains(p)
+                };
+                if bloquant(&adj1) && bloquant(&adj2) {
+                    continue;
+                }
             }
 
             // Le coût du pas vient de nos règles du GDD.

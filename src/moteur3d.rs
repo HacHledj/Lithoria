@@ -397,6 +397,32 @@ impl Moteur3D {
         }
     }
 
+    /// Largeur en pixels d'un texte rendu à cette taille.
+    pub fn ui_text_largeur(&mut self, text: &str, size: f32) -> f32 {
+        if self.font.is_none() { return 0.0; }
+        let mut largeur = 0.0f32;
+        for ch in text.chars() {
+            if ch == '\n' { continue; }
+            largeur += self.get_glyph(ch, size).advance;
+        }
+        largeur
+    }
+
+    /// Dessine un texte centré horizontalement autour de cx.
+    pub fn ui_text_centre(&mut self, cx: f32, y: f32, text: &str, size: f32, color: [f32; 4]) {
+        let w = self.ui_text_largeur(text, size);
+        self.ui_text(cx - w / 2.0, y, text, size, color);
+    }
+
+    /// Décalage vertical à ajouter au y de `ui_text` pour centrer le texte
+    /// dans une bande de hauteur h.
+    pub fn ui_decalage_vertical(&self, size: f32, h: f32) -> f32 {
+        match self.font.as_ref().and_then(|f| f.horizontal_line_metrics(size)) {
+            Some(m) => h / 2.0 + (m.ascent + m.descent) / 2.0 - size,
+            None => (h - size) / 2.0,
+        }
+    }
+
     fn get_glyph(&mut self, ch: char, size: f32) -> Glyph {
         let key = (ch, size.to_bits());
         if let Some(g) = self.glyphs.get(&key).copied() { return g; }
