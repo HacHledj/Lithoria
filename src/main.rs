@@ -384,10 +384,10 @@ impl App {
         // Partie gauche : equipement porte.
         let left_x = x0 + 24.0;
         moteur.ui_text(left_x, y0 + 42.0, "Équipement", 20.0, [1.0, 0.84, 0.0, 1.0]);
-        let slot_size = 70.0;
+        let slot_size = 45.0;
         let empls = [Emplacement::Arme, Emplacement::Armure, Emplacement::Bijou];
         for i in 0..3 {
-            let sy = y0 + 70.0 + i as f32 * 90.0;
+            let sy = y0 + 70.0 + i as f32 * 60.0;
             moteur.ui_rect(left_x, sy, slot_size, slot_size, [0.12, 0.12, 0.22, 0.8]);
             moteur.ui_text(left_x, sy - 16.0, empls[i].nom(), 14.0, [0.83, 0.83, 0.83, 1.0]);
             if let Some(obj) = heros.equipement.lire(empls[i]) {
@@ -933,10 +933,10 @@ impl ApplicationHandler for App {
                                 let (px, py) = self.pos_inventaire;
                                 let empls = [Emplacement::Arme, Emplacement::Armure, Emplacement::Bijou];
                                 // Clic sur un slot d'equipement = retirer.
-                                let slot_size = 70.0;
+                                let slot_size = 45.0;
                                 for i in 0..3 {
                                     let sx = px + 24.0;
-                                    let sy = py + 70.0 + i as f32 * 90.0;
+                                    let sy = py + 70.0 + i as f32 * 60.0;
                                     if mx >= sx && mx <= sx + slot_size && my >= sy && my <= sy + slot_size {
                                         let e = empls[i];
                                         if self.heros.equipement.lire(e).is_some() {
