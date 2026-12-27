@@ -306,13 +306,13 @@ impl App {
         moteur.ui_rect(x0, y0, largeur, hauteur, [0.05, 0.05, 0.1, 0.95]);
         moteur.ui_rect(x0 + largeur - 100.0, y0 + 10.0, 90.0, 30.0, [0.6, 0.15, 0.15, 0.95]);
         moteur.ui_text(x0 + largeur - 92.0, y0 + 18.0, "Fermer", 16.0, [1.0,1.0,1.0,1.0]);
-        let x = x0 + 24.0; let mut y = y0 + 42.0;
-        moteur.ui_text(x, y, "SORTS", 28.0, [1.0, 0.84, 0.0, 1.0]); y += 40.0;
+        let x = x0 + 24.0; let y = y0 + 42.0;
+        moteur.ui_text(x, y, "SORTS", 28.0, [1.0, 0.84, 0.0, 1.0]);
         if heros.sorts.is_empty() {
-            moteur.ui_text(x + 16.0, y, "(aucun sort)", 18.0, [0.83,0.83,0.83,1.0]); y += 26.0;
+            moteur.ui_text(x + 16.0, y + 40.0, "(aucun sort)", 18.0, [0.83,0.83,0.83,1.0]);
         } else {
-            for sort in &heros.sorts {
-                moteur.ui_text(x + 16.0, y, sort, 18.0, [0.83,0.83,0.83,1.0]); y += 26.0;
+            for (i, sort) in heros.sorts.iter().enumerate() {
+                moteur.ui_text(x + 16.0, y + 40.0 + i as f32 * 26.0, sort, 18.0, [0.83,0.83,0.83,1.0]);
             }
         }
         if !message_panneau.is_empty() {
