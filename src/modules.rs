@@ -301,6 +301,13 @@ impl ModuleHud {
         self.deplace = false;
     }
 
+    /// Place le module en haut au centre de la fenêtre, collé au bord supérieur.
+    pub fn placer_en_haut_centre(&mut self, largeur_fenetre: f32, _hauteur_fenetre: f32) {
+        self.position = ((largeur_fenetre - self.taille.0) / 2.0, 0.0);
+        self.positionnee = true;
+        self.deplace = false;
+    }
+
     /// Alias : coin inférieur gauche.
     pub fn placer_en_bas_a_gauche(&mut self, largeur_fenetre: f32, hauteur_fenetre: f32) {
         self.placer_en_bas_gauche(largeur_fenetre, hauteur_fenetre);

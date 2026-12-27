@@ -718,7 +718,7 @@ impl ApplicationHandler for App {
                             Module::BarreSortsObjets => etat.placer_a_droite_de(vie_pos, vie_taille, sw, sh),
                             Module::MiniCarte => etat.placer_en_bas_droite(sw, sh),
                             Module::Chat => etat.placer_en_bas_gauche(sw, sh),
-                            Module::Alterations => etat.placer_en_haut_gauche(sw, sh),
+                            Module::Alterations => etat.placer_en_haut_centre(sw, sh),
                             _ => {
                                 if etat.positionnee {
                                     etat.centrer(sw, sh);
@@ -1115,7 +1115,7 @@ impl ApplicationHandler for App {
                                         }
                                         Module::MiniCarte => etat.placer_en_bas_droite(sw, sh),
                                         Module::Chat => etat.placer_en_bas_gauche(sw, sh),
-                                        Module::Alterations => etat.placer_en_haut_gauche(sw, sh),
+                                        Module::Alterations => etat.placer_en_haut_centre(sw, sh),
                                         _ => etat.centrer(sw, sh),
                                     }
                                 }
@@ -1455,7 +1455,7 @@ impl ApplicationHandler for App {
                         && !self.modules.get(Module::Alterations).positionnee
                     {
                         let (sw, sh) = (m.size.width as f32, m.size.height as f32);
-                        self.modules.get_mut(Module::Alterations).placer_en_haut_gauche(sw, sh);
+                        self.modules.get_mut(Module::Alterations).placer_en_haut_centre(sw, sh);
                     }
                     if let Some((x, y, w, h)) = apercu_drag {
                         m.ui_rect(x, y, w, h, [0.0, 0.0, 0.0, 0.35]);
