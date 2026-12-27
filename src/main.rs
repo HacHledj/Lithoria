@@ -401,7 +401,6 @@ impl App {
         if !message_panneau.is_empty() {
             moteur.ui_text(x, y0 + hauteur - 84.0, &message_panneau, 18.0, [1.0,0.65,0.0,1.0]);
         }
-        moteur.ui_text(x, y0 + hauteur - 54.0, "1-9 = équiper | F1 = retirer arme | F2 = retirer armure | F3 = retirer bijou", 18.0, [0.83,0.83,0.83,1.0]);
     }
 }
 
@@ -520,33 +519,6 @@ impl ApplicationHandler for App {
                                 self.champ_nouveau = false;
                                 self.mettre_a_jour_titre(); return;
                             }
-                        }
-                    } else {
-                        let idx = match code {
-                            KeyCode::Digit1 => Some(0usize), KeyCode::Digit2 => Some(1), KeyCode::Digit3 => Some(2),
-                            KeyCode::Digit4 => Some(3), KeyCode::Digit5 => Some(4), KeyCode::Digit6 => Some(5),
-                            KeyCode::Digit7 => Some(6), KeyCode::Digit8 => Some(7), KeyCode::Digit9 => Some(8),
-                            _ => None,
-                        };
-                        if let Some(i) = idx {
-                            self.message_panneau = match self.heros.equiper(i) {
-                                Ok(m) => { let _ = self.heros.sauvegarder(CHEMIN_SAUVEGARDE); m }
-                                Err(e) => e,
-                            };
-                            self.mettre_a_jour_titre(); return;
-                        }
-                        let empl = match code {
-                            KeyCode::F1 => Some(Emplacement::Arme),
-                            KeyCode::F2 => Some(Emplacement::Armure),
-                            KeyCode::F3 => Some(Emplacement::Bijou),
-                            _ => None,
-                        };
-                        if let Some(e) = empl {
-                            self.message_panneau = match self.heros.retirer(e) {
-                                Ok(m) => { let _ = self.heros.sauvegarder(CHEMIN_SAUVEGARDE); m }
-                                Err(err) => err,
-                            };
-                            self.mettre_a_jour_titre(); return;
                         }
                     }
                 }
