@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-27
+
+### Fixed
+
+- Le numéro de version du menu principal s'affiche désormais sous le bouton "Revenir au jeu" (et non plus en dehors du panneau).
+- Les boutons fixes des modules sont décalés vers la gauche pour laisser la place au bouton Menu Principal en haut à droite.
+
+## [0.5.2] - 2026-12-27
+
+### Removed
+
+- Ligne redondante "PA / PM / Tour / Sort" en combat (les informations sont dans le module Vie).
+
 ## [0.6.0] - 2026-12-27
 
 ### Added
