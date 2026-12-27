@@ -141,7 +141,12 @@ impl Partie {
     }
 
     /// Recalcule le chemin vers `cible`. Retourne vrai si le héros doit marcher.
+    /// Refusé hors du tour du joueur.
     pub fn demander_deplacement(&mut self, carte: &Grille, cible: &Position) -> bool {
+        if !self.etat.est_tour_joueur() {
+            self.chemin.clear();
+            return false;
+        }
         if *cible == self.pos_monstre {
             self.chemin.clear();
             return false;
@@ -152,8 +157,12 @@ impl Partie {
     }
 
     /// Paie le pas `depuis -> vers` et déplace le héros si les PM suffisent.
-    /// Retourne faux (sans rien changer) si le pas est interdit ou trop cher.
+    /// Retourne faux (sans rien changer) si le pas est interdit, hors tour du
+    /// joueur ou trop cher.
     pub fn avancer_sur(&mut self, carte: &Grille, depuis: &Position, vers: &Position) -> bool {
+        if !self.etat.est_tour_joueur() {
+            return false;
+        }
         if *vers == self.pos_monstre {
             return false;
         }
@@ -172,6 +181,11 @@ impl Partie {
     /// Lance le sort du héros sur `vise`. Applique toutes les règles :
     /// carte, PA, portée, zone, dégâts, mort du monstre.
     pub fn lancer_sort(&mut self, carte: &Grille, vise: &Position) {
+        if !self.etat.est_tour_joueur() {
+            self.message = "Attends ton tour !".to_string();
+            self.zone_sort.clear();
+            return;
+        }
         if !carte.est_dans(vise) {
             self.message = "Clic hors de la carte !".to_string();
             return;
@@ -435,6 +449,32 @@ mod tests {
         assert_eq!(p.pv_heros, 0);
         assert!(p.combat_termine);
         assert_eq!(p.message, "TU AS ÉTÉ VAINCU...");
+    }
+
+    #[test]
+    fn deplacement_refuse_pendant_le_tour_du_monstre() {
+        let carte = carte_6x6();
+        let mut p = Partie::nouvelle();
+        p.terminer_tour_joueur();
+        let pm_avant = p.etat.pm_restants;
+        assert!(!p.demander_deplacement(&carte, &Position::nouveau(1, 0)));
+        assert!(p.chemin.is_empty());
+        assert!(!p.avancer_sur(&carte, &Position::nouveau(0, 0), &Position::nouveau(1, 0)));
+        assert_eq!(p.pos_heros, Position::nouveau(0, 0));
+        assert_eq!(p.etat.pm_restants, pm_avant);
+    }
+
+    #[test]
+    fn sort_refuse_pendant_le_tour_du_monstre() {
+        let carte = carte_6x6();
+        let mut p = Partie::nouvelle();
+        p.terminer_tour_joueur();
+        let pa_avant = p.etat.pa_restants;
+        let pv_avant = p.pv_monstre;
+        p.lancer_sort(&carte, &Position::nouveau(3, 3));
+        assert_eq!(p.message, "Attends ton tour !");
+        assert_eq!(p.etat.pa_restants, pa_avant);
+        assert_eq!(p.pv_monstre, pv_avant);
     }
 
     #[test]

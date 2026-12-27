@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-27
+
+### Fixed
+
+- Blocage du déplacement et des sorts pendant le tour de l'adversaire en combat (PM infinis).
+
 ## [0.3.0] - 2026-12-27
 
 ### Added

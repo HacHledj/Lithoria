@@ -1010,6 +1010,7 @@ impl ApplicationHandler for App {
                                 self.chemin_anim.clear();
                                 self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
                             }
+                            self.cible_en_attente = None;
                             self.partie.terminer_tour_joueur();
                             self.monstre_attente = 0.0;
                             self.mettre_a_jour_titre(); return;
@@ -1380,7 +1381,9 @@ impl ApplicationHandler for App {
                                     }
                                 }
                             } else if self.mode == Mode::Combat && !self.partie.combat_termine {
-                                if matches!(button, winit::event::MouseButton::Left) {
+                                if !self.partie.etat.est_tour_joueur() {
+                                    self.partie.message = "Attends ton tour !".to_string();
+                                } else if matches!(button, winit::event::MouseButton::Left) {
                                     if !self.carte.est_dans(&pos) {
                                         self.partie.message = "Clic hors de la carte !".to_string();
                                     } else {
