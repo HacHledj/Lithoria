@@ -357,12 +357,13 @@ impl App {
         let ratio = if pv_max > 0 { (pv as f32 / pv_max as f32).clamp(0.0, 1.0) } else { 0.0 };
         let haut = hy - hh / 2.0;
         let bas = hy + hh / 2.0;
-        let niveau = haut + (bas - haut) * ratio;
-        let plein = formes::couper_haut(&c, niveau);
+        // Le cœur se vide par le haut : on garde la partie basse.
+        let niveau = bas - (bas - haut) * ratio;
+        let plein = formes::couper_bas(&c, niveau);
         if plein.len() >= 3 {
             moteur.ui_polygone(&plein, [0.80, 0.10, 0.16, 1.0]);
             let reflet = formes::coeur(cx - 18.0, hy - 18.0, hw * 0.42, hh * 0.42);
-            let reflet = formes::couper_haut(&reflet, niveau);
+            let reflet = formes::couper_bas(&reflet, niveau);
             if reflet.len() >= 3 {
                 moteur.ui_polygone(&reflet, [0.98, 0.48, 0.50, 0.32]);
             }

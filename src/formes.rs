@@ -75,6 +75,31 @@ pub fn couper_haut(points: &[(f32, f32)], y_max: f32) -> Vec<(f32, f32)> {
     out
 }
 
+/// Garde la partie du polygone au-dessous (ou sur) la ligne horizontale
+/// `y_min`. Sert à remplir une jauge qui se vide par le haut.
+pub fn couper_bas(points: &[(f32, f32)], y_min: f32) -> Vec<(f32, f32)> {
+    let mut out = Vec::new();
+    if points.len() < 3 {
+        return out;
+    }
+    for i in 0..points.len() {
+        let a = points[i];
+        let b = points[(i + 1) % points.len()];
+        let a_dedans = a.1 >= y_min;
+        let b_dedans = b.1 >= y_min;
+        if a_dedans && b_dedans {
+            out.push(b);
+        } else if a_dedans != b_dedans {
+            let t = (y_min - a.1) / (b.1 - a.1);
+            out.push((a.0 + (b.0 - a.0) * t, y_min));
+            if b_dedans {
+                out.push(b);
+            }
+        }
+    }
+    out
+}
+
 /// Met des points dans le repère écran pour qu'ils tiennent dans la boîte
 /// centrée sur (cx, cy) de taille `largeur` × `hauteur`.
 fn normaliser(points: &[(f32, f32)], cx: f32, cy: f32, largeur: f32, hauteur: f32) -> Vec<(f32, f32)> {
@@ -128,6 +153,18 @@ mod tests {
         let moitie = couper_haut(&carre, 5.0);
         assert!(moitie.len() >= 3);
         assert!(moitie.iter().all(|p| p.1 <= 5.0 + 0.001));
+    }
+
+    #[test]
+    fn couper_bas_garde_la_partie_basse() {
+        let carre = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)];
+        let vide = couper_bas(&carre, 20.0);
+        assert!(vide.len() < 3);
+        let plein = couper_bas(&carre, -5.0);
+        assert_eq!(plein.len(), 4);
+        let moitie = couper_bas(&carre, 5.0);
+        assert!(moitie.len() >= 3);
+        assert!(moitie.iter().all(|p| p.1 >= 5.0 - 0.001));
     }
 
     #[test]
