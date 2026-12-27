@@ -262,8 +262,8 @@ impl App {
         moteur.ui_text(x0 + largeur - 22.0, y0 + 6.0, "X", 16.0, [1.0,1.0,1.0,1.0]);
         let x = x0 + 24.0; let mut y = y0 + 42.0;
         let stats = heros.stats();
-        moteur.ui_text(x, y, "FICHE DU HÉROS", 28.0, [1.0, 0.84, 0.0, 1.0]); y += 40.0;
-        moteur.ui_text(x, y, &format!("Nom : {}   |   Classe : {}   |   Niveau {}", heros.nom, heros.classe, heros.niveau), 22.0, [1.0,1.0,1.0,1.0]); y += 32.0;
+        moteur.ui_text(x, y, &format!("Nom : {}", heros.nom), 22.0, [1.0,1.0,1.0,1.0]); y += 32.0;
+        moteur.ui_text(x, y, &format!("Classe : {}   |   Niveau {}", heros.classe, heros.niveau), 22.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         moteur.ui_text(x, y, &format!("Expérience : {} / {}", heros.experience, Heros::experience_requise(heros.niveau)), 20.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         let spent = [heros.points_repartis.vitalite as i32, heros.points_repartis.force as i32, heros.points_repartis.intelligence as i32, heros.points_repartis.chance as i32, heros.points_repartis.agilite as i32, heros.points_repartis.sagesse as i32];
         moteur.ui_text(x, y, &format!("PV {}   PA {}   PM {}   PO {}", stats.pv_max, stats.pa, stats.pm, stats.po), 20.0, [1.0,1.0,1.0,1.0]); y += 32.0;
