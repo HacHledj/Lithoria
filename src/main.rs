@@ -626,6 +626,8 @@ impl ApplicationHandler for App {
                         match module {
                             Module::MicroMenu => etat.placer_a_droite(sw, sh),
                             Module::VieCaracteristiques => etat.placer_en_bas_centre(sw, sh),
+                            Module::MiniCarte => etat.placer_en_bas_droite(sw, sh),
+                            Module::Chat => etat.placer_en_bas_gauche(sw, sh),
                             _ => {
                                 if etat.positionnee {
                                     etat.centrer(sw, sh);
@@ -982,6 +984,8 @@ impl ApplicationHandler for App {
                                     match module {
                                         Module::MicroMenu => etat.placer_a_droite(sw, sh),
                                         Module::VieCaracteristiques => etat.placer_en_bas_centre(sw, sh),
+                                        Module::MiniCarte => etat.placer_en_bas_droite(sw, sh),
+                                        Module::Chat => etat.placer_en_bas_gauche(sw, sh),
                                         _ => etat.centrer(sw, sh),
                                     }
                                 }
@@ -1313,6 +1317,18 @@ impl ApplicationHandler for App {
                     {
                         let (sw, sh) = (m.size.width as f32, m.size.height as f32);
                         self.modules.get_mut(Module::VieCaracteristiques).placer_en_bas_centre(sw, sh);
+                    }
+                    if self.modules.get(Module::MiniCarte).visible
+                        && !self.modules.get(Module::MiniCarte).positionnee
+                    {
+                        let (sw, sh) = (m.size.width as f32, m.size.height as f32);
+                        self.modules.get_mut(Module::MiniCarte).placer_en_bas_droite(sw, sh);
+                    }
+                    if self.modules.get(Module::Chat).visible
+                        && !self.modules.get(Module::Chat).positionnee
+                    {
+                        let (sw, sh) = (m.size.width as f32, m.size.height as f32);
+                        self.modules.get_mut(Module::Chat).placer_en_bas_gauche(sw, sh);
                     }
                     for etat in self.modules.visibles() {
                         if self.mode_editeur && etat.module.est_panneau() { continue; }
