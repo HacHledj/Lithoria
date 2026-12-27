@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.6] - 2026-12-27
+
+### Fixed
+
+- La tuile de sortie (changement de carte) est à nouveau visible (surélevée et plus contrastée).
+
 ## [0.10.5] - 2026-12-27
 
 ### Fixed
