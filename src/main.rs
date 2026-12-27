@@ -893,7 +893,8 @@ impl ApplicationHandler for App {
             WindowEvent::CursorMoved { position, .. } => {
                 self.mouse_pos = (position.x as f32, position.y as f32);
                 if self.modules.en_glissement() {
-                    self.modules.glisser(self.mouse_pos.0, self.mouse_pos.1);
+                    let (sw, sh) = self.moteur.as_ref().map_or((f32::INFINITY, f32::INFINITY), |m| (m.size.width as f32, m.size.height as f32));
+                    self.modules.glisser(self.mouse_pos.0, self.mouse_pos.1, sw, sh);
                 }
             }
             WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => {

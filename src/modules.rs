@@ -454,10 +454,17 @@ impl ModulesHud {
         }
     }
 
-    /// Déplace le module en cours de glissement.
-    pub fn glisser(&mut self, mx: f32, my: f32) {
+    /// Déplace le module en cours de glissement, sans sortir de la fenêtre.
+    pub fn glisser(&mut self, mx: f32, my: f32, largeur_fenetre: f32, hauteur_fenetre: f32) {
         if let Some((i, (ox, oy))) = self.glissage {
-            self.modules[i].position = (mx - ox, my - oy);
+            let (w, h) = self.modules[i].taille;
+            let mut x = mx - ox;
+            let mut y = my - oy;
+            let max_x = (largeur_fenetre - w).max(0.0);
+            let max_y = (hauteur_fenetre - h).max(0.0);
+            x = x.clamp(0.0, max_x);
+            y = y.clamp(0.0, max_y);
+            self.modules[i].position = (x, y);
         }
     }
 
@@ -523,7 +530,7 @@ mod tests {
         // Clic dans la barre de titre (y + 10).
         assert!(hud.commencer_glissement(pos.0 + 20.0, pos.1 + 10.0));
         assert!(hud.en_glissement());
-        hud.glisser(pos.0 + 120.0, pos.1 + 60.0);
+        hud.glisser(pos.0 + 120.0, pos.1 + 60.0, 10000.0, 10000.0);
         // Le décalage du clic est conservé : le module a bougé de (+100, +50).
         assert_eq!(hud.get(Module::MicroMenu).position, (pos.0 + 100.0, pos.1 + 50.0));
         hud.fin_glissement();
