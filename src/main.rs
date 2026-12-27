@@ -1234,6 +1234,12 @@ impl ApplicationHandler for App {
                         let (sw, sh) = (m.size.width as f32, m.size.height as f32);
                         self.modules.get_mut(Module::MicroMenu).placer_a_droite(sw, sh);
                     }
+                    if self.modules.get(Module::VieCaracteristiques).visible
+                        && !self.modules.get(Module::VieCaracteristiques).positionnee
+                    {
+                        let (sw, sh) = (m.size.width as f32, m.size.height as f32);
+                        self.modules.get_mut(Module::VieCaracteristiques).placer_en_bas_centre(sw, sh);
+                    }
                     for etat in self.modules.visibles() {
                         if self.mode_editeur && etat.module.est_panneau() { continue; }
                         etat.dessiner_cadre(m);

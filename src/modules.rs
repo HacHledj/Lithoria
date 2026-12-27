@@ -186,14 +186,15 @@ pub struct ModuleHud {
 
 impl ModuleHud {
     /// Crée un module masqué à la position par défaut (40, 160).
-    /// Seul le micro menu est actif au départ.
+    /// Au départ, seuls le micro menu et le module de vie sont actifs.
     pub fn nouveau(module: Module) -> Self {
+        let actif = module == Module::MicroMenu || module == Module::VieCaracteristiques;
         ModuleHud {
             module,
             position: (40.0, 160.0),
             taille: module.taille_par_defaut(),
-            visible: false,
-            actif: module == Module::MicroMenu,
+            visible: actif,
+            actif,
             positionnee: false,
         }
     }
@@ -220,6 +221,15 @@ impl ModuleHud {
         self.position = (
             (largeur_fenetre - self.taille.0) / 2.0,
             (hauteur_fenetre - self.taille.1) / 2.0,
+        );
+        self.positionnee = true;
+    }
+
+    /// Place le module centré en bas de la fenêtre.
+    pub fn placer_en_bas_centre(&mut self, largeur_fenetre: f32, hauteur_fenetre: f32) {
+        self.position = (
+            (largeur_fenetre - self.taille.0) / 2.0,
+            hauteur_fenetre - self.taille.1 - 10.0,
         );
         self.positionnee = true;
     }
@@ -613,9 +623,12 @@ mod tests {
             let b = boutons[i].1.rect;
             assert!(a.0 + a.2 <= b.0);
         }
-        // Seul le micro menu est actif au départ.
+        // Au départ, seuls le micro menu et le module de vie sont actifs.
         assert!(hud.get(Module::MicroMenu).actif);
-        assert!(boutons.iter().all(|(m, _, actif)| *m == Module::MicroMenu || !*actif));
+        assert!(hud.get(Module::VieCaracteristiques).actif);
+        assert!(boutons.iter().all(|(m, _, actif)| {
+            *actif == (*m == Module::MicroMenu || *m == Module::VieCaracteristiques)
+        }));
         // Un clic sur le bouton Chat l'active, un second le désactive.
         let chat = boutons.iter().find(|(m, _, _)| *m == Module::Chat).unwrap().1.rect;
         let (cx, cy) = (chat.0 + chat.2 / 2.0, chat.1 + chat.3 / 2.0);
@@ -625,6 +638,19 @@ mod tests {
         assert!(!hud.get(Module::Chat).actif && !hud.get(Module::Chat).visible);
         // Un clic hors des boutons ne change rien.
         assert!(!hud.clic_bouton_fixe(500.0, 500.0, 1000.0));
+    }
+
+    #[test]
+    fn module_de_vie_centre_en_bas() {
+        let mut hud = ModulesHud::nouveau();
+        let m = hud.get_mut(Module::VieCaracteristiques);
+        assert!(m.visible && m.actif);
+        m.placer_en_bas_centre(1000.0, 800.0);
+        let (x, y, w, h) = m.rect();
+        assert!(m.positionnee);
+        assert_eq!(x, (1000.0 - w) / 2.0);
+        assert_eq!(y, 800.0 - h - 10.0);
+        assert!(x >= 0.0 && y >= 0.0 && x + w <= 1000.0 && y + h <= 800.0);
     }
 
     #[test]
