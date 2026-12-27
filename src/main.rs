@@ -433,8 +433,8 @@ impl ApplicationHandler for App {
                     if self.mode_editeur {
                         // keep editor but maybe exit? keep
                     }
-                    if self.panneau_fiche || self.panneau_sorts {
-                        self.panneau_fiche = false; self.panneau_sorts = false; self.mettre_a_jour_titre(); return;
+                    if self.panneau_fiche || self.panneau_inventaire || self.panneau_sorts {
+                        self.panneau_fiche = false; self.panneau_inventaire = false; self.panneau_sorts = false; self.mettre_a_jour_titre(); return;
                     }
                     if self.mode == Mode::Multijoueur {
                         if let Some(c) = self.client.as_mut() { c.quitter(); }
