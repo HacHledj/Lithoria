@@ -246,10 +246,10 @@ impl App {
         }
     }
 
-    fn dessiner_panneau_fiche(moteur: &mut Moteur3D, sw: f32, sh: f32, pos: (f32, f32), heros: &Heros, modif_carac: &[i32; 6], champ_carac: Option<usize>, texte_champ: &str, message_panneau: &str) {
+    fn dessiner_panneau_fiche(moteur: &mut Moteur3D, _sw: f32, _sh: f32, pos: (f32, f32), heros: &Heros, modif_carac: &[i32; 6], champ_carac: Option<usize>, texte_champ: &str, message_panneau: &str) {
         let x0 = pos.0; let y0 = pos.1;
-        let largeur = (sw - 80.0).max(100.0);
-        let hauteur = (sh - 130.0 - 30.0).max(100.0);
+        let largeur = 520.0;
+        let hauteur = 500.0;
         moteur.ui_rect(x0, y0, largeur, hauteur, [0.05, 0.05, 0.1, 0.95]);
         // Barre de titre.
         moteur.ui_rect(x0, y0, largeur, 30.0, [0.15, 0.15, 0.3, 0.95]);
@@ -309,10 +309,10 @@ impl App {
         moteur.ui_text(x, y0 + hauteur - 24.0, "C ou Échap = fermer", 16.0, [0.83,0.83,0.83,1.0]);
     }
 
-    fn dessiner_panneau_sorts(moteur: &mut Moteur3D, sw: f32, sh: f32, pos: (f32, f32), heros: &Heros, message_panneau: &str) {
+    fn dessiner_panneau_sorts(moteur: &mut Moteur3D, _sw: f32, _sh: f32, pos: (f32, f32), heros: &Heros, message_panneau: &str) {
         let x0 = pos.0; let y0 = pos.1;
-        let largeur = (sw - 80.0).max(100.0);
-        let hauteur = (sh - 130.0 - 30.0).max(100.0);
+        let largeur = 400.0;
+        let hauteur = 300.0;
         moteur.ui_rect(x0, y0, largeur, hauteur, [0.05, 0.05, 0.1, 0.95]);
         // Barre de titre.
         moteur.ui_rect(x0, y0, largeur, 30.0, [0.15, 0.15, 0.3, 0.95]);
@@ -335,10 +335,10 @@ impl App {
         moteur.ui_text(x, y0 + hauteur - 24.0, "C ou Échap = fermer", 16.0, [0.83,0.83,0.83,1.0]);
     }
 
-    fn dessiner_panneau_inventaire(moteur: &mut Moteur3D, sw: f32, sh: f32, pos: (f32, f32), heros: &Heros, message_panneau: &str) {
+    fn dessiner_panneau_inventaire(moteur: &mut Moteur3D, _sw: f32, _sh: f32, pos: (f32, f32), heros: &Heros, message_panneau: &str) {
         let x0 = pos.0; let y0 = pos.1;
-        let largeur = (sw - 80.0).max(100.0);
-        let hauteur = (sh - 130.0 - 30.0).max(100.0);
+        let largeur = 400.0;
+        let hauteur = 360.0;
         moteur.ui_rect(x0, y0, largeur, hauteur, [0.05, 0.05, 0.1, 0.95]);
         // Barre de titre.
         moteur.ui_rect(x0, y0, largeur, 30.0, [0.15, 0.15, 0.3, 0.95]);
@@ -724,7 +724,7 @@ impl ApplicationHandler for App {
                     if self.panneau_fiche || self.panneau_inventaire || self.panneau_sorts {
                         // Bouton "Fermer" en haut a droite du panneau.
                         let (px, py) = if self.panneau_fiche { self.pos_fiche } else if self.panneau_sorts { self.pos_sorts } else { self.pos_inventaire };
-                        let largeur = (sw - 80.0).max(100.0);
+                        let largeur = if self.panneau_fiche { 520.0 } else { 400.0 };
                         let bx = px + largeur - 100.0; let by = py + 10.0;
                         if matches!(button, winit::event::MouseButton::Left)
                             && mx >= bx && mx <= bx + 90.0 && my >= by && my <= by + 30.0 {
@@ -734,7 +734,7 @@ impl ApplicationHandler for App {
                         if matches!(button, winit::event::MouseButton::Left) {
                             // Glisser le panneau par sa barre de titre.
                             let (px, py) = if self.panneau_fiche { self.pos_fiche } else if self.panneau_sorts { self.pos_sorts } else { self.pos_inventaire };
-                            let largeur = (sw - 80.0).max(100.0);
+                            let largeur = if self.panneau_fiche { 520.0 } else { 400.0 };
                             if my >= py && my <= py + 30.0 && mx >= px && mx <= px + largeur {
                                 self.drag_panneau = Some(if self.panneau_fiche { 0 } else if self.panneau_sorts { 1 } else { 2 });
                                 self.drag_offset = (mx - px, my - py);
