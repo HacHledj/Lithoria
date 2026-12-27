@@ -818,12 +818,6 @@ impl ApplicationHandler for App {
                                     self.drag_panneau = Some(2); self.drag_offset = (mx - px, my - py); dragge = true;
                                 }
                             }
-                            if !dragge {
-                                let (px, py) = self.pos_micro_menu;
-                                if my >= py && my <= py + 30.0 && mx >= px && mx <= px + LARGEUR_MICRO_MENU {
-                                    self.drag_panneau = Some(3); self.drag_offset = (mx - px, my - py); dragge = true;
-                                }
-                            }
                             if dragge { return; }
                             if self.panneau_fiche {
                                 let spent = [self.heros.points_repartis.force as i32, self.heros.points_repartis.agilite as i32, self.heros.points_repartis.intelligence as i32, self.heros.points_repartis.chance as i32, self.heros.points_repartis.vitalite as i32, self.heros.points_repartis.sagesse as i32];
@@ -954,6 +948,13 @@ impl ApplicationHandler for App {
                         if dans_panneau { return; }
                     }
                     if !self.mode_editeur && self.mode == Mode::Exploration {
+                        // Glisser le micro menu par sa barre de titre.
+                        if matches!(button, winit::event::MouseButton::Left) {
+                            let (px, py) = self.pos_micro_menu;
+                            if my >= py && my <= py + 30.0 && mx >= px && mx <= px + LARGEUR_MICRO_MENU {
+                                self.drag_panneau = Some(3); self.drag_offset = (mx - px, my - py);
+                            }
+                        }
                         // Boutons du micro menu.
                         if matches!(button, winit::event::MouseButton::Left) {
                             let (px, py) = self.pos_micro_menu;
