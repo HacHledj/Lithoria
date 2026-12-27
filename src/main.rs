@@ -23,7 +23,7 @@ use winit::window::Window;
 
 // Dimensions fixes des panneaux (largeur, hauteur).
 const LARGEUR_FICHE: f32 = 520.0;
-const HAUTEUR_FICHE: f32 = 500.0;
+const HAUTEUR_FICHE: f32 = 575.0;
 const LARGEUR_SORTS: f32 = 940.0;
 const HAUTEUR_SORTS: f32 = 610.0;
 const LARGEUR_INVENTAIRE: f32 = 660.0;
