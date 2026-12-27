@@ -575,14 +575,24 @@ impl ModulesHud {
                     }
                     let (ox, oy) = autre.position;
                     let (ow, oh) = autre.taille;
-                    candidats_x.push(ox);
-                    candidats_x.push(ox + ow - w);
-                    candidats_x.push(ox + ow);
-                    candidats_x.push(ox - w);
-                    candidats_y.push(oy);
-                    candidats_y.push(oy + oh - h);
-                    candidats_y.push(oy + oh);
-                    candidats_y.push(oy - h);
+                    // Magnétisme local : on ne vise les bords d'un autre module
+                    // que s'il est proche sur l'axe perpendiculaire.
+                    let proche_vertical = y + h + Self::SEUIL_MAGNET >= oy
+                        && oy + oh + Self::SEUIL_MAGNET >= y;
+                    let proche_horizontal = x + w + Self::SEUIL_MAGNET >= ox
+                        && ox + ow + Self::SEUIL_MAGNET >= x;
+                    if proche_vertical {
+                        candidats_x.push(ox);
+                        candidats_x.push(ox + ow - w);
+                        candidats_x.push(ox + ow);
+                        candidats_x.push(ox - w);
+                    }
+                    if proche_horizontal {
+                        candidats_y.push(oy);
+                        candidats_y.push(oy + oh - h);
+                        candidats_y.push(oy + oh);
+                        candidats_y.push(oy - h);
+                    }
                 }
                 let mut meilleur_x = x;
                 let mut aimante_x = false;

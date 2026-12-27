@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-27
+
+### Fixed
+
+- Magnétisme localisé : les bords d'un module n'attirent que si le module est proche sur l'axe perpendiculaire (fin du magnétisme « partout »).
+
 ## [0.1.10] - 2026-12-27
 
 ### Fixed
