@@ -521,6 +521,13 @@ impl ApplicationHandler for App {
                     }
                 }
 
+                // Espace pour passer le tour, meme si un panneau est ouvert.
+                if self.mode == Mode::Combat && !self.partie.combat_termine && code == KeyCode::Space && self.partie.etat.est_tour_joueur() {
+                    self.partie.terminer_tour_joueur();
+                    self.monstre_attente = 0.0;
+                    self.mettre_a_jour_titre(); return;
+                }
+
                 if !panneau_ouvert {
                     // Éditeur
                     if self.mode_editeur {
