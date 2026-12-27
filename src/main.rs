@@ -359,12 +359,15 @@ impl App {
     /// Module « Vie / PA / PM / PO / PI » : cœur de vie et badges (100×100).
     fn dessiner_module_vie(moteur: &mut Moteur3D, module: &ModuleHud, pv: i32, pv_max: i32, pa: u32, pm: u32, po: u32, pi: u32) {
         let (x0, y0) = module.position;
-        let w = module.taille.0;
+        let (w, h) = module.taille;
         let cx = x0 + w / 2.0;
         // Cœur compact.
         let hw = 56.0;
         let hh = 50.0;
-        let hy = y0 + 8.0 + hh / 2.0;
+        // Centrage vertical du contenu dans le module.
+        let contenu_h = 85.0;
+        let top = y0 + ((h - contenu_h) / 2.0).max(0.0);
+        let hy = top + hh / 2.0 + 8.0;
         let liseré = formes::coeur(cx, hy, hw + 5.0, hh + 5.0);
         moteur.ui_polygone(&liseré, [0.42, 0.34, 0.52, 1.0]);
         let c = formes::coeur(cx, hy, hw, hh);
@@ -396,9 +399,11 @@ impl App {
         moteur.ui_text(cx - w2 / 2.0 + 1.0, ty2 + 1.0, &maximum, 12.0, [0.15, 0.02, 0.04, 0.9]);
         moteur.ui_text(cx - w2 / 2.0, ty2, &maximum, 12.0, [0.96, 0.92, 0.94, 1.0]);
         // Badges en bas : PA, PM, PO, PI.
-        let cy_b = y0 + 82.0;
+        let cy_b = top + 74.0;
         let r = 11.0;
-        let xs = [x0 + 14.0, x0 + 38.0, x0 + 62.0, x0 + 86.0];
+        let ecart = 24.0;
+        let premier = x0 + (w - 3.0 * ecart) / 2.0;
+        let xs = [premier, premier + ecart, premier + 2.0 * ecart, premier + 3.0 * ecart];
         App::dessiner_badge(
             moteur,
             &formes::etoile(xs[0], cy_b, r + 2.5, 5),
