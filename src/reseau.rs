@@ -56,7 +56,7 @@ pub enum MessageServeur {
     /// État complet et autoritaire du combat.
     Etat(EtatPartie),
     /// Message de chat diffusé à tous les clients.
-    Chat { canal: String, texte: String, seq: u64 },
+    Chat { canal: String, expediteur: String, texte: String, seq: u64 },
 }
 
 /// Un combattant tel que le serveur le montre à tous.

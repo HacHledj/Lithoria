@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-27
+
+### Changed
+
+- Remplacement du nom de classe « Héros » par « Héro » (correction orthographique).
+
+### Added
+
+- Le chat affiche désormais l'expéditeur de chaque message sous la forme `NOM_PERSO : MESSAGE` (ou `COMBAT : MESSAGE`, `SERVEUR : MESSAGE` selon l'origine). En multijoueur, le serveur associe le nom du joueur à ses messages Global/Map.
+
 ## [0.9.0] - 2026-12-27
 
 ### Added

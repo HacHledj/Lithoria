@@ -28,8 +28,8 @@ pub struct ClientReseau {
     pub refus: Option<String>,
     /// Faux quand la connexion est fermée.
     pub connecte: bool,
-    /// Messages de chat reçus du serveur : (canal, texte, seq).
-    pub chat_recus: Vec<(String, String, u64)>,
+    /// Messages de chat reçus du serveur : (canal, expediteur, texte, seq).
+    pub chat_recus: Vec<(String, String, String, u64)>,
 }
 
 impl ClientReseau {
@@ -85,8 +85,8 @@ impl ClientReseau {
                     self.etat = Some(etat);
                     self.refus = None;
                 }
-                MessageServeur::Chat { canal, texte, seq } => {
-                    self.chat_recus.push((canal, texte, seq));
+                MessageServeur::Chat { canal, expediteur, texte, seq } => {
+                    self.chat_recus.push((canal, expediteur, texte, seq));
                 }
             }
         }

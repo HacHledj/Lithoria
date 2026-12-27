@@ -67,12 +67,13 @@ fn diffuser(partage: &Partage) {
 }
 
 /// Diffuse un message de chat à tous les clients connectés.
-fn diffuser_chat(partage: &Partage, canal: &str, texte: &str) {
+fn diffuser_chat(partage: &Partage, canal: &str, expediteur: &str, texte: &str) {
     let mut seq = partage.chat_seq.lock().unwrap();
     *seq += 1;
     let seq = *seq;
     let message = MessageServeur::Chat {
         canal: canal.to_string(),
+        expediteur: expediteur.to_string(),
         texte: texte.to_string(),
         seq,
     };
@@ -139,7 +140,7 @@ fn gerer_client(flux: TcpStream, partage: Arc<Partage>) {
                 }
             }
             MessageClient::Chat { canal, texte } => {
-                let Some(_id) = mon_id else {
+                let Some(id) = mon_id else {
                     let refus = MessageServeur::Refus {
                         raison: "Rejoins le salon d'abord.".to_string(),
                     };
@@ -153,7 +154,16 @@ fn gerer_client(flux: TcpStream, partage: Arc<Partage>) {
                 if canal != "Global" && canal != "Map" {
                     continue;
                 }
-                diffuser_chat(&partage, &canal, &texte);
+                let expediteur = partage
+                    .salon
+                    .lock()
+                    .unwrap()
+                    .combattants
+                    .iter()
+                    .find(|c| c.id == id)
+                    .map(|c| c.nom.clone())
+                    .unwrap_or_else(|| format!("Joueur {}", id));
+                diffuser_chat(&partage, &canal, &expediteur, &texte);
             }
         }
     }

@@ -73,6 +73,7 @@ const CANAUX_CHAT: [CanalChat; 4] = [CanalChat::Global, CanalChat::Map, CanalCha
 #[derive(Clone)]
 struct MessageChat {
     canal: CanalChat,
+    expediteur: String,
     texte: String,
     seq: u64,
 }
@@ -339,6 +340,7 @@ impl App {
                 self.chat_seq_counter += 1;
                 self.chat_messages.push(MessageChat {
                     canal: CanalChat::Combat,
+                    expediteur: "COMBAT".to_string(),
                     texte: self.partie.message.clone(),
                     seq: self.chat_seq_counter,
                 });
@@ -901,6 +903,7 @@ impl ApplicationHandler for App {
                                 self.chat_seq_counter += 1;
                                 self.chat_messages.push(MessageChat {
                                     canal,
+                                    expediteur: self.heros.nom.clone(),
                                     texte: texte.clone(),
                                     seq: self.chat_seq_counter,
                                 });
@@ -1742,12 +1745,13 @@ impl ApplicationHandler for App {
                         c.mettre_a_jour();
                         // Intègre les messages de chat reçus du serveur.
                         let recus = std::mem::take(&mut c.chat_recus);
-                        for (canal_nom, texte, _seq) in recus {
+                        for (canal_nom, expediteur, texte, _seq) in recus {
                             if let Some(canal) = CanalChat::depuis_nom(&canal_nom) {
                                 let i = CANAUX_CHAT.iter().position(|x| *x == canal).unwrap_or(0);
                                 self.chat_seq_counter += 1;
                                 self.chat_messages.push(MessageChat {
                                     canal,
+                                    expediteur,
                                     texte,
                                     seq: self.chat_seq_counter,
                                 });
@@ -1977,7 +1981,8 @@ impl ApplicationHandler for App {
                                 let mut ly = msg_top + 8.0;
                                 for msg in &visibles[debut..] {
                                     let col = msg.canal.couleur();
-                                    m.ui_text(x0 + 12.0, ly, &msg.texte, 11.0, col);
+                                    let aff = format!("{} : {}", msg.expediteur, msg.texte);
+                                    m.ui_text(x0 + 12.0, ly, &aff, 11.0, col);
                                     ly += 14.0;
                                 }
                                 if visibles.is_empty() {

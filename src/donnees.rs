@@ -237,7 +237,7 @@ pub fn monstre_par_defaut() -> Monstre {
 
 pub fn classe_par_defaut() -> Classe {
     charger_classes().into_iter().next().unwrap_or(Classe {
-        nom: "Héros".to_string(),
+        nom: "Héro".to_string(),
         pv_max: 100,
         pa: 12,
         pm: 6,

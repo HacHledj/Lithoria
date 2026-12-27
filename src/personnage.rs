@@ -230,7 +230,7 @@ impl Heros {
             .find(|c| c.nom == nom)
             .unwrap_or_else(classe_par_defaut);
         Heros {
-            nom: "Héros".to_string(),
+            nom: "Héro".to_string(),
             classe: classe.nom,
             niveau: 1,
             experience: 0,
