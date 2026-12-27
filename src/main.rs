@@ -265,6 +265,20 @@ impl App {
         moteur.ui_text(x, y, &format!("Nom : {}", heros.nom), 22.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         moteur.ui_text(x, y, &format!("Classe : {}   |   Niveau {}", heros.classe, heros.niveau), 16.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         moteur.ui_text(x, y, &format!("Expérience : {} / {}", heros.experience, Heros::experience_requise(heros.niveau)), 16.0, [1.0,1.0,1.0,1.0]); y += 32.0;
+        // Jauge d'experience.
+        let req_xp = Heros::experience_requise(heros.niveau).max(1);
+        let ratio_xp = (heros.experience as f32 / req_xp as f32).clamp(0.0, 1.0);
+        let bar_w = largeur - 48.0;
+        let bar_h = 12.0;
+        moteur.ui_rect(x, y, bar_w, bar_h, [0.15, 0.15, 0.2, 0.95]);
+        moteur.ui_rect(x, y, bar_w * ratio_xp, bar_h, [0.2, 0.75, 0.2, 0.95]);
+        for i in 1..=20 {
+            let pct = i as f32 * 0.05;
+            let tx = x + bar_w * pct;
+            let tick_h = if i % 2 == 0 { bar_h } else { bar_h * 0.5 };
+            moteur.ui_rect(tx - 1.0, y, 2.0, tick_h, [0.9, 0.9, 0.9, 0.9]);
+        }
+        y += bar_h + 8.0;
         let spent = [heros.points_repartis.vitalite as i32, heros.points_repartis.force as i32, heros.points_repartis.intelligence as i32, heros.points_repartis.chance as i32, heros.points_repartis.agilite as i32, heros.points_repartis.sagesse as i32];
         moteur.ui_text(x, y, &format!("PV {}   PA {}   PM {}   PO {}", stats.pv_max, stats.pa, stats.pm, stats.po), 16.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         // Une ligne par caracteristique : MIN  -1  quantite  +1  MAX.
@@ -799,7 +813,7 @@ impl ApplicationHandler for App {
                                 let total_modif: i32 = self.modif_carac.iter().sum();
                                 let restants = total_dispo - total_modif;
                                 for i in 0..6 {
-                                    let by = self.pos_fiche.1 + 178.0 + i as f32 * 40.0;
+                                    let by = self.pos_fiche.1 + 198.0 + i as f32 * 40.0;
                                     // MIN
                                     if mx >= self.pos_fiche.0 + 24.0 + 150.0 && mx <= self.pos_fiche.0 + 24.0 + 150.0 + 50.0 && my >= by && my <= by + 28.0 {
                                         self.modif_carac[i] = 0;
@@ -833,7 +847,7 @@ impl ApplicationHandler for App {
                                     }
                                 }
                                 // Valider.
-                                let valider_y = self.pos_fiche.1 + 178.0 + 6.0 * 40.0 + 10.0;
+                                let valider_y = self.pos_fiche.1 + 198.0 + 6.0 * 40.0 + 10.0;
                                 if mx >= self.pos_fiche.0 + 24.0 + 360.0 && mx <= self.pos_fiche.0 + 24.0 + 360.0 + 120.0 && my >= valider_y && my <= valider_y + 32.0 {
                                     // Applique les modifications.
                                     let old_spent = [self.heros.points_repartis.force as i32, self.heros.points_repartis.agilite as i32, self.heros.points_repartis.intelligence as i32, self.heros.points_repartis.chance as i32, self.heros.points_repartis.vitalite as i32, self.heros.points_repartis.sagesse as i32];
