@@ -348,17 +348,17 @@ impl App {
         if heros.sorts.is_empty() {
             moteur.ui_text(x + 16.0, y + 40.0, "(aucun sort)", 18.0, [0.83,0.83,0.83,1.0]);
         } else {
-            let cell_w = 200.0;
-            let cell_h = 50.0;
+            let cell = 80.0;
             let gap = 10.0;
-            let cols = 4usize;
+            let cols = 8usize;
             for (i, sort) in heros.sorts.iter().enumerate() {
                 let col = i % cols;
                 let row = i / cols;
-                let cx = x + 16.0 + col as f32 * (cell_w + gap);
-                let cy = y + 40.0 + row as f32 * (cell_h + gap);
-                moteur.ui_rect(cx, cy, cell_w, cell_h, [0.12, 0.12, 0.22, 0.8]);
-                moteur.ui_text(cx + 8.0, cy + 8.0, &format!("{}. {}", i + 1, sort), 14.0, [1.0, 1.0, 1.0, 1.0]);
+                let cx = x + 16.0 + col as f32 * (cell + gap);
+                let cy = y + 40.0 + row as f32 * (cell + gap);
+                moteur.ui_rect(cx, cy, cell, cell, [0.12, 0.12, 0.22, 0.8]);
+                moteur.ui_text(cx + 4.0, cy + 4.0, &format!("{}", i + 1), 12.0, [1.0, 0.84, 0.0, 1.0]);
+                moteur.ui_text(cx + 4.0, cy + 24.0, sort, 10.0, [1.0, 1.0, 1.0, 1.0]);
             }
         }
         if !message_panneau.is_empty() {
