@@ -113,7 +113,7 @@ impl Module {
             Module::BarreSortsObjets => "Barre de sort / Barre d'objet",
             Module::Groupe => "Groupe",
             Module::Alterations => "Altérations",
-            Module::FicheHeros => "FICHE DU HÉROS",
+            Module::FicheHeros => "FICHE DU HÉRO",
             Module::Sorts => "SORTS",
             Module::Inventaire => "INVENTAIRE",
             Module::Quetes => "QUÊTES",

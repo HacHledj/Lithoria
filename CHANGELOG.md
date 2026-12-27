@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-27
+
+### Fixed
+
+- Titre de la fiche personnage « FICHE DU HÉRO » et migration des sauvegardes existantes (« Héros » -> « Héro ») pour le nom et la classe.
+
 ## [0.10.0] - 2026-12-27
 
 ### Changed

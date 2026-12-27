@@ -386,7 +386,15 @@ impl Heros {
     /// Charge une fiche depuis un fichier JSON.
     pub fn charger(chemin: &str) -> Result<Heros, String> {
         let json = fs::read_to_string(chemin).map_err(|e| format!("Erreur de lecture : {}", e))?;
-        serde_json::from_str(&json).map_err(|e| format!("Erreur de désérialisation : {}", e))
+        let mut heros: Heros = serde_json::from_str(&json).map_err(|e| format!("Erreur de désérialisation : {}", e))?;
+        // Migration orthographique : ancienne valeur « Héros » -> « Héro ».
+        if heros.nom == "Héros" {
+            heros.nom = "Héro".to_string();
+        }
+        if heros.classe == "Héros" {
+            heros.classe = "Héro".to_string();
+        }
+        Ok(heros)
     }
 
     /// Charge la fiche, ou crée un héros de départ si le fichier manque ou est illisible.
