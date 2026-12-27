@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
+### Added
+
+- Bouton "Menu Principal" en haut à droite ouvrant un voile noir transparent avec un menu central : Changer de personnage, Changer de serveur, Options, Quitter Lithoria, Revenir au jeu. Le numéro de version s'affiche en petit au-dessus du dernier bouton.
+
 ## [0.5.1] - 2026-12-27
 
 ### Fixed

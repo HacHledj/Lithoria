@@ -85,6 +85,8 @@ struct App {
     zoom_camera: f32,
     // Dernier clic sur une barre de titre (pour le double-clic).
     dernier_clic_titre: Option<(Instant, Module)>,
+    // Menu principal (voile noir + menu central).
+    menu_principal_ouvert: bool,
 }
 
 impl App {
@@ -1150,6 +1152,46 @@ impl ApplicationHandler for App {
             }
             WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => {
                 let (mx, my) = self.mouse_pos;
+                // Menu principal : gestion des clics (avant tout le reste).
+                if matches!(button, winit::event::MouseButton::Left) {
+                    let (sw, sh) = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32)).unwrap_or((1280.0, 720.0));
+                    if self.menu_principal_ouvert {
+                        let pw = 300.0f32;
+                        let btn_h = 40.0f32;
+                        let gap = 8.0f32;
+                        let labels = ["Changer de personnage", "Changer de serveur", "Options", "Quitter Lithoria", "Revenir au jeu"];
+                        let n = labels.len() as f32;
+                        let ph = n * btn_h + (n - 1.0) * gap + 20.0;
+                        let px = (sw - pw) / 2.0;
+                        let py = (sh - ph) / 2.0;
+                        let mut clic_interieur = false;
+                        for (i, label) in labels.iter().enumerate() {
+                            let by = py + 10.0 + i as f32 * (btn_h + gap);
+                            if mx >= px + 10.0 && mx <= px + pw - 10.0 && my >= by && my <= by + btn_h {
+                                clic_interieur = true;
+                                match *label {
+                                    "Revenir au jeu" => { self.menu_principal_ouvert = false; }
+                                    "Quitter Lithoria" => { event_loop.exit(); }
+                                    _ => { self.message_jeu = format!("{} : bientôt disponible", label); self.menu_principal_ouvert = false; }
+                                }
+                                break;
+                            }
+                        }
+                        if !clic_interieur {
+                            self.menu_principal_ouvert = false;
+                        }
+                        return;
+                    } else {
+                        let btn_w = 150.0f32;
+                        let btn_h = 30.0f32;
+                        let bx = sw - btn_w - 10.0;
+                        let by = 10.0f32;
+                        if mx >= bx && mx <= bx + btn_w && my >= by && my <= by + btn_h {
+                            self.menu_principal_ouvert = true;
+                            return;
+                        }
+                    }
+                }
                 if let Some(m) = self.moteur.as_ref() {
                     // Boutons fixes des modules en haut à droite.
                     if matches!(button, winit::event::MouseButton::Left) {
@@ -1793,6 +1835,41 @@ impl ApplicationHandler for App {
                     for (_, bouton, actif) in &boutons_fixes {
                         bouton.dessiner_etat(m, *actif);
                     }
+                    // Bouton Menu Principal en haut à droite.
+                    let sw = m.size.width as f32;
+                    let sh = m.size.height as f32;
+                    let btn_w = 150.0f32;
+                    let btn_h = 30.0f32;
+                    let bx = sw - btn_w - 10.0;
+                    let by = 10.0f32;
+                    m.ui_rect(bx, by, btn_w, btn_h, [0.18, 0.18, 0.28, 0.95]);
+                    let tw = m.ui_text_largeur("Menu Principal", 14.0);
+                    m.ui_text(bx + (btn_w - tw) / 2.0, by + m.ui_decalage_vertical(14.0, btn_h), "Menu Principal", 14.0, [1.0, 1.0, 1.0, 1.0]);
+                    // Overlay du menu principal.
+                    if self.menu_principal_ouvert {
+                        m.ui_rect(0.0, 0.0, sw, sh, [0.0, 0.0, 0.0, 0.55]);
+                        let pw = 300.0f32;
+                        let bth = 40.0f32;
+                        let gap = 8.0f32;
+                        let labels = ["Changer de personnage", "Changer de serveur", "Options", "Quitter Lithoria", "Revenir au jeu"];
+                        let n = labels.len() as f32;
+                        let ph = n * bth + (n - 1.0) * gap + 20.0;
+                        let px = (sw - pw) / 2.0;
+                        let py = (sh - ph) / 2.0;
+                        m.ui_rect(px, py, pw, ph, [0.12, 0.12, 0.18, 0.98]);
+                        for (i, label) in labels.iter().enumerate() {
+                            let byb = py + 10.0 + i as f32 * (bth + gap);
+                            m.ui_rect(px + 10.0, byb, pw - 20.0, bth, [0.22, 0.22, 0.32, 1.0]);
+                            let twl = m.ui_text_largeur(label, 16.0);
+                            m.ui_text(px + 10.0 + (pw - 20.0 - twl) / 2.0, byb + m.ui_decalage_vertical(16.0, bth), label, 16.0, [1.0, 1.0, 1.0, 1.0]);
+                        }
+                        // Numéro de version au-dessus du dernier bouton.
+                        let version = env!("CARGO_PKG_VERSION");
+                        let vtext = format!("v{}", version);
+                        let twv = m.ui_text_largeur(&vtext, 10.0);
+                        let last_by = py + 10.0 + (labels.len() as f32 - 1.0) * (bth + gap);
+                        m.ui_text(px + (pw - twv) / 2.0, last_by - 14.0, &vtext, 10.0, [0.7, 0.7, 0.7, 1.0]);
+                    }
                 }
 
                 // Rendu
@@ -1880,6 +1957,7 @@ fn main() {
         client: None,
         dernier_instant: None, mouse_pos: (0.0, 0.0), zoom_camera: 1.0,
         dernier_clic_titre: None,
+        menu_principal_ouvert: false,
     };
     event_loop.run_app(&mut app).unwrap();
 }
