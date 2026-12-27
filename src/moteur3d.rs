@@ -523,9 +523,9 @@ impl Moteur3D {
         for (sx, sz) in surbrillance {
             self.dessiner_cube(&mut encoder, &texture_view, vp, Vec3::new(*sx as f32, 0.12, *sz as f32), Vec3::new(0.82, 0.06, 0.82), couleur_surbrillance);
         }
-        // Sorties de carte : tuile plate cyan (surélevée pour rester visible).
+        // Sorties de carte : tuile plate cyan.
         for (sx, sz) in sorties {
-            self.dessiner_cube(&mut encoder, &texture_view, vp, Vec3::new(*sx as f32, 0.5, *sz as f32), Vec3::new(0.9, 0.1, 0.9), [0.0, 1.0, 1.0]);
+            self.dessiner_cube(&mut encoder, &texture_view, vp, Vec3::new(*sx as f32, 0.12, *sz as f32), Vec3::new(0.82, 0.06, 0.82), [0.0, 0.8, 0.8]);
         }
         self.dessiner_cube(&mut encoder, &texture_view, vp, Vec3::new(joueur.0, 0.5, joueur.1), Vec3::new(0.6, 1.0, 0.6), [0.0, 1.0, 0.0]);
         if let Some((mx, mz)) = monstre {

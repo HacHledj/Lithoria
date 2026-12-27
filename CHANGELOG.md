@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.7] - 2026-12-27
+
+### Fixed
+
+- La tuile de sortie (changement de carte) retrouve son apparence d'origine (plate).
+- Le dossier `data/` est inclus dans l'archive ZIP pour que la carte et la tuile de sortie soient présentes.
+
 ## [0.10.6] - 2026-12-27
 
 ### Fixed
