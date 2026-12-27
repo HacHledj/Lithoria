@@ -55,6 +55,13 @@ struct App {
     panneau_fiche: bool,
     panneau_inventaire: bool,
     panneau_sorts: bool,
+    // Positions des panneaux (x, y).
+    pos_fiche: (f32, f32),
+    pos_sorts: (f32, f32),
+    pos_inventaire: (f32, f32),
+    // Glissement d'un panneau par sa barre de titre.
+    drag_panneau: Option<u8>,
+    drag_offset: (f32, f32),
     // Modifications en attente dans la fiche (points a ajouter par caracteristique).
     modif_carac: [i32; 6],
     champ_carac: Option<usize>,
@@ -239,11 +246,14 @@ impl App {
         }
     }
 
-    fn dessiner_panneau_fiche(moteur: &mut Moteur3D, sw: f32, sh: f32, heros: &Heros, modif_carac: &[i32; 6], champ_carac: Option<usize>, texte_champ: &str, message_panneau: &str) {
-        let x0 = 40.0; let y0 = 130.0;
+    fn dessiner_panneau_fiche(moteur: &mut Moteur3D, sw: f32, sh: f32, pos: (f32, f32), heros: &Heros, modif_carac: &[i32; 6], champ_carac: Option<usize>, texte_champ: &str, message_panneau: &str) {
+        let x0 = pos.0; let y0 = pos.1;
         let largeur = (sw - 80.0).max(100.0);
         let hauteur = (sh - 130.0 - 30.0).max(100.0);
         moteur.ui_rect(x0, y0, largeur, hauteur, [0.05, 0.05, 0.1, 0.95]);
+        // Barre de titre.
+        moteur.ui_rect(x0, y0, largeur, 30.0, [0.15, 0.15, 0.3, 0.95]);
+        moteur.ui_text(x0 + largeur / 2.0 - 60.0, y0 + 8.0, "FICHE DU HÉROS", 16.0, [1.0,1.0,1.0,1.0]);
         // Bouton Fermer.
         moteur.ui_rect(x0 + largeur - 100.0, y0 + 10.0, 90.0, 30.0, [0.6, 0.15, 0.15, 0.95]);
         moteur.ui_text(x0 + largeur - 92.0, y0 + 18.0, "Fermer", 16.0, [1.0,1.0,1.0,1.0]);
@@ -299,11 +309,15 @@ impl App {
         moteur.ui_text(x, y0 + hauteur - 24.0, "C ou Échap = fermer", 16.0, [0.83,0.83,0.83,1.0]);
     }
 
-    fn dessiner_panneau_sorts(moteur: &mut Moteur3D, sw: f32, sh: f32, heros: &Heros, message_panneau: &str) {
-        let x0 = 40.0; let y0 = 130.0;
+    fn dessiner_panneau_sorts(moteur: &mut Moteur3D, sw: f32, sh: f32, pos: (f32, f32), heros: &Heros, message_panneau: &str) {
+        let x0 = pos.0; let y0 = pos.1;
         let largeur = (sw - 80.0).max(100.0);
         let hauteur = (sh - 130.0 - 30.0).max(100.0);
         moteur.ui_rect(x0, y0, largeur, hauteur, [0.05, 0.05, 0.1, 0.95]);
+        // Barre de titre.
+        moteur.ui_rect(x0, y0, largeur, 30.0, [0.15, 0.15, 0.3, 0.95]);
+        moteur.ui_text(x0 + largeur / 2.0 - 30.0, y0 + 8.0, "SORTS", 16.0, [1.0,1.0,1.0,1.0]);
+        // Bouton Fermer.
         moteur.ui_rect(x0 + largeur - 100.0, y0 + 10.0, 90.0, 30.0, [0.6, 0.15, 0.15, 0.95]);
         moteur.ui_text(x0 + largeur - 92.0, y0 + 18.0, "Fermer", 16.0, [1.0,1.0,1.0,1.0]);
         let x = x0 + 24.0; let y = y0 + 42.0;
@@ -321,11 +335,14 @@ impl App {
         moteur.ui_text(x, y0 + hauteur - 24.0, "C ou Échap = fermer", 16.0, [0.83,0.83,0.83,1.0]);
     }
 
-    fn dessiner_panneau_inventaire(moteur: &mut Moteur3D, sw: f32, sh: f32, heros: &Heros, message_panneau: &str) {
-        let x0 = 40.0; let y0 = 130.0;
+    fn dessiner_panneau_inventaire(moteur: &mut Moteur3D, sw: f32, sh: f32, pos: (f32, f32), heros: &Heros, message_panneau: &str) {
+        let x0 = pos.0; let y0 = pos.1;
         let largeur = (sw - 80.0).max(100.0);
         let hauteur = (sh - 130.0 - 30.0).max(100.0);
         moteur.ui_rect(x0, y0, largeur, hauteur, [0.05, 0.05, 0.1, 0.95]);
+        // Barre de titre.
+        moteur.ui_rect(x0, y0, largeur, 30.0, [0.15, 0.15, 0.3, 0.95]);
+        moteur.ui_text(x0 + largeur / 2.0 - 50.0, y0 + 8.0, "INVENTAIRE", 16.0, [1.0,1.0,1.0,1.0]);
         // Bouton Fermer.
         moteur.ui_rect(x0 + largeur - 100.0, y0 + 10.0, 90.0, 30.0, [0.6, 0.15, 0.15, 0.95]);
         moteur.ui_text(x0 + largeur - 92.0, y0 + 18.0, "Fermer", 16.0, [1.0,1.0,1.0,1.0]);
@@ -683,8 +700,20 @@ impl ApplicationHandler for App {
             WindowEvent::KeyboardInput { event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Released, .. }, .. } => {
                 if code == KeyCode::ControlLeft || code == KeyCode::ControlRight { self.ctrl_down = false; }
             }
+            WindowEvent::MouseInput { state: ElementState::Released, button: winit::event::MouseButton::Left, .. } => {
+                self.drag_panneau = None;
+            }
             WindowEvent::CursorMoved { position, .. } => {
                 self.mouse_pos = (position.x as f32, position.y as f32);
+                if let Some(d) = self.drag_panneau {
+                    let nx = self.mouse_pos.0 - self.drag_offset.0;
+                    let ny = self.mouse_pos.1 - self.drag_offset.1;
+                    match d {
+                        0 => self.pos_fiche = (nx, ny),
+                        1 => self.pos_sorts = (nx, ny),
+                        _ => self.pos_inventaire = (nx, ny),
+                    }
+                }
             }
             WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => {
                 let (mx, my) = self.mouse_pos;
@@ -694,55 +723,65 @@ impl ApplicationHandler for App {
                     // Boutons cliquables des panneaux (ouvrir / fermer).
                     if self.panneau_fiche || self.panneau_inventaire || self.panneau_sorts {
                         // Bouton "Fermer" en haut a droite du panneau.
-                        let bx = sw - 140.0; let by = 140.0;
+                        let (px, py) = if self.panneau_fiche { self.pos_fiche } else if self.panneau_sorts { self.pos_sorts } else { self.pos_inventaire };
+                        let largeur = (sw - 80.0).max(100.0);
+                        let bx = px + largeur - 100.0; let by = py + 10.0;
                         if matches!(button, winit::event::MouseButton::Left)
                             && mx >= bx && mx <= bx + 90.0 && my >= by && my <= by + 30.0 {
                             self.panneau_fiche = false; self.panneau_inventaire = false; self.panneau_sorts = false;
                             self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                         }
                         if matches!(button, winit::event::MouseButton::Left) {
+                            // Glisser le panneau par sa barre de titre.
+                            let (px, py) = if self.panneau_fiche { self.pos_fiche } else if self.panneau_sorts { self.pos_sorts } else { self.pos_inventaire };
+                            let largeur = (sw - 80.0).max(100.0);
+                            if my >= py && my <= py + 30.0 && mx >= px && mx <= px + largeur {
+                                self.drag_panneau = Some(if self.panneau_fiche { 0 } else if self.panneau_sorts { 1 } else { 2 });
+                                self.drag_offset = (mx - px, my - py);
+                                return;
+                            }
                             if self.panneau_fiche {
                                 let spent = [self.heros.points_repartis.force as i32, self.heros.points_repartis.agilite as i32, self.heros.points_repartis.intelligence as i32, self.heros.points_repartis.chance as i32, self.heros.points_repartis.vitalite as i32, self.heros.points_repartis.sagesse as i32];
                                 let total_dispo = self.heros.points_carac as i32 + spent.iter().sum::<i32>();
                                 let total_modif: i32 = self.modif_carac.iter().sum();
                                 let restants = total_dispo - total_modif;
                                 for i in 0..6 {
-                                    let by = 308.0 + i as f32 * 40.0;
+                                    let by = self.pos_fiche.1 + 178.0 + i as f32 * 40.0;
                                     // MIN
-                                    if mx >= 64.0 + 150.0 && mx <= 64.0 + 150.0 + 50.0 && my >= by && my <= by + 28.0 {
+                                    if mx >= self.pos_fiche.0 + 24.0 + 150.0 && mx <= self.pos_fiche.0 + 24.0 + 150.0 + 50.0 && my >= by && my <= by + 28.0 {
                                         self.modif_carac[i] = 0;
                                         if self.champ_carac == Some(i) { self.texte_champ = "0".to_string(); self.champ_nouveau = false; }
                                         self.mettre_a_jour_titre(); return;
                                     }
                                     // -1
-                                    if mx >= 64.0 + 210.0 && mx <= 64.0 + 210.0 + 40.0 && my >= by && my <= by + 28.0 {
+                                    if mx >= self.pos_fiche.0 + 24.0 + 210.0 && mx <= self.pos_fiche.0 + 24.0 + 210.0 + 40.0 && my >= by && my <= by + 28.0 {
                                         if self.modif_carac[i] > 0 { self.modif_carac[i] -= 1; }
                                         if self.champ_carac == Some(i) { self.texte_champ = self.modif_carac[i].to_string(); self.champ_nouveau = false; }
                                         self.mettre_a_jour_titre(); return;
                                     }
                                     // Champ quantite (selection).
-                                    if mx >= 64.0 + 260.0 && mx <= 64.0 + 260.0 + 60.0 && my >= by && my <= by + 28.0 {
+                                    if mx >= self.pos_fiche.0 + 24.0 + 260.0 && mx <= self.pos_fiche.0 + 24.0 + 260.0 + 60.0 && my >= by && my <= by + 28.0 {
                                         self.champ_carac = Some(i);
                                         self.texte_champ = self.modif_carac[i].to_string();
                                         self.champ_nouveau = true;
                                         self.mettre_a_jour_titre(); return;
                                     }
                                     // +1
-                                    if mx >= 64.0 + 330.0 && mx <= 64.0 + 330.0 + 40.0 && my >= by && my <= by + 28.0 {
+                                    if mx >= self.pos_fiche.0 + 24.0 + 330.0 && mx <= self.pos_fiche.0 + 24.0 + 330.0 + 40.0 && my >= by && my <= by + 28.0 {
                                         if restants > 0 { self.modif_carac[i] += 1; }
                                         if self.champ_carac == Some(i) { self.texte_champ = self.modif_carac[i].to_string(); self.champ_nouveau = false; }
                                         self.mettre_a_jour_titre(); return;
                                     }
                                     // MAX
-                                    if mx >= 64.0 + 380.0 && mx <= 64.0 + 380.0 + 50.0 && my >= by && my <= by + 28.0 {
+                                    if mx >= self.pos_fiche.0 + 24.0 + 380.0 && mx <= self.pos_fiche.0 + 24.0 + 380.0 + 50.0 && my >= by && my <= by + 28.0 {
                                         self.modif_carac[i] += restants.max(0);
                                         if self.champ_carac == Some(i) { self.texte_champ = self.modif_carac[i].to_string(); self.champ_nouveau = false; }
                                         self.mettre_a_jour_titre(); return;
                                     }
                                 }
                                 // Valider.
-                                let valider_y = 308.0 + 6.0 * 40.0 + 10.0;
-                                if mx >= 64.0 + 360.0 && mx <= 64.0 + 360.0 + 120.0 && my >= valider_y && my <= valider_y + 32.0 {
+                                let valider_y = self.pos_fiche.1 + 178.0 + 6.0 * 40.0 + 10.0;
+                                if mx >= self.pos_fiche.0 + 24.0 + 360.0 && mx <= self.pos_fiche.0 + 24.0 + 360.0 + 120.0 && my >= valider_y && my <= valider_y + 32.0 {
                                     // Applique les modifications.
                                     let old_spent = [self.heros.points_repartis.force as i32, self.heros.points_repartis.agilite as i32, self.heros.points_repartis.intelligence as i32, self.heros.points_repartis.chance as i32, self.heros.points_repartis.vitalite as i32, self.heros.points_repartis.sagesse as i32];
                                     let total_dispo = self.heros.points_carac as i32 + old_spent.iter().sum::<i32>();
@@ -763,7 +802,7 @@ impl ApplicationHandler for App {
                                     self.mettre_a_jour_titre(); return;
                                 }
                                 // Reinitialiser : remet toutes les modifications en attente a 0.
-                                if mx >= 64.0 + 230.0 && mx <= 64.0 + 230.0 + 130.0 && my >= valider_y && my <= valider_y + 32.0 {
+                                if mx >= self.pos_fiche.0 + 24.0 + 230.0 && mx <= self.pos_fiche.0 + 24.0 + 230.0 + 130.0 && my >= valider_y && my <= valider_y + 32.0 {
                                     self.modif_carac = [0; 6];
                                     self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
                                     self.message_panneau = "Modifications annulées.".to_string();
@@ -978,9 +1017,9 @@ impl ApplicationHandler for App {
                             }
                         }
                     }
-                                         if self.panneau_fiche { App::dessiner_panneau_fiche(m, sw, sh, &self.heros, &self.modif_carac, self.champ_carac, &self.texte_champ, &self.message_panneau); }
-                     if self.panneau_sorts { App::dessiner_panneau_sorts(m, sw, sh, &self.heros, &self.message_panneau); }
-                     if self.panneau_inventaire { App::dessiner_panneau_inventaire(m, sw, sh, &self.heros, &self.message_panneau); }
+                                         if self.panneau_fiche { App::dessiner_panneau_fiche(m, sw, sh, self.pos_fiche, &self.heros, &self.modif_carac, self.champ_carac, &self.texte_champ, &self.message_panneau); }
+                     if self.panneau_sorts { App::dessiner_panneau_sorts(m, sw, sh, self.pos_sorts, &self.heros, &self.message_panneau); }
+                     if self.panneau_inventaire { App::dessiner_panneau_inventaire(m, sw, sh, self.pos_inventaire, &self.heros, &self.message_panneau); }
                 }
 
                 // Rendu
@@ -1040,6 +1079,8 @@ fn main() {
         monstre_pos,
         mode_editeur: false, type_selectionne: TypeCase::Herbe, cursor: Position::nouveau(0, 0), ctrl_down: false,
         partie, heros, objets, panneau_fiche: false, panneau_inventaire: false, panneau_sorts: false,
+        pos_fiche: (40.0, 130.0), pos_sorts: (40.0, 130.0), pos_inventaire: (40.0, 130.0),
+        drag_panneau: None, drag_offset: (0.0, 0.0),
         modif_carac: [0; 6], champ_carac: None, texte_champ: String::new(), champ_nouveau: false,
         message_jeu: "Explore la carte. Approche le monstre pour combattre !".to_string(),
         message_panneau: String::new(), mode: Mode::Exploration,
