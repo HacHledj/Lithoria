@@ -21,6 +21,14 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::Window;
 
+// Dimensions fixes des panneaux (largeur, hauteur).
+const LARGEUR_FICHE: f32 = 520.0;
+const HAUTEUR_FICHE: f32 = 500.0;
+const LARGEUR_SORTS: f32 = 400.0;
+const HAUTEUR_SORTS: f32 = 300.0;
+const LARGEUR_INVENTAIRE: f32 = 660.0;
+const HAUTEUR_INVENTAIRE: f32 = 575.0;
+
 #[derive(PartialEq, Clone, Copy)]
 enum Mode {
     Exploration,
@@ -251,8 +259,8 @@ impl App {
 
     fn dessiner_panneau_fiche(moteur: &mut Moteur3D, _sw: f32, _sh: f32, pos: (f32, f32), heros: &Heros, modif_carac: &[i32; 6], champ_carac: Option<usize>, texte_champ: &str, message_panneau: &str) {
         let x0 = pos.0; let y0 = pos.1;
-        let largeur = 520.0;
-        let hauteur = 500.0;
+        let largeur = LARGEUR_FICHE;
+        let hauteur = HAUTEUR_FICHE;
         moteur.ui_rect(x0, y0, largeur, hauteur, [0.05, 0.05, 0.1, 0.95]);
         // Barre de titre.
         moteur.ui_rect(x0, y0, largeur, 30.0, [0.15, 0.15, 0.3, 0.95]);
@@ -328,8 +336,8 @@ impl App {
 
     fn dessiner_panneau_sorts(moteur: &mut Moteur3D, _sw: f32, _sh: f32, pos: (f32, f32), heros: &Heros, message_panneau: &str) {
         let x0 = pos.0; let y0 = pos.1;
-        let largeur = 400.0;
-        let hauteur = 300.0;
+        let largeur = LARGEUR_SORTS;
+        let hauteur = HAUTEUR_SORTS;
         moteur.ui_rect(x0, y0, largeur, hauteur, [0.05, 0.05, 0.1, 0.95]);
         // Barre de titre.
         moteur.ui_rect(x0, y0, largeur, 30.0, [0.15, 0.15, 0.3, 0.95]);
@@ -354,8 +362,8 @@ impl App {
 
     fn dessiner_panneau_inventaire(moteur: &mut Moteur3D, _sw: f32, _sh: f32, pos: (f32, f32), heros: &Heros, message_panneau: &str) {
         let x0 = pos.0; let y0 = pos.1;
-        let largeur = 660.0;
-        let hauteur = 575.0;
+        let largeur = LARGEUR_INVENTAIRE;
+        let hauteur = HAUTEUR_INVENTAIRE;
         moteur.ui_rect(x0, y0, largeur, hauteur, [0.05, 0.05, 0.1, 0.95]);
         // Barre de titre.
         moteur.ui_rect(x0, y0, largeur, 30.0, [0.15, 0.15, 0.3, 0.95]);
@@ -449,7 +457,7 @@ impl ApplicationHandler for App {
                         if self.panneau_fiche == false && !self.fiche_positionnee {
                             if let Some(m) = self.moteur.as_ref() {
                                 let sw = m.size.width as f32; let sh = m.size.height as f32;
-                                self.pos_fiche = ((sw - 520.0) / 2.0, (sh - 500.0) / 2.0);
+                                self.pos_fiche = ((sw - LARGEUR_FICHE) / 2.0, (sh - HAUTEUR_FICHE) / 2.0);
                             }
                             self.fiche_positionnee = true;
                         }
@@ -466,7 +474,7 @@ impl ApplicationHandler for App {
                         if self.panneau_inventaire == false && !self.inventaire_positionnee {
                             if let Some(m) = self.moteur.as_ref() {
                                 let sw = m.size.width as f32; let sh = m.size.height as f32;
-                                self.pos_inventaire = ((sw - 660.0) / 2.0, (sh - 575.0) / 2.0);
+                                self.pos_inventaire = ((sw - LARGEUR_INVENTAIRE) / 2.0, (sh - HAUTEUR_INVENTAIRE) / 2.0);
                             }
                             self.inventaire_positionnee = true;
                         }
@@ -476,7 +484,7 @@ impl ApplicationHandler for App {
                         if self.panneau_sorts == false && !self.sorts_positionnee {
                             if let Some(m) = self.moteur.as_ref() {
                                 let sw = m.size.width as f32; let sh = m.size.height as f32;
-                                self.pos_sorts = ((sw - 400.0) / 2.0, (sh - 300.0) / 2.0);
+                                self.pos_sorts = ((sw - LARGEUR_SORTS) / 2.0, (sh - HAUTEUR_SORTS) / 2.0);
                             }
                             self.sorts_positionnee = true;
                         }
@@ -765,21 +773,21 @@ impl ApplicationHandler for App {
                         if matches!(button, winit::event::MouseButton::Left) {
                             if self.panneau_fiche {
                                 let (px, py) = self.pos_fiche;
-                                let bx = px + 520.0 - 28.0; let by = py + 3.0;
+                                let bx = px + LARGEUR_FICHE - 28.0; let by = py + 3.0;
                                 if mx >= bx && mx <= bx + 24.0 && my >= by && my <= by + 24.0 {
                                     self.panneau_fiche = false; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                                 }
                             }
                             if self.panneau_sorts {
                                 let (px, py) = self.pos_sorts;
-                                let bx = px + 400.0 - 28.0; let by = py + 3.0;
+                                let bx = px + LARGEUR_SORTS - 28.0; let by = py + 3.0;
                                 if mx >= bx && mx <= bx + 24.0 && my >= by && my <= by + 24.0 {
                                     self.panneau_sorts = false; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                                 }
                             }
                             if self.panneau_inventaire {
                                 let (px, py) = self.pos_inventaire;
-                                let bx = px + 660.0 - 28.0; let by = py + 3.0;
+                                let bx = px + LARGEUR_INVENTAIRE - 28.0; let by = py + 3.0;
                                 if mx >= bx && mx <= bx + 24.0 && my >= by && my <= by + 24.0 {
                                     self.panneau_inventaire = false; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                                 }
@@ -790,19 +798,19 @@ impl ApplicationHandler for App {
                             let mut dragge = false;
                             if self.panneau_fiche {
                                 let (px, py) = self.pos_fiche;
-                                if my >= py && my <= py + 30.0 && mx >= px && mx <= px + 520.0 {
+                                if my >= py && my <= py + 30.0 && mx >= px && mx <= px + LARGEUR_FICHE {
                                     self.drag_panneau = Some(0); self.drag_offset = (mx - px, my - py); dragge = true;
                                 }
                             }
                             if !dragge && self.panneau_sorts {
                                 let (px, py) = self.pos_sorts;
-                                if my >= py && my <= py + 30.0 && mx >= px && mx <= px + 400.0 {
+                                if my >= py && my <= py + 30.0 && mx >= px && mx <= px + LARGEUR_SORTS {
                                     self.drag_panneau = Some(1); self.drag_offset = (mx - px, my - py); dragge = true;
                                 }
                             }
                             if !dragge && self.panneau_inventaire {
                                 let (px, py) = self.pos_inventaire;
-                                if my >= py && my <= py + 30.0 && mx >= px && mx <= px + 660.0 {
+                                if my >= py && my <= py + 30.0 && mx >= px && mx <= px + LARGEUR_INVENTAIRE {
                                     self.drag_panneau = Some(2); self.drag_offset = (mx - px, my - py); dragge = true;
                                 }
                             }
@@ -911,15 +919,15 @@ impl ApplicationHandler for App {
                         let dans_panneau =
                             (self.panneau_fiche && {
                                 let (px, py) = self.pos_fiche;
-                                mx >= px && mx <= px + 520.0 && my >= py && my <= py + 500.0
+                                mx >= px && mx <= px + LARGEUR_FICHE && my >= py && my <= py + HAUTEUR_FICHE
                             }) ||
                             (self.panneau_sorts && {
                                 let (px, py) = self.pos_sorts;
-                                mx >= px && mx <= px + 400.0 && my >= py && my <= py + 300.0
+                                mx >= px && mx <= px + LARGEUR_SORTS && my >= py && my <= py + HAUTEUR_SORTS
                             }) ||
                             (self.panneau_inventaire && {
                                 let (px, py) = self.pos_inventaire;
-                                mx >= px && mx <= px + 660.0 && my >= py && my <= py + 575.0
+                                mx >= px && mx <= px + LARGEUR_INVENTAIRE && my >= py && my <= py + HAUTEUR_INVENTAIRE
                             });
                         if dans_panneau { return; }
                     }
@@ -929,7 +937,7 @@ impl ApplicationHandler for App {
                             let (bx, by, bw, bh) = (sw - 380.0, 30.0, 110.0, 32.0);
                             if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
                                 if !self.fiche_positionnee {
-                                    self.pos_fiche = ((sw - 520.0) / 2.0, (sh - 500.0) / 2.0);
+                                    self.pos_fiche = ((sw - LARGEUR_FICHE) / 2.0, (sh - HAUTEUR_FICHE) / 2.0);
                                     self.fiche_positionnee = true;
                                 }
                                 let ouverture = !self.panneau_fiche;
@@ -945,7 +953,7 @@ impl ApplicationHandler for App {
                             let (bx, by, bw, bh) = (sw - 260.0, 30.0, 100.0, 32.0);
                             if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
                                 if !self.sorts_positionnee {
-                                    self.pos_sorts = ((sw - 400.0) / 2.0, (sh - 300.0) / 2.0);
+                                    self.pos_sorts = ((sw - LARGEUR_SORTS) / 2.0, (sh - HAUTEUR_SORTS) / 2.0);
                                     self.sorts_positionnee = true;
                                 }
                                 self.panneau_sorts = !self.panneau_sorts;
@@ -954,7 +962,7 @@ impl ApplicationHandler for App {
                             let (bx, by, bw, bh) = (sw - 150.0, 30.0, 120.0, 32.0);
                             if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
                                 if !self.inventaire_positionnee {
-                                    self.pos_inventaire = ((sw - 660.0) / 2.0, (sh - 575.0) / 2.0);
+                                    self.pos_inventaire = ((sw - LARGEUR_INVENTAIRE) / 2.0, (sh - HAUTEUR_INVENTAIRE) / 2.0);
                                     self.inventaire_positionnee = true;
                                 }
                                 self.panneau_inventaire = !self.panneau_inventaire;
