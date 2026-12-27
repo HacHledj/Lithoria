@@ -402,7 +402,6 @@ impl App {
             moteur.ui_text(x, y0 + hauteur - 84.0, &message_panneau, 18.0, [1.0,0.65,0.0,1.0]);
         }
         moteur.ui_text(x, y0 + hauteur - 54.0, "1-9 = équiper | F1 = retirer arme | F2 = retirer armure | F3 = retirer bijou", 18.0, [0.83,0.83,0.83,1.0]);
-        moteur.ui_text(x, y0 + hauteur - 24.0, "I ou Échap = fermer", 16.0, [0.83,0.83,0.83,1.0]);
     }
 }
 
@@ -434,8 +433,8 @@ impl ApplicationHandler for App {
                     if self.mode_editeur {
                         // keep editor but maybe exit? keep
                     }
-                    if self.panneau_fiche || self.panneau_inventaire || self.panneau_sorts {
-                        self.panneau_fiche = false; self.panneau_inventaire = false; self.panneau_sorts = false; self.mettre_a_jour_titre(); return;
+                    if self.panneau_fiche || self.panneau_sorts {
+                        self.panneau_fiche = false; self.panneau_sorts = false; self.mettre_a_jour_titre(); return;
                     }
                     if self.mode == Mode::Multijoueur {
                         if let Some(c) = self.client.as_mut() { c.quitter(); }
@@ -468,16 +467,6 @@ impl ApplicationHandler for App {
                             self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
                         }
                         self.mettre_a_jour_titre(); return;
-                    }
-                    if code == KeyCode::KeyI {
-                        if self.panneau_inventaire == false && !self.inventaire_positionnee {
-                            if let Some(m) = self.moteur.as_ref() {
-                                let sw = m.size.width as f32; let sh = m.size.height as f32;
-                                self.pos_inventaire = ((sw - LARGEUR_INVENTAIRE) / 2.0, (sh - HAUTEUR_INVENTAIRE) / 2.0);
-                            }
-                            self.inventaire_positionnee = true;
-                        }
-                        self.panneau_inventaire = !self.panneau_inventaire; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                     }
                     if code == KeyCode::KeyS {
                         if self.panneau_sorts == false && !self.sorts_positionnee {
