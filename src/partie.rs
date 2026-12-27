@@ -10,7 +10,7 @@
 
 use crate::combat::{Camp, EtatCombat};
 use crate::ia::calculer_tour_ia;
-use crate::pathfinding::{cases_atteignables, pathfinding_a_star};
+use crate::pathfinding::{cases_atteignables_avec_obstacles, pathfinding_a_star_avec_obstacles};
 use crate::personnage::Heros;
 use crate::sort::{calculer_degats, cases_dans_zone, Sort};
 use crate::{Contexte, Grille, Position};
@@ -137,19 +137,26 @@ impl Partie {
 
     /// Cases atteignables par le héros avec ses PM restants (zone bleue).
     pub fn cases_de_deplacement(&self, carte: &Grille) -> Vec<Position> {
-        cases_atteignables(carte, &self.pos_heros, self.etat.pm_restants, &Contexte::Combat)
+        cases_atteignables_avec_obstacles(carte, &self.pos_heros, self.etat.pm_restants, &Contexte::Combat, &[self.pos_monstre])
     }
 
     /// Recalcule le chemin vers `cible`. Retourne vrai si le héros doit marcher.
     pub fn demander_deplacement(&mut self, carte: &Grille, cible: &Position) -> bool {
+        if *cible == self.pos_monstre {
+            self.chemin.clear();
+            return false;
+        }
         self.chemin =
-            pathfinding_a_star(carte, &self.pos_heros, cible, &Contexte::Combat).unwrap_or_default();
+            pathfinding_a_star_avec_obstacles(carte, &self.pos_heros, cible, &Contexte::Combat, &[self.pos_monstre]).unwrap_or_default();
         self.chemin.len() >= 2
     }
 
     /// Paie le pas `depuis -> vers` et déplace le héros si les PM suffisent.
     /// Retourne faux (sans rien changer) si le pas est interdit ou trop cher.
     pub fn avancer_sur(&mut self, carte: &Grille, depuis: &Position, vers: &Position) -> bool {
+        if *vers == self.pos_monstre {
+            return false;
+        }
         let cout = match carte.cout_deplacement(depuis, vers, &Contexte::Combat) {
             Some(c) => c,
             None => return false,

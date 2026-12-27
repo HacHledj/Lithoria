@@ -5,7 +5,7 @@
 //! 2. Avance le long du chemin tant qu'il a des PM (SANS marcher sur le héros).
 //! 3. Si adjacent au héros après déplacement, attaque au corps à corps.
 
-use crate::pathfinding::pathfinding_a_star;
+use crate::pathfinding::pathfinding_a_star_avec_obstacles;
 use crate::{Contexte, Grille, Position};
 
 /// Résultat d'un tour d'IA.
@@ -28,7 +28,7 @@ pub fn calculer_tour_ia(
     degats_coup_de_poing: u32,
 ) -> TourIA {
     // Phase 1 : chemin A* vers le héros.
-    let chemin = pathfinding_a_star(grille, pos_monstre, pos_heros, &Contexte::Combat);
+    let chemin = pathfinding_a_star_avec_obstacles(grille, pos_monstre, pos_heros, &Contexte::Combat, &[pos_heros.clone()]);
 
     // Phase 2 : avancer le long du chemin avec le budget PM.
     let mut pos_courante = *pos_monstre;

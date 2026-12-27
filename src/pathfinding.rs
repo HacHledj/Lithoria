@@ -87,6 +87,17 @@ pub fn pathfinding_a_star(
     arrivee: &Position,
     contexte: &Contexte,
 ) -> Option<Vec<Position>> {
+    pathfinding_a_star_avec_obstacles(grille, depart, arrivee, contexte, &[])
+}
+
+/// Variante qui traite certaines cases comme infranchissables (ex. entités en combat).
+pub fn pathfinding_a_star_avec_obstacles(
+    grille: &Grille,
+    depart: &Position,
+    arrivee: &Position,
+    contexte: &Contexte,
+    bloques: &[Position],
+) -> Option<Vec<Position>> {
     let type_depart = grille.case(depart)?;
     let type_arrivee = grille.case(arrivee)?;
     if !type_depart.est_praticable_dans(contexte)
@@ -137,6 +148,11 @@ pub fn pathfinding_a_star(
         for &(dx, dy) in VOISINS.iter() {
             let voisin =
                 Position::nouveau(courant.position.x + dx, courant.position.y + dy);
+
+            // En combat, une case occupée par une autre entité est un mur.
+            if bloques.contains(&voisin) && voisin != *arrivee {
+                continue;
+            }
 
             let cout_pas = match grille.cout_deplacement(&courant.position, &voisin, contexte) {
                 Some(c) => c,
@@ -205,6 +221,17 @@ pub fn cases_atteignables(
     pm_max: u32,
     contexte: &Contexte,
 ) -> Vec<Position> {
+    cases_atteignables_avec_obstacles(grille, depart, pm_max, contexte, &[])
+}
+
+/// Variante qui exclut les cases occupées par d'autres entités.
+pub fn cases_atteignables_avec_obstacles(
+    grille: &Grille,
+    depart: &Position,
+    pm_max: u32,
+    contexte: &Contexte,
+    bloques: &[Position],
+) -> Vec<Position> {
     use std::collections::{BinaryHeap, HashMap};
 
     // On vérifie que la case de départ est praticable.
@@ -232,7 +259,12 @@ pub fn cases_atteignables(
         // On explore les 8 voisins.
         for &(dx, dy) in VOISINS.iter() {
             let voisin = Position::nouveau(pos.x + dx, pos.y + dy);
-            
+
+            // Une case occupée par une autre entité est infranchissable.
+            if bloques.contains(&voisin) {
+                continue;
+            }
+
             // Le coût du pas vient de nos règles du GDD.
             if let Some(cout_pas) = grille.cout_deplacement(&pos, &voisin, contexte) {
                 let nouveau_cout = cout_actuel + cout_pas;
@@ -251,7 +283,7 @@ pub fn cases_atteignables(
         }
     }
 
-    couts.into_keys().collect()
+    couts.into_keys().filter(|p| !bloques.contains(p)).collect()
 }
 
 // ============================================================
