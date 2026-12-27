@@ -589,6 +589,30 @@ impl ApplicationHandler for App {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {
                 if let Some(m) = self.moteur.as_mut() { m.redimensionner(size); }
+                let sw = size.width as f32;
+                let sh = size.height as f32;
+                for module in Module::TOUS {
+                    let etat = self.modules.get_mut(module);
+                    if !etat.visible {
+                        if !etat.deplace { etat.positionnee = false; }
+                        continue;
+                    }
+                    if etat.deplace {
+                        let (w, h) = etat.taille;
+                        let (x, y) = etat.position;
+                        etat.position = (x.clamp(0.0, (sw - w).max(0.0)), y.clamp(0.0, (sh - h).max(0.0)));
+                    } else {
+                        match module {
+                            Module::MicroMenu => etat.placer_a_droite(sw, sh),
+                            Module::VieCaracteristiques => etat.placer_en_bas_centre(sw, sh),
+                            _ => {
+                                if etat.positionnee {
+                                    etat.centrer(sw, sh);
+                                }
+                            }
+                        }
+                    }
+                }
             }
             WindowEvent::ModifiersChanged(m) => {
                 self.ctrl_down = m.state().control_key();

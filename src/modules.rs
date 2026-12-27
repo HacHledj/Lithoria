@@ -182,6 +182,8 @@ pub struct ModuleHud {
     pub actif: bool,
     /// Vrai une fois le module centré (ou déplacé) pour la première fois.
     pub positionnee: bool,
+    /// Vrai si l'utilisateur a déplacé le module à la main.
+    pub deplace: bool,
 }
 
 impl ModuleHud {
@@ -196,6 +198,7 @@ impl ModuleHud {
             visible: actif,
             actif,
             positionnee: false,
+            deplace: false,
         }
     }
 
@@ -223,6 +226,7 @@ impl ModuleHud {
             (hauteur_fenetre - self.taille.1) / 2.0,
         );
         self.positionnee = true;
+        self.deplace = false;
     }
 
     /// Place le module centré en bas de la fenêtre.
@@ -232,6 +236,7 @@ impl ModuleHud {
             hauteur_fenetre - self.taille.1,
         );
         self.positionnee = true;
+        self.deplace = false;
     }
 
     /// Place le module contre le bord droit de la fenêtre, centré en hauteur.
@@ -241,6 +246,7 @@ impl ModuleHud {
             (hauteur_fenetre - self.taille.1) / 2.0,
         );
         self.positionnee = true;
+        self.deplace = false;
     }
 
     /// Dessine le fond, la barre de titre (titre centré) et la croix de
@@ -458,6 +464,7 @@ impl ModulesHud {
     pub fn glisser(&mut self, mx: f32, my: f32, largeur_fenetre: f32, hauteur_fenetre: f32) {
         if let Some((i, (ox, oy))) = self.glissage {
             let (w, h) = self.modules[i].taille;
+            let ancien = self.modules[i].position;
             let mut x = mx - ox;
             let mut y = my - oy;
             let max_x = (largeur_fenetre - w).max(0.0);
@@ -465,6 +472,9 @@ impl ModulesHud {
             x = x.clamp(0.0, max_x);
             y = y.clamp(0.0, max_y);
             self.modules[i].position = (x, y);
+            if (x, y) != ancien {
+                self.modules[i].deplace = true;
+            }
         }
     }
 
