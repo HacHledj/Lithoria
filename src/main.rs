@@ -5,7 +5,7 @@ use glam::Vec3;
 use mon_jeu_dragon::client::ClientReseau;
 use mon_jeu_dragon::donnees::{Emplacement, Objet, charger_objets, monstre_par_defaut};
 use mon_jeu_dragon::editeur::{charger_map, sauvegarder_map, lister_cartes};
-use mon_jeu_dragon::modules::{Module, ModuleHud, ModulesHud, PreferencesHud};
+use mon_jeu_dragon::modules::{ActionMenu, Module, ModuleHud, ModulesHud, PreferencesHud};
 use mon_jeu_dragon::formes;
 use mon_jeu_dragon::moteur3d::Moteur3D;
 use mon_jeu_dragon::partie::{Partie, DELAI_TOUR_MONSTRE};
@@ -166,6 +166,51 @@ impl App {
         let prefs = self.modules.vers_preferences();
         if let Ok(contenu) = serde_json::to_string_pretty(&prefs) {
             let _ = std::fs::write("preferences.json", contenu);
+        }
+    }
+
+    /// Exécute une action du menu d'options d'un module.
+    fn executer_action_menu(&mut self, module: Module, action: ActionMenu) {
+        match action {
+            ActionMenu::BasculerVerrou => {
+                let m = self.modules.get_mut(module);
+                m.verrouille = !m.verrouille;
+            }
+            ActionMenu::ReinitialiserTaille => {
+                let taille = module.taille_par_defaut();
+                self.modules.get_mut(module).taille = taille;
+                self.modules.get_mut(module).deplace = true;
+            }
+            ActionMenu::ReinitialiserPosition => {
+                let (sw, sh) = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32)).unwrap_or((1280.0, 720.0));
+                let vie_info = if module == Module::BarreSortsObjets {
+                    let v = self.modules.get(Module::VieCaracteristiques);
+                    Some((v.position, v.taille))
+                } else {
+                    None
+                };
+                let etat = self.modules.get_mut(module);
+                match module {
+                    Module::MicroMenu => etat.placer_a_droite(sw, sh),
+                    Module::VieCaracteristiques => etat.placer_en_bas_centre(sw, sh),
+                    Module::BarreSortsObjets => {
+                        let (vp, vt) = vie_info.unwrap();
+                        etat.placer_a_droite_de(vp, vt, sw, sh);
+                    }
+                    Module::MiniCarte => etat.placer_en_bas_droite(sw, sh),
+                    Module::Chat => etat.placer_en_bas_gauche(sw, sh),
+                    Module::SuiviQuetes => etat.placer_a_gauche_200(sw, sh),
+                    Module::Alterations => etat.placer_en_haut_centre(sw, sh),
+                    _ => etat.centrer(sw, sh),
+                }
+            }
+            ActionMenu::Fermer => {
+                if module.est_panneau() {
+                    self.modules.afficher(module, false);
+                    self.message_panneau.clear();
+                    self.mettre_a_jour_titre();
+                }
+            }
         }
     }
 
@@ -1080,6 +1125,33 @@ impl ApplicationHandler for App {
                     if matches!(button, winit::event::MouseButton::Left) {
                         self.modules.mettre_au_devant_sous(mx, my);
                     }
+                    // Menu d'options : clic sur un item.
+                    if matches!(button, winit::event::MouseButton::Left) {
+                        let (sw, sh) = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32)).unwrap_or((1280.0, 720.0));
+                        if let Some((module, idx)) = self.modules.menu_options_ouvert().and_then(|m| {
+                            self.modules.item_menu_options_sous(mx, my, sw, sh).map(|i| (m, i))
+                        }) {
+                            let action = self.modules.get(module).options_menu()[idx].0;
+                            self.executer_action_menu(module, action);
+                            self.modules.fermer_menu_options();
+                            self.sauvegarder_preferences();
+                            self.mettre_a_jour_titre();
+                            return;
+                        }
+                        // Clic sur le bouton d'options (engrenage / trois points).
+                        if let Some(module) = self.modules.bouton_options_sous(mx, my) {
+                            if self.modules.menu_options_ouvert() == Some(module) {
+                                self.modules.fermer_menu_options();
+                            } else {
+                                self.modules.ouvrir_menu_options(module);
+                            }
+                            return;
+                        }
+                        // Clic ailleurs : fermer le menu ouvert.
+                        if self.modules.menu_options_ouvert().is_some() {
+                            self.modules.fermer_menu_options();
+                        }
+                    }
                     // Croix de fermeture des modules (avant le glissement, car
                     // elle se trouve dans la barre de titre).
                     if matches!(button, winit::event::MouseButton::Left)
@@ -1602,6 +1674,18 @@ impl ApplicationHandler for App {
                                 m.ui_text(x0 + 24.0, y0 + 70.0, "(bientôt disponible)", 14.0, [0.6, 0.6, 0.6, 1.0]);
                             }
 
+                        }
+                    }
+                    // Menu d'options d'un module (par-dessus tout).
+                    if let Some(module) = self.modules.menu_options_ouvert() {
+                        let (sw, sh) = (m.size.width as f32, m.size.height as f32);
+                        let (mx, my, mw, mh) = self.modules.rect_menu_options(module, sw, sh);
+                        m.ui_rect(mx, my, mw, mh, [0.12, 0.12, 0.18, 0.98]);
+                        let items = self.modules.get(module).options_menu();
+                        let item_h = 24.0;
+                        for (i, (_, label)) in items.iter().enumerate() {
+                            let iy = my + 4.0 + i as f32 * item_h;
+                            m.ui_text(mx + 8.0, iy + m.ui_decalage_vertical(14.0, item_h), label, 13.0, [1.0, 1.0, 1.0, 1.0]);
                         }
                     }
                     // Boutons fixes des modules, en haut à droite.

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-27
+
+### Added
+
+- Bouton d'options « ... » à droite de la barre de titre de chaque module.
+- Menu d'options par module : verrouiller/déverrouiller, réinitialiser la position, réinitialiser la taille, fermer (panneaux).
+- État verrouillé sauvegardé dans `preferences.json`.
+
 ## [0.1.15] - 2026-12-27
 
 ### Changed

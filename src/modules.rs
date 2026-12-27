@@ -185,6 +185,15 @@ pub enum PoigneeRedimensionnement {
     BasDroite,
 }
 
+/// Action choisie dans le menu d'options d'un module.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActionMenu {
+    BasculerVerrou,
+    ReinitialiserPosition,
+    ReinitialiserTaille,
+    Fermer,
+}
+
 pub struct ModuleHud {
     pub module: Module,
     pub position: (f32, f32),
@@ -196,6 +205,8 @@ pub struct ModuleHud {
     pub positionnee: bool,
     /// Vrai si l'utilisateur a déplacé le module à la main.
     pub deplace: bool,
+    /// Vrai si le module est verrouillé (pas de déplacement/redimensionnement).
+    pub verrouille: bool,
 }
 
 // État de redimensionnement conservé dans ModulesHud (pas dans ModuleHud).
@@ -214,6 +225,7 @@ impl ModuleHud {
             actif,
             positionnee: false,
             deplace: false,
+            verrouille: false,
         }
     }
 
@@ -338,6 +350,7 @@ impl ModuleHud {
         let (x, y, w, h) = self.rect();
         moteur.ui_rect(x, y, w, h, [0.05, 0.05, 0.1, 0.95]);
         moteur.ui_rect(x, y, w, HAUTEUR_BARRE, [0.15, 0.15, 0.3, 0.95]);
+        self.bouton_options().dessiner(moteur);
         if let Some(croix) = self.bouton_fermer() {
             croix.dessiner(moteur);
         }
@@ -370,6 +383,33 @@ impl ModuleHud {
         } else {
             None
         }
+    }
+
+    /// Bouton d'options (engrenage / trois points) à droite de la barre de titre.
+    pub fn bouton_options(&self) -> Bouton {
+        let (x, y, w, _) = self.rect();
+        let bx = if self.module.est_panneau() {
+            x + w - 56.0
+        } else {
+            x + w - 32.0
+        };
+        Bouton::nouveau(bx, y + 3.0, 24.0, 24.0, "...")
+    }
+
+    /// Options disponibles pour ce module.
+    pub fn options_menu(&self) -> Vec<(ActionMenu, &'static str)> {
+        let mut items = Vec::new();
+        if self.verrouille {
+            items.push((ActionMenu::BasculerVerrou, "Déverrouiller"));
+        } else {
+            items.push((ActionMenu::BasculerVerrou, "Verrouiller"));
+        }
+        items.push((ActionMenu::ReinitialiserPosition, "Réinitialiser la position"));
+        items.push((ActionMenu::ReinitialiserTaille, "Réinitialiser la taille"));
+        if self.module.est_panneau() {
+            items.push((ActionMenu::Fermer, "Fermer"));
+        }
+        items
     }
 }
 
@@ -429,6 +469,8 @@ pub struct ModulePrefs {
     pub actif: bool,
     pub positionnee: bool,
     pub deplace: bool,
+    #[serde(default)]
+    pub verrouille: bool,
 }
 
 /// Préférences complètes du HUD.
@@ -446,6 +488,8 @@ pub struct ModulesHud {
     pub redimensionnement: Option<(Module, PoigneeRedimensionnement, (f32, f32, f32, f32))>,
     /// Aperçu de l'emplacement magnétique pendant le glissement.
     apercu_glissement: Option<(f32, f32, f32, f32)>,
+    /// Module dont le menu d'options est ouvert.
+    pub menu_options: Option<Module>,
 }
 
 impl ModulesHud {
@@ -459,6 +503,7 @@ impl ModulesHud {
             glissage: None,
             redimensionnement: None,
             apercu_glissement: None,
+            menu_options: None,
         }
     }
 
@@ -555,7 +600,7 @@ impl ModulesHud {
     pub fn commencer_glissement(&mut self, mx: f32, my: f32) -> bool {
         let mut trouve = None;
         for (i, m) in self.modules.iter().enumerate().rev() {
-            if m.visible && m.dans_barre(mx, my) {
+            if m.visible && !m.verrouille && m.dans_barre(mx, my) {
                 trouve = Some((i, (mx - m.position.0, my - m.position.1)));
                 break;
             }
@@ -734,7 +779,7 @@ impl ModulesHud {
     /// Commence un redimensionnement si le point touche un bord d'un module.
     pub fn commencer_redimensionnement(&mut self, mx: f32, my: f32) -> Option<Module> {
         for m in self.modules.iter().rev() {
-            if !m.visible {
+            if !m.visible || m.verrouille {
                 continue;
             }
             if let Some(poignee) = Self::poignee_pour(m, mx, my) {
@@ -836,6 +881,7 @@ impl ModulesHud {
                 actif: m.actif,
                 positionnee: m.positionnee,
                 deplace: m.deplace,
+                verrouille: m.verrouille,
             }).collect(),
         }
     }
@@ -850,7 +896,65 @@ impl ModulesHud {
                 m.actif = saved.actif;
                 m.positionnee = saved.positionnee;
                 m.deplace = saved.deplace;
+                m.verrouille = saved.verrouille;
             }
+        }
+    }
+
+    /// Module dont le bouton d'options contient le point.
+    pub fn bouton_options_sous(&self, mx: f32, my: f32) -> Option<Module> {
+        self.modules
+            .iter()
+            .rev()
+            .find(|m| m.visible && m.bouton_options().contient(mx, my))
+            .map(|m| m.module)
+    }
+
+    /// Ouvre le menu d'options d'un module.
+    pub fn ouvrir_menu_options(&mut self, module: Module) {
+        self.menu_options = Some(module);
+    }
+
+    /// Ferme le menu d'options.
+    pub fn fermer_menu_options(&mut self) {
+        self.menu_options = None;
+    }
+
+    /// Retourne le module dont le menu d'options est ouvert.
+    pub fn menu_options_ouvert(&self) -> Option<Module> {
+        self.menu_options
+    }
+
+    /// Rectangle du menu d'options ouvert.
+    pub fn rect_menu_options(&self, module: Module, largeur: f32, hauteur: f32) -> (f32, f32, f32, f32) {
+        let m = self.get(module);
+        let b = m.bouton_options();
+        let (bx, by, _bw, bh) = b.rect;
+        let items = m.options_menu();
+        let menu_w = 220.0;
+        let item_h = 24.0;
+        let menu_h = items.len() as f32 * item_h + 8.0;
+        let mut x = bx;
+        let mut y = by + bh + 2.0;
+        if x + menu_w > largeur { x = (largeur - menu_w).max(0.0); }
+        if y + menu_h > hauteur { y = (by - menu_h - 2.0).max(0.0); }
+        (x, y, menu_w, menu_h)
+    }
+
+    /// Index de l'item du menu sous le point, s'il y en a un.
+    pub fn item_menu_options_sous(&self, mx: f32, my: f32, largeur: f32, hauteur: f32) -> Option<usize> {
+        let module = self.menu_options?;
+        let m = self.get(module);
+        if !m.visible { return None; }
+        let (x, y, w, _) = self.rect_menu_options(module, largeur, hauteur);
+        if mx < x || mx > x + w || my < y { return None; }
+        let items = m.options_menu();
+        let item_h = 24.0;
+        let idx = ((my - y - 4.0) / item_h) as usize;
+        if idx < items.len() && my <= y + 4.0 + (idx as f32 + 1.0) * item_h {
+            Some(idx)
+        } else {
+            None
         }
     }
 
