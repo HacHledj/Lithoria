@@ -190,7 +190,8 @@ impl ModuleHud {
     /// Crée un module masqué à la position par défaut (40, 160).
     /// Au départ, seuls le micro menu et le module de vie sont actifs.
     pub fn nouveau(module: Module) -> Self {
-        let actif = module == Module::MicroMenu || module == Module::VieCaracteristiques;
+        let actif = module == Module::MicroMenu || module == Module::VieCaracteristiques
+            || module == Module::MiniCarte || module == Module::Chat;
         ModuleHud {
             module,
             position: (40.0, 160.0),
@@ -579,6 +580,8 @@ mod tests {
     fn glissement_par_la_barre_de_titre() {
         let mut hud = ModulesHud::nouveau();
         hud.afficher(Module::VieCaracteristiques, false);
+        hud.afficher(Module::MiniCarte, false);
+        hud.afficher(Module::Chat, false);
         hud.afficher(Module::MicroMenu, true);
         let pos = hud.get(Module::MicroMenu).position;
         // Clic dans la barre de titre (y + 10).
@@ -606,6 +609,8 @@ mod tests {
         let mut hud = ModulesHud::nouveau();
         hud.afficher(Module::MicroMenu, false);
         hud.afficher(Module::VieCaracteristiques, false);
+        hud.afficher(Module::MiniCarte, false);
+        hud.afficher(Module::Chat, false);
         let pos = hud.get(Module::MiniCarte).position;
         assert!(hud.sous(pos.0 + 20.0, pos.1 + 20.0).is_none());
         assert!(!hud.commencer_glissement(pos.0 + 20.0, pos.1 + 10.0));
@@ -646,6 +651,8 @@ mod tests {
         let mut hud = ModulesHud::nouveau();
         hud.afficher(Module::MicroMenu, false);
         hud.afficher(Module::VieCaracteristiques, false);
+        hud.afficher(Module::MiniCarte, false);
+        hud.afficher(Module::Chat, false);
         for p in [Module::FicheHeros, Module::Sorts, Module::Inventaire] {
             hud.afficher(p, true);
         }
@@ -689,19 +696,22 @@ mod tests {
             let b = boutons[i].1.rect;
             assert!(a.0 + a.2 <= b.0);
         }
-        // Au départ, seuls le micro menu et le module de vie sont actifs.
+        // Au départ, le micro menu, le module de vie, la mini carte et le chat sont actifs.
         assert!(hud.get(Module::MicroMenu).actif);
         assert!(hud.get(Module::VieCaracteristiques).actif);
+        assert!(hud.get(Module::MiniCarte).actif);
+        assert!(hud.get(Module::Chat).actif);
         assert!(boutons.iter().all(|(m, _, actif)| {
-            *actif == (*m == Module::MicroMenu || *m == Module::VieCaracteristiques)
+            *actif == (*m == Module::MicroMenu || *m == Module::VieCaracteristiques
+                || *m == Module::MiniCarte || *m == Module::Chat)
         }));
         // Un clic sur le bouton Chat l'active, un second le désactive.
         let chat = boutons.iter().find(|(m, _, _)| *m == Module::Chat).unwrap().1.rect;
         let (cx, cy) = (chat.0 + chat.2 / 2.0, chat.1 + chat.3 / 2.0);
         assert!(hud.clic_bouton_fixe(cx, cy, 1000.0));
-        assert!(hud.get(Module::Chat).actif && hud.get(Module::Chat).visible);
-        assert!(hud.clic_bouton_fixe(cx, cy, 1000.0));
         assert!(!hud.get(Module::Chat).actif && !hud.get(Module::Chat).visible);
+        assert!(hud.clic_bouton_fixe(cx, cy, 1000.0));
+        assert!(hud.get(Module::Chat).actif && hud.get(Module::Chat).visible);
         // Un clic hors des boutons ne change rien.
         assert!(!hud.clic_bouton_fixe(500.0, 500.0, 1000.0));
     }
