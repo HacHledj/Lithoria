@@ -266,8 +266,8 @@ impl ModuleHud {
     /// Place le module dans le coin inférieur droit de la fenêtre.
     pub fn placer_en_bas_droite(&mut self, largeur_fenetre: f32, hauteur_fenetre: f32) {
         self.position = (
-            largeur_fenetre - self.taille.0 - 10.0,
-            hauteur_fenetre - self.taille.1 - 10.0,
+            largeur_fenetre - self.taille.0,
+            hauteur_fenetre - self.taille.1,
         );
         self.positionnee = true;
         self.deplace = false;
