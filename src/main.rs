@@ -396,7 +396,7 @@ impl App {
         }
 
         // Partie droite : sac en grille.
-        let grid_x = x0 + 330.0;
+        let grid_x = x0 + 360.0;
         moteur.ui_text(grid_x, y0 + 42.0, &format!("Sac ({} objet(s))", heros.inventaire.len()), 20.0, [1.0, 0.84, 0.0, 1.0]);
         let cell = 45.0;
         let gap = 4.0;
@@ -424,14 +424,14 @@ impl App {
         let gauche = [Emplacement::Tete, Emplacement::EpauleG, Emplacement::PoignetG, Emplacement::MainG, Emplacement::Torse, Emplacement::Jambe, Emplacement::PiedG, Emplacement::DoigtG];
         let droite = [Emplacement::Cou, Emplacement::EpauleD, Emplacement::PoignetD, Emplacement::MainD, Emplacement::Ceinture, Emplacement::Cape, Emplacement::PiedD, Emplacement::DoigtD];
         for (i, e) in gauche.iter().enumerate() {
-            v.push((*e, x0 + 24.0, y0 + 70.0 + i as f32 * 52.0));
+            v.push((*e, x0 + 20.0, y0 + 70.0 + i as f32 * 52.0));
         }
         for (i, e) in droite.iter().enumerate() {
-            v.push((*e, x0 + 285.0, y0 + 70.0 + i as f32 * 52.0));
+            v.push((*e, x0 + 260.0, y0 + 70.0 + i as f32 * 52.0));
         }
         let pierres = [Emplacement::Pierre1, Emplacement::Pierre2, Emplacement::Pierre3, Emplacement::Pierre4, Emplacement::Pierre5, Emplacement::Pierre6];
         for (i, e) in pierres.iter().enumerate() {
-            v.push((*e, x0 + 24.0 + i as f32 * 52.0, y0 + 500.0));
+            v.push((*e, x0 + 20.0 + i as f32 * 52.0, y0 + 500.0));
         }
         v
     }
@@ -959,7 +959,7 @@ impl ApplicationHandler for App {
                                     }
                                 }
                                 // Clic sur une case du sac = equiper.
-                                let grid_x = px + 330.0;
+                                let grid_x = px + 360.0;
                                 let grid_y = py + 70.0;
                                                                  let cell = 45.0;
                                  let gap = 4.0;
