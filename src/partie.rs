@@ -212,7 +212,7 @@ impl Partie {
             return;
         }
 
-        let dist = self.pos_heros.distance_chebyshev(vise) as u32;
+        let dist = self.pos_heros.distance_manhattan(vise) as u32;
         if dist < self.sort.portee_min || dist > self.portee_max_effective() {
             self.set_message(format!(
                 "Hors portée ({} cases, max {})",
@@ -393,9 +393,9 @@ mod tests {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
         p.po_bonus = 1;
-        p.pos_monstre = Position::nouveau(5, 5);
-        // Distance 5 : hors portée sans bonus, atteignable avec +1 PO.
-        p.lancer_sort(&carte, &Position::nouveau(5, 5));
+        p.pos_monstre = Position::nouveau(3, 2);
+        // Distance 5 (Manhattan) : hors portée sans bonus, atteignable avec +1 PO.
+        p.lancer_sort(&carte, &Position::nouveau(3, 2));
         // 5 + 3 + 0 (niveau 1) = 8 bruts, 25 % de résistance -> 6.
         assert_eq!(p.pv_monstre, p.pv_monstre_max - 4);
         assert_eq!(p.etat.pa_restants, 9);
@@ -414,7 +414,8 @@ mod tests {
     fn sort_sur_le_monstre_inflige_des_degats() {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
-        p.lancer_sort(&carte, &Position::nouveau(3, 3));
+        p.pos_monstre = Position::nouveau(2, 2);
+        p.lancer_sort(&carte, &Position::nouveau(2, 2));
         // 5 + 3 + 0 = 8 bruts, 25 % de résistance -> 6.
         assert_eq!(p.pv_monstre, p.pv_monstre_max - 4);
         assert_eq!(p.etat.pa_restants, 9);
@@ -436,7 +437,8 @@ mod tests {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
         p.pv_monstre = 1;
-        p.lancer_sort(&carte, &Position::nouveau(3, 3));
+        p.pos_monstre = Position::nouveau(2, 2);
+        p.lancer_sort(&carte, &Position::nouveau(2, 2));
         assert_eq!(p.pv_monstre, 0);
         assert_eq!(p.message, "MONSTRE VAINCU !");
         assert!(p.combat_termine);
