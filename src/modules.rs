@@ -203,6 +203,15 @@ impl ModuleHud {
         self.positionnee = true;
     }
 
+    /// Place le module contre le bord droit de la fenêtre, centré en hauteur.
+    pub fn placer_a_droite(&mut self, largeur_fenetre: f32, hauteur_fenetre: f32) {
+        self.position = (
+            largeur_fenetre - self.taille.0 - 10.0,
+            (hauteur_fenetre - self.taille.1) / 2.0,
+        );
+        self.positionnee = true;
+    }
+
     /// Dessine le fond, la barre de titre (titre centré) et la croix de
     /// fermeture du module.
     pub fn dessiner_cadre(&self, moteur: &mut Moteur3D) {
@@ -448,6 +457,18 @@ mod tests {
             assert!(module.est_panneau());
             assert!(Module::PANNEAUX.contains(&module));
         }
+    }
+
+    #[test]
+    fn micro_menu_place_au_bord_droit() {
+        let mut hud = ModulesHud::nouveau();
+        let m = hud.get_mut(Module::MicroMenu);
+        m.placer_a_droite(1000.0, 800.0);
+        let (x, y, w, h) = m.rect();
+        assert!(m.positionnee);
+        assert_eq!(x, 1000.0 - w - 10.0);
+        assert_eq!(y, (800.0 - h) / 2.0);
+        assert!(x + w <= 1000.0 && x >= 0.0 && y >= 0.0 && y + h <= 800.0);
     }
 
     #[test]

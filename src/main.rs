@@ -1110,6 +1110,10 @@ impl ApplicationHandler for App {
                     // Modules du HUD.
                     let micro_visible = !self.mode_editeur && self.mode == Mode::Exploration;
                     self.modules.afficher(Module::MicroMenu, micro_visible);
+                    if micro_visible && !self.modules.get(Module::MicroMenu).positionnee {
+                        let (sw, sh) = (m.size.width as f32, m.size.height as f32);
+                        self.modules.get_mut(Module::MicroMenu).placer_a_droite(sw, sh);
+                    }
                     for etat in self.modules.visibles() {
                         if self.mode_editeur && etat.module.est_panneau() { continue; }
                         etat.dessiner_cadre(m);
