@@ -287,12 +287,12 @@ impl App {
         let restants2 = (total_dispo2 - modif_carac.iter().sum::<i32>()).max(0);
         // Compteur a gauche du bouton Valider.
         moteur.ui_text(x, y + 8.0, &format!("Points à répartir : {} / {}", restants2, total_dispo2), 16.0, [0.83,0.83,0.83,1.0]);
-        // Bouton Valider.
-        moteur.ui_rect(x + 230.0, y, 120.0, 32.0, [0.15, 0.3, 0.5, 0.95]);
-        moteur.ui_text(x + 254.0, y + 8.0, "Valider", 16.0, [1.0,1.0,1.0,1.0]);
         // Bouton Reinitialiser.
-        moteur.ui_rect(x + 360.0, y, 130.0, 32.0, [0.3, 0.15, 0.15, 0.95]);
-        moteur.ui_text(x + 372.0, y + 8.0, "Réinitialiser", 14.0, [1.0,1.0,1.0,1.0]);
+        moteur.ui_rect(x + 230.0, y, 130.0, 32.0, [0.3, 0.15, 0.15, 0.95]);
+        moteur.ui_text(x + 242.0, y + 8.0, "Réinitialiser", 14.0, [1.0,1.0,1.0,1.0]);
+        // Bouton Valider.
+        moteur.ui_rect(x + 360.0, y, 120.0, 32.0, [0.15, 0.3, 0.5, 0.95]);
+        moteur.ui_text(x + 384.0, y + 8.0, "Valider", 16.0, [1.0,1.0,1.0,1.0]);
         if !message_panneau.is_empty() {
             moteur.ui_text(x, y0 + hauteur - 56.0, &message_panneau, 18.0, [1.0,0.65,0.0,1.0]);
         }
@@ -742,7 +742,7 @@ impl ApplicationHandler for App {
                                 }
                                 // Valider.
                                 let valider_y = 308.0 + 6.0 * 40.0 + 10.0;
-                                if mx >= 64.0 + 230.0 && mx <= 64.0 + 230.0 + 120.0 && my >= valider_y && my <= valider_y + 32.0 {
+                                if mx >= 64.0 + 360.0 && mx <= 64.0 + 360.0 + 120.0 && my >= valider_y && my <= valider_y + 32.0 {
                                     // Applique les modifications.
                                     let old_spent = [self.heros.points_repartis.force as i32, self.heros.points_repartis.agilite as i32, self.heros.points_repartis.intelligence as i32, self.heros.points_repartis.chance as i32, self.heros.points_repartis.vitalite as i32, self.heros.points_repartis.sagesse as i32];
                                     let total_dispo = self.heros.points_carac as i32 + old_spent.iter().sum::<i32>();
@@ -763,7 +763,7 @@ impl ApplicationHandler for App {
                                     self.mettre_a_jour_titre(); return;
                                 }
                                 // Reinitialiser : remet toutes les modifications en attente a 0.
-                                if mx >= 64.0 + 360.0 && mx <= 64.0 + 360.0 + 130.0 && my >= valider_y && my <= valider_y + 32.0 {
+                                if mx >= 64.0 + 230.0 && mx <= 64.0 + 230.0 + 130.0 && my >= valider_y && my <= valider_y + 32.0 {
                                     self.modif_carac = [0; 6];
                                     self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
                                     self.message_panneau = "Modifications annulées.".to_string();
