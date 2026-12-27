@@ -251,8 +251,10 @@ impl App {
         moteur.ui_text(x, y, "FICHE DU HÉROS", 28.0, [1.0, 0.84, 0.0, 1.0]); y += 40.0;
         moteur.ui_text(x, y, &format!("Nom : {}   |   Classe : {}   |   Niveau {}", heros.nom, heros.classe, heros.niveau), 22.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         moteur.ui_text(x, y, &format!("Expérience : {} / {}", heros.experience, Heros::experience_requise(heros.niveau)), 20.0, [1.0,1.0,1.0,1.0]); y += 32.0;
-        let cp = if heros.points_carac > 0 { [0.0,1.0,0.0,1.0] } else { [1.0,1.0,1.0,1.0] };
-        moteur.ui_text(x, y, &format!("Points à répartir : {}", heros.points_carac), 20.0, cp); y += 28.0;
+        let total_modif: i32 = modif_carac.iter().sum();
+        let restants = (heros.points_carac as i32 - total_modif).max(0) as u32;
+        let cp = if restants > 0 { [0.0,1.0,0.0,1.0] } else { [1.0,1.0,1.0,1.0] };
+        moteur.ui_text(x, y, &format!("Points à répartir : {}", restants), 20.0, cp); y += 28.0;
         moteur.ui_text(x, y, "1=Force 2=Agilité 3=Intelligence 4=Chance 5=Vitalité 6=Sagesse", 16.0, [0.83,0.83,0.83,1.0]); y += 36.0;
         // Une ligne par caracteristique : MIN  -1  quantite  +1  MAX.
         let c = &stats.caracteristiques;
@@ -281,9 +283,15 @@ impl App {
             moteur.ui_text(x + 390.0, by + 6.0, "MAX", 14.0, [1.0,1.0,1.0,1.0]);
         }
         y += 6.0 * 40.0 + 10.0;
+        let restants2 = (heros.points_carac as i32 - modif_carac.iter().sum::<i32>()).max(0);
+        // Compteur a gauche du bouton Valider.
+        moteur.ui_text(x, y + 8.0, &format!("Points à répartir : {}", restants2), 16.0, [0.83,0.83,0.83,1.0]);
         // Bouton Valider.
-        moteur.ui_rect(x, y, 120.0, 32.0, [0.15, 0.3, 0.5, 0.95]);
-        moteur.ui_text(x + 24.0, y + 8.0, "Valider", 16.0, [1.0,1.0,1.0,1.0]);
+        moteur.ui_rect(x + 230.0, y, 120.0, 32.0, [0.15, 0.3, 0.5, 0.95]);
+        moteur.ui_text(x + 254.0, y + 8.0, "Valider", 16.0, [1.0,1.0,1.0,1.0]);
+        // Bouton Reinitialiser.
+        moteur.ui_rect(x + 360.0, y, 130.0, 32.0, [0.3, 0.15, 0.15, 0.95]);
+        moteur.ui_text(x + 372.0, y + 8.0, "Réinitialiser", 14.0, [1.0,1.0,1.0,1.0]);
         y += 40.0;
         moteur.ui_text(x, y, &format!("PV {}   PA {}   PM {}   PO {}", stats.pv_max, stats.pa, stats.pm, stats.po), 20.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         moteur.ui_text(x, y, &format!("PV {}   PA {}   PM {}   PO {}", stats.pv_max, stats.pa, stats.pm, stats.po), 20.0, [1.0,1.0,1.0,1.0]); y += 32.0;
@@ -711,7 +719,7 @@ impl ApplicationHandler for App {
                                 }
                                 // Valider.
                                 let valider_y = 340.0 + 6.0 * 40.0 + 10.0;
-                                if mx >= 64.0 && mx <= 64.0 + 120.0 && my >= valider_y && my <= valider_y + 32.0 {
+                                if mx >= 64.0 + 230.0 && mx <= 64.0 + 230.0 + 120.0 && my >= valider_y && my <= valider_y + 32.0 {
                                     // Applique les modifications.
                                     for i in 0..6 {
                                         for _ in 0..self.modif_carac[i] {
@@ -722,6 +730,13 @@ impl ApplicationHandler for App {
                                     self.message_panneau = "Caractéristiques mises à jour.".to_string();
                                     self.modif_carac = [0; 6];
                                     self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
+                                    self.mettre_a_jour_titre(); return;
+                                }
+                                // Reinitialiser : remet toutes les modifications en attente a 0.
+                                if mx >= 64.0 + 360.0 && mx <= 64.0 + 360.0 + 130.0 && my >= valider_y && my <= valider_y + 32.0 {
+                                    self.modif_carac = [0; 6];
+                                    self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
+                                    self.message_panneau = "Modifications annulées.".to_string();
                                     self.mettre_a_jour_titre(); return;
                                 }
                             } else {
