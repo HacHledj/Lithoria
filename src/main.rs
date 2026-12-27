@@ -257,7 +257,7 @@ impl App {
         let restants = (total_dispo - total_modif).max(0) as u32;
         let cp = if restants > 0 { [0.0,1.0,0.0,1.0] } else { [1.0,1.0,1.0,1.0] };
         moteur.ui_text(x, y, &format!("Points à répartir : {}", restants), 20.0, cp); y += 28.0;
-        moteur.ui_text(x, y, "1=Force 2=Agilité 3=Intelligence 4=Chance 5=Vitalité 6=Sagesse", 16.0, [0.83,0.83,0.83,1.0]); y += 36.0;
+        moteur.ui_text(x, y, &format!("PV {}   PA {}   PM {}   PO {}", stats.pv_max, stats.pa, stats.pm, stats.po), 20.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         // Une ligne par caracteristique : MIN  -1  quantite  +1  MAX.
         let c = &stats.caracteristiques;
         let noms = ["Force", "Agilité", "Intelligence", "Chance", "Vitalité", "Sagesse"];
@@ -298,8 +298,6 @@ impl App {
         moteur.ui_rect(x + 360.0, y, 130.0, 32.0, [0.3, 0.15, 0.15, 0.95]);
         moteur.ui_text(x + 372.0, y + 8.0, "Réinitialiser", 14.0, [1.0,1.0,1.0,1.0]);
         y += 40.0;
-        moteur.ui_text(x, y, &format!("PV {}   PA {}   PM {}   PO {}", stats.pv_max, stats.pa, stats.pm, stats.po), 20.0, [1.0,1.0,1.0,1.0]); y += 32.0;
-        moteur.ui_text(x, y, &format!("PV {}   PA {}   PM {}   PO {}", stats.pv_max, stats.pa, stats.pm, stats.po), 20.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         let sorts = if heros.sorts.is_empty() { "(aucun)".to_string() } else { heros.sorts.join(", ") };
         moteur.ui_text(x, y, &format!("Sorts : {}", sorts), 18.0, [1.0,1.0,1.0,1.0]); y += 40.0;
         moteur.ui_text(x, y, "Équipement :", 20.0, [1.0,0.84,0.0,1.0]); y += 28.0;
