@@ -71,6 +71,8 @@ struct App {
     // Temps.
     dernier_instant: Option<Instant>,
     mouse_pos: (f32, f32),
+    // Zoom de la camera (molette de la souris) : 1.0 par defaut.
+    zoom_camera: f32,
 }
 
 impl App {
@@ -317,8 +319,14 @@ impl App {
         if let Some(m) = self.moteur.as_mut() {
             let (px, pz) = self.hero_visuel;
             m.camera.target = Vec3::new(px, 0.0, pz);
-            m.camera.position = Vec3::new(px, 8.0, pz + 8.0);
+            let d = 8.0 * self.zoom_camera;
+            m.camera.position = Vec3::new(px, d, pz + d);
         }
+    }
+
+    /// Avance ou recule la camera sur le personnage (molette de la souris).
+    fn zoomer_camera(&mut self, delta: f32) {
+        self.zoom_camera = (self.zoom_camera - delta * 0.001).clamp(0.4, 2.5);
     }
 
     fn dessiner_panneau_fiche(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, modif_carac: &[i32; 6], champ_carac: Option<usize>, texte_champ: &str, message_panneau: &str) {
@@ -781,8 +789,21 @@ impl ApplicationHandler for App {
             WindowEvent::KeyboardInput { event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Released, .. }, .. } => {
                 if code == KeyCode::ControlLeft || code == KeyCode::ControlRight { self.ctrl_down = false; }
             }
-            WindowEvent::MouseInput { state: ElementState::Released, button: winit::event::MouseButton::Left, .. } => {
-                self.modules.fin_glissement();
+            WindowEvent::MouseWheel { delta, .. } => {
+                let dy = match delta {
+                    winit::event::MouseScrollDelta::LineDelta(_, y) => y * 120.0,
+                    winit::event::MouseScrollDelta::PixelDelta(p) => p.y as f32,
+                };
+                self.zoomer_camera(dy);
+                if let Some(m) = self.moteur.as_mut() {
+                    let (px, pz) = self.hero_visuel;
+                    m.camera.target = Vec3::new(px, 0.0, pz);
+                    let d = 8.0 * self.zoom_camera;
+                    m.camera.position = Vec3::new(px, d, pz + d);
+                }
+            }
+            WindowEvent::MouseInput { state: ElementState::Released, button, .. } => {
+                if matches!(button, winit::event::MouseButton::Left) { self.modules.fin_glissement(); }
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.mouse_pos = (position.x as f32, position.y as f32);
@@ -1198,7 +1219,7 @@ fn main() {
         message_panneau: String::new(), mode: Mode::Exploration,
         monstre_attente: 0.0, retour_attente: 0.0, combat_retourne: false,
         client: None,
-        dernier_instant: None, mouse_pos: (0.0, 0.0),
+        dernier_instant: None, mouse_pos: (0.0, 0.0), zoom_camera: 1.0,
     };
     event_loop.run_app(&mut app).unwrap();
 }
