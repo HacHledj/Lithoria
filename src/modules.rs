@@ -469,6 +469,22 @@ impl ModulesHud {
             .find(|m| m.visible && m.contient(mx, my))
             .map(|m| m.module)
     }
+
+    /// Met un module au premier plan (dernier dessiné).
+    pub fn mettre_au_devant(&mut self, module: Module) {
+        if let Some(i) = self.modules.iter().position(|m| m.module == module) {
+            let m = self.modules.remove(i);
+            self.modules.push(m);
+        }
+    }
+
+    /// Met au premier plan le module visible sous (mx, my).
+    /// Retourne le module mis au premier plan.
+    pub fn mettre_au_devant_sous(&mut self, mx: f32, my: f32) -> Option<Module> {
+        let module = self.sous(mx, my)?;
+        self.mettre_au_devant(module);
+        Some(module)
+    }
 }
 
 // ============================================================
@@ -549,6 +565,32 @@ mod tests {
         assert_eq!(x, 1000.0 - w - 10.0);
         assert_eq!(y, (800.0 - h) / 2.0);
         assert!(x + w <= 1000.0 && x >= 0.0 && y >= 0.0 && y + h <= 800.0);
+    }
+
+    #[test]
+    fn clic_met_le_module_au_premier_plan() {
+        let mut hud = ModulesHud::nouveau();
+        for p in [Module::FicheHeros, Module::Sorts, Module::Inventaire] {
+            hud.afficher(p, true);
+        }
+        // Panneaux décalés pour que chacun ait une zone visible.
+        hud.get_mut(Module::FicheHeros).position = (10.0, 10.0);
+        hud.get_mut(Module::Sorts).position = (60.0, 40.0);
+        hud.get_mut(Module::Inventaire).position = (110.0, 70.0);
+        // Ordre de superposition : Fiche < Sorts < Inventaire.
+        let ordre = |hud: &ModulesHud| -> Vec<Module> {
+            hud.visibles().map(|m| m.module).collect()
+        };
+        assert_eq!(ordre(&hud), vec![Module::FicheHeros, Module::Sorts, Module::Inventaire]);
+        // Clic sur une zone découverte de Fiche : Inventaire < Sorts < Fiche.
+        assert_eq!(hud.mettre_au_devant_sous(30.0, 25.0), Some(Module::FicheHeros));
+        assert_eq!(ordre(&hud), vec![Module::Sorts, Module::Inventaire, Module::FicheHeros]);
+        // Clic sur une zone découverte de Sorts : Inventaire < Fiche < Sorts.
+        assert_eq!(hud.mettre_au_devant_sous(600.0, 50.0), Some(Module::Sorts));
+        assert_eq!(ordre(&hud), vec![Module::Inventaire, Module::FicheHeros, Module::Sorts]);
+        // Clic dans le vide : rien ne change.
+        assert_eq!(hud.mettre_au_devant_sous(5.0, 5.0), None);
+        assert_eq!(ordre(&hud), vec![Module::Inventaire, Module::FicheHeros, Module::Sorts]);
     }
 
     #[test]

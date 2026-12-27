@@ -821,6 +821,10 @@ impl ApplicationHandler for App {
                             return;
                         }
                     }
+                    // Clic sur un module : il passe au premier plan.
+                    if matches!(button, winit::event::MouseButton::Left) {
+                        self.modules.mettre_au_devant_sous(mx, my);
+                    }
                     // Croix de fermeture des modules (avant le glissement, car
                     // elle se trouve dans la barre de titre).
                     if matches!(button, winit::event::MouseButton::Left)
