@@ -252,11 +252,6 @@ impl App {
         moteur.ui_text(x, y, &format!("Nom : {}   |   Classe : {}   |   Niveau {}", heros.nom, heros.classe, heros.niveau), 22.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         moteur.ui_text(x, y, &format!("Expérience : {} / {}", heros.experience, Heros::experience_requise(heros.niveau)), 20.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         let spent = [heros.points_repartis.force as i32, heros.points_repartis.agilite as i32, heros.points_repartis.intelligence as i32, heros.points_repartis.chance as i32, heros.points_repartis.vitalite as i32, heros.points_repartis.sagesse as i32];
-        let total_dispo = heros.points_carac as i32 + spent.iter().sum::<i32>();
-        let total_modif: i32 = modif_carac.iter().sum();
-        let restants = (total_dispo - total_modif).max(0) as u32;
-        let cp = if restants > 0 { [0.0,1.0,0.0,1.0] } else { [1.0,1.0,1.0,1.0] };
-        moteur.ui_text(x, y, &format!("Points à répartir : {}", restants), 20.0, cp); y += 28.0;
         moteur.ui_text(x, y, &format!("PV {}   PA {}   PM {}   PO {}", stats.pv_max, stats.pa, stats.pm, stats.po), 20.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         // Une ligne par caracteristique : MIN  -1  quantite  +1  MAX.
         let c = &stats.caracteristiques;
