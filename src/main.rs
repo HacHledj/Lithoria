@@ -28,6 +28,8 @@ const LARGEUR_SORTS: f32 = 940.0;
 const HAUTEUR_SORTS: f32 = 610.0;
 const LARGEUR_INVENTAIRE: f32 = 660.0;
 const HAUTEUR_INVENTAIRE: f32 = 575.0;
+const LARGEUR_MICRO_MENU: f32 = 140.0;
+const HAUTEUR_MICRO_MENU: f32 = 130.0;
 
 #[derive(PartialEq, Clone, Copy)]
 enum Mode {
@@ -67,6 +69,7 @@ struct App {
     pos_fiche: (f32, f32),
     pos_sorts: (f32, f32),
     pos_inventaire: (f32, f32),
+    pos_micro_menu: (f32, f32),
     fiche_positionnee: bool,
     sorts_positionnee: bool,
     inventaire_positionnee: bool,
@@ -418,6 +421,23 @@ impl App {
             moteur.ui_text(left_x, y0 + hauteur - 30.0, message_panneau, 16.0, [1.0,0.65,0.0,1.0]);
         }
     }
+
+    fn dessiner_micro_menu(moteur: &mut Moteur3D, _sw: f32, _sh: f32, pos: (f32, f32)) {
+        let x0 = pos.0; let y0 = pos.1;
+        let largeur = LARGEUR_MICRO_MENU;
+        let hauteur = HAUTEUR_MICRO_MENU;
+        moteur.ui_rect(x0, y0, largeur, hauteur, [0.05, 0.05, 0.1, 0.95]);
+        // Barre de titre.
+        moteur.ui_rect(x0, y0, largeur, 30.0, [0.15, 0.15, 0.3, 0.95]);
+        moteur.ui_text(x0 + 12.0, y0 + 8.0, "Micro Menu", 14.0, [1.0,1.0,1.0,1.0]);
+        // Boutons.
+        let labels = ["Fiche (C)", "Sorts (S)", "Inventaire (I)"];
+        for i in 0..3 {
+            let by = y0 + 34.0 + i as f32 * 32.0;
+            moteur.ui_rect(x0 + 8.0, by, 124.0, 28.0, [0.15, 0.15, 0.3, 0.9]);
+            moteur.ui_text(x0 + 16.0, by + 8.0, labels[i], 14.0, [1.0,1.0,1.0,1.0]);
+        }
+    }
 }
 
 impl ApplicationHandler for App {
@@ -741,7 +761,8 @@ impl ApplicationHandler for App {
                     match d {
                         0 => self.pos_fiche = (nx, ny),
                         1 => self.pos_sorts = (nx, ny),
-                        _ => self.pos_inventaire = (nx, ny),
+                        2 => self.pos_inventaire = (nx, ny),
+                        _ => self.pos_micro_menu = (nx, ny),
                     }
                 }
             }
@@ -795,6 +816,12 @@ impl ApplicationHandler for App {
                                 let (px, py) = self.pos_inventaire;
                                 if my >= py && my <= py + 30.0 && mx >= px && mx <= px + LARGEUR_INVENTAIRE {
                                     self.drag_panneau = Some(2); self.drag_offset = (mx - px, my - py); dragge = true;
+                                }
+                            }
+                            if !dragge {
+                                let (px, py) = self.pos_micro_menu;
+                                if my >= py && my <= py + 30.0 && mx >= px && mx <= px + LARGEUR_MICRO_MENU {
+                                    self.drag_panneau = Some(3); self.drag_offset = (mx - px, my - py); dragge = true;
                                 }
                             }
                             if dragge { return; }
@@ -919,13 +946,19 @@ impl ApplicationHandler for App {
                             (self.panneau_inventaire && {
                                 let (px, py) = self.pos_inventaire;
                                 mx >= px && mx <= px + LARGEUR_INVENTAIRE && my >= py && my <= py + HAUTEUR_INVENTAIRE
+                            }) ||
+                            ({
+                                let (px, py) = self.pos_micro_menu;
+                                mx >= px && mx <= px + LARGEUR_MICRO_MENU && my >= py && my <= py + HAUTEUR_MICRO_MENU
                             });
                         if dans_panneau { return; }
                     }
                     if !self.mode_editeur && self.mode == Mode::Exploration {
-                        // Bouton "Fiche".
+                        // Boutons du micro menu.
                         if matches!(button, winit::event::MouseButton::Left) {
-                            let (bx, by, bw, bh) = (sw - 380.0, 30.0, 110.0, 32.0);
+                            let (px, py) = self.pos_micro_menu;
+                            // Fiche
+                            let (bx, by, bw, bh) = (px + 8.0, py + 34.0, 124.0, 28.0);
                             if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
                                 if !self.fiche_positionnee {
                                     self.pos_fiche = ((sw - LARGEUR_FICHE) / 2.0, (sh - HAUTEUR_FICHE) / 2.0);
@@ -941,7 +974,8 @@ impl ApplicationHandler for App {
                                 }
                                 self.mettre_a_jour_titre(); return;
                             }
-                            let (bx, by, bw, bh) = (sw - 260.0, 30.0, 100.0, 32.0);
+                            // Sorts
+                            let (bx, by, bw, bh) = (px + 8.0, py + 66.0, 124.0, 28.0);
                             if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
                                 if !self.sorts_positionnee {
                                     self.pos_sorts = ((sw - LARGEUR_SORTS) / 2.0, (sh - HAUTEUR_SORTS) / 2.0);
@@ -950,7 +984,8 @@ impl ApplicationHandler for App {
                                 self.panneau_sorts = !self.panneau_sorts;
                                 self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                             }
-                            let (bx, by, bw, bh) = (sw - 150.0, 30.0, 120.0, 32.0);
+                            // Inventaire
+                            let (bx, by, bw, bh) = (px + 8.0, py + 98.0, 124.0, 28.0);
                             if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
                                 if !self.inventaire_positionnee {
                                     self.pos_inventaire = ((sw - LARGEUR_INVENTAIRE) / 2.0, (sh - HAUTEUR_INVENTAIRE) / 2.0);
@@ -1083,13 +1118,6 @@ impl ApplicationHandler for App {
                         m.ui_text(20.0, 40.0, "MODE EXPLORATION", 24.0, [0.0,1.0,0.0,1.0]);
                         m.ui_text(20.0, 70.0, &self.message_jeu, 20.0, [0.83,0.83,0.83,1.0]);
                         m.ui_text(20.0, 100.0, "Clic = déplacer | C = fiche | I = inventaire | N = carte | M = multijoueur | E = éditeur", 16.0, [0.83,0.83,0.83,1.0]);
-                        // Boutons cliquables pour ouvrir les panneaux.
-                        m.ui_rect(sw - 380.0, 30.0, 110.0, 32.0, [0.15, 0.15, 0.3, 0.9]);
-                        m.ui_text(sw - 372.0, 38.0, "Fiche (C)", 16.0, [1.0,1.0,1.0,1.0]);
-                        m.ui_rect(sw - 260.0, 30.0, 100.0, 32.0, [0.15, 0.15, 0.3, 0.9]);
-                        m.ui_text(sw - 252.0, 38.0, "Sorts (S)", 16.0, [1.0,1.0,1.0,1.0]);
-                        m.ui_rect(sw - 150.0, 30.0, 120.0, 32.0, [0.15, 0.15, 0.3, 0.9]);
-                        m.ui_text(sw - 142.0, 38.0, "Inventaire (I)", 16.0, [1.0,1.0,1.0,1.0]);
                         m.ui_text(20.0, 125.0, "Tuile cyan = sortie vers une autre carte", 14.0, [0.0,0.8,0.8,1.0]);
                     }
                     if self.mode_editeur {
@@ -1114,6 +1142,7 @@ impl ApplicationHandler for App {
                                          if self.panneau_fiche { App::dessiner_panneau_fiche(m, sw, sh, self.pos_fiche, &self.heros, &self.modif_carac, self.champ_carac, &self.texte_champ, &self.message_panneau); }
                      if self.panneau_sorts { App::dessiner_panneau_sorts(m, sw, sh, self.pos_sorts, &self.heros, &self.message_panneau); }
                      if self.panneau_inventaire { App::dessiner_panneau_inventaire(m, sw, sh, self.pos_inventaire, &self.heros, &self.message_panneau); }
+                     if !self.mode_editeur && self.mode == Mode::Exploration { App::dessiner_micro_menu(m, sw, sh, self.pos_micro_menu); }
                 }
 
                 // Rendu
@@ -1173,7 +1202,7 @@ fn main() {
         monstre_pos,
         mode_editeur: false, type_selectionne: TypeCase::Herbe, cursor: Position::nouveau(0, 0), ctrl_down: false,
         partie, heros, objets, panneau_fiche: false, panneau_inventaire: false, panneau_sorts: false,
-        pos_fiche: (40.0, 130.0), pos_sorts: (40.0, 130.0), pos_inventaire: (40.0, 130.0),
+        pos_fiche: (40.0, 130.0), pos_sorts: (40.0, 130.0), pos_inventaire: (40.0, 130.0), pos_micro_menu: (40.0, 130.0),
         fiche_positionnee: false, sorts_positionnee: false, inventaire_positionnee: false,
         drag_panneau: None, drag_offset: (0.0, 0.0),
         modif_carac: [0; 6], champ_carac: None, texte_champ: String::new(), champ_nouveau: false,
