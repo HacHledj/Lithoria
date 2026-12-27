@@ -478,6 +478,15 @@ impl ModulesHud {
         self.glissage.is_some()
     }
 
+    /// Retourne le module dont la barre de titre contient le point.
+    pub fn module_de_barre(&self, mx: f32, my: f32) -> Option<Module> {
+        self.modules
+            .iter()
+            .rev()
+            .find(|m| m.visible && m.dans_barre(mx, my))
+            .map(|m| m.module)
+    }
+
     /// Retourne le module visible sous le point (le plus en avant).
     pub fn sous(&self, mx: f32, my: f32) -> Option<Module> {
         self.modules

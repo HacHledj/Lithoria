@@ -16,6 +16,7 @@ use mon_jeu_dragon::pathfinding::pathfinding_a_star;
 
 use mon_jeu_dragon::{Contexte, Grille, Position, TypeCase};
 use std::sync::Arc;
+use std::time::Duration;
 use std::time::Instant;
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, KeyEvent, WindowEvent};
@@ -74,6 +75,8 @@ struct App {
     mouse_pos: (f32, f32),
     // Zoom de la camera (molette de la souris) : 1.0 par defaut.
     zoom_camera: f32,
+    // Dernier clic sur une barre de titre (pour le double-clic).
+    dernier_clic_titre: Option<(Instant, Module)>,
 }
 
 impl App {
@@ -920,6 +923,33 @@ impl ApplicationHandler for App {
                         self.mettre_a_jour_titre();
                         return;
                     }
+                    // Double-clic sur une barre de titre : retour à la position d'origine.
+                    if matches!(button, winit::event::MouseButton::Left) {
+                        if let Some(module) = self.modules.module_de_barre(mx, my) {
+                            let maintenant = Instant::now();
+                            let est_double = self.dernier_clic_titre
+                                .as_ref()
+                                .map(|(t, m)| *m == module && maintenant.duration_since(*t) < Duration::from_millis(400))
+                                .unwrap_or(false);
+                            if est_double {
+                                if let Some((sw, sh)) = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32)) {
+                                    let etat = self.modules.get_mut(module);
+                                    match module {
+                                        Module::MicroMenu => etat.placer_a_droite(sw, sh),
+                                        Module::VieCaracteristiques => etat.placer_en_bas_centre(sw, sh),
+                                        _ => etat.centrer(sw, sh),
+                                    }
+                                }
+                                self.dernier_clic_titre = None;
+                                self.message_panneau.clear();
+                                self.mettre_a_jour_titre();
+                                return;
+                            }
+                            self.dernier_clic_titre = Some((maintenant, module));
+                        } else {
+                            self.dernier_clic_titre = None;
+                        }
+                    }
                     // Modules du HUD : glissement par la barre de titre.
                     if matches!(button, winit::event::MouseButton::Left)
                         && self.modules.commencer_glissement(mx, my)
@@ -1340,6 +1370,7 @@ fn main() {
         monstre_attente: 0.0, retour_attente: 0.0, combat_retourne: false,
         client: None,
         dernier_instant: None, mouse_pos: (0.0, 0.0), zoom_camera: 1.0,
+        dernier_clic_titre: None,
     };
     event_loop.run_app(&mut app).unwrap();
 }
