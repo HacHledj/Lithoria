@@ -1868,7 +1868,7 @@ impl ApplicationHandler for App {
                         let vtext = format!("v{}", version);
                         let twv = m.ui_text_largeur(&vtext, 10.0);
                         let last_by = py + 10.0 + (labels.len() as f32 - 1.0) * (bth + gap);
-                        m.ui_text(px + (pw - twv) / 2.0, last_by - 14.0, &vtext, 10.0, [0.7, 0.7, 0.7, 1.0]);
+                        m.ui_text(px + (pw - twv) / 2.0, last_by + bth + 4.0, &vtext, 10.0, [0.7, 0.7, 0.7, 1.0]);
                     }
                 }
 

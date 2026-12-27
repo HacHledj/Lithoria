@@ -562,7 +562,8 @@ impl ModulesHud {
         let y = 8.0;
         let marge = 10.0;
         let espace = 4.0;
-        let mut x = largeur_fenetre - marge;
+        // Décalage pour laisser la place au bouton Menu Principal (en haut à droite).
+        let mut x = largeur_fenetre - marge - 160.0;
         let mut boutons = Vec::new();
         for module in Module::TOUS.iter().rev() {
             let libelle = module.libelle_bouton();
