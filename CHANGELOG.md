@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-12-27
+
+### Changed
+
+- Position par défaut du module Altérations : haut de l'écran, collé au bord supérieur gauche.
+
 ## [0.1.12] - 2026-12-27
 
 ### Changed
