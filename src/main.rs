@@ -59,6 +59,9 @@ struct App {
     pos_fiche: (f32, f32),
     pos_sorts: (f32, f32),
     pos_inventaire: (f32, f32),
+    fiche_positionnee: bool,
+    sorts_positionnee: bool,
+    inventaire_positionnee: bool,
     // Glissement d'un panneau par sa barre de titre.
     drag_panneau: Option<u8>,
     drag_offset: (f32, f32),
@@ -429,6 +432,13 @@ impl ApplicationHandler for App {
                 // Panneaux
                 if !self.mode_editeur && self.mode == Mode::Exploration {
                     if code == KeyCode::KeyC {
+                        if self.panneau_fiche == false && !self.fiche_positionnee {
+                            if let Some(m) = self.moteur.as_ref() {
+                                let sw = m.size.width as f32; let sh = m.size.height as f32;
+                                self.pos_fiche = ((sw - 520.0) / 2.0, (sh - 500.0) / 2.0);
+                            }
+                            self.fiche_positionnee = true;
+                        }
                         self.panneau_fiche = !self.panneau_fiche; self.panneau_inventaire = false; self.panneau_sorts = false; self.message_panneau.clear();
                         if self.panneau_fiche {
                             let pr = &self.heros.points_repartis;
@@ -438,9 +448,23 @@ impl ApplicationHandler for App {
                         self.mettre_a_jour_titre(); return;
                     }
                     if code == KeyCode::KeyI {
+                        if self.panneau_inventaire == false && !self.inventaire_positionnee {
+                            if let Some(m) = self.moteur.as_ref() {
+                                let sw = m.size.width as f32; let sh = m.size.height as f32;
+                                self.pos_inventaire = ((sw - 400.0) / 2.0, (sh - 360.0) / 2.0);
+                            }
+                            self.inventaire_positionnee = true;
+                        }
                         self.panneau_inventaire = !self.panneau_inventaire; self.panneau_fiche = false; self.panneau_sorts = false; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                     }
                     if code == KeyCode::KeyS {
+                        if self.panneau_sorts == false && !self.sorts_positionnee {
+                            if let Some(m) = self.moteur.as_ref() {
+                                let sw = m.size.width as f32; let sh = m.size.height as f32;
+                                self.pos_sorts = ((sw - 400.0) / 2.0, (sh - 300.0) / 2.0);
+                            }
+                            self.sorts_positionnee = true;
+                        }
                         self.panneau_sorts = !self.panneau_sorts; self.panneau_fiche = false; self.panneau_inventaire = false; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                     }
                 }
@@ -719,7 +743,7 @@ impl ApplicationHandler for App {
                 let (mx, my) = self.mouse_pos;
                 if let Some(m) = self.moteur.as_ref() {
                     let sw = m.size.width as f32;
-                    let _sh = m.size.height as f32;
+                    let sh = m.size.height as f32;
                     // Boutons cliquables des panneaux (ouvrir / fermer).
                     if self.panneau_fiche || self.panneau_inventaire || self.panneau_sorts {
                         // Bouton "Fermer" en haut a droite du panneau.
@@ -848,6 +872,10 @@ impl ApplicationHandler for App {
                         if matches!(button, winit::event::MouseButton::Left) {
                             let (bx, by, bw, bh) = (sw - 380.0, 30.0, 110.0, 32.0);
                             if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
+                                if !self.fiche_positionnee {
+                                    self.pos_fiche = ((sw - 520.0) / 2.0, (sh - 500.0) / 2.0);
+                                    self.fiche_positionnee = true;
+                                }
                                 self.panneau_fiche = true; self.panneau_inventaire = false; self.panneau_sorts = false;
                                 self.message_panneau.clear();
                                 let pr = &self.heros.points_repartis;
@@ -857,11 +885,19 @@ impl ApplicationHandler for App {
                             }
                             let (bx, by, bw, bh) = (sw - 260.0, 30.0, 100.0, 32.0);
                             if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
+                                if !self.sorts_positionnee {
+                                    self.pos_sorts = ((sw - 400.0) / 2.0, (sh - 300.0) / 2.0);
+                                    self.sorts_positionnee = true;
+                                }
                                 self.panneau_sorts = true; self.panneau_fiche = false; self.panneau_inventaire = false;
                                 self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                             }
                             let (bx, by, bw, bh) = (sw - 150.0, 30.0, 120.0, 32.0);
                             if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
+                                if !self.inventaire_positionnee {
+                                    self.pos_inventaire = ((sw - 400.0) / 2.0, (sh - 360.0) / 2.0);
+                                    self.inventaire_positionnee = true;
+                                }
                                 self.panneau_inventaire = true; self.panneau_fiche = false; self.panneau_sorts = false;
                                 self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                             }
@@ -1080,6 +1116,7 @@ fn main() {
         mode_editeur: false, type_selectionne: TypeCase::Herbe, cursor: Position::nouveau(0, 0), ctrl_down: false,
         partie, heros, objets, panneau_fiche: false, panneau_inventaire: false, panneau_sorts: false,
         pos_fiche: (40.0, 130.0), pos_sorts: (40.0, 130.0), pos_inventaire: (40.0, 130.0),
+        fiche_positionnee: false, sorts_positionnee: false, inventaire_positionnee: false,
         drag_panneau: None, drag_offset: (0.0, 0.0),
         modif_carac: [0; 6], champ_carac: None, texte_champ: String::new(), champ_nouveau: false,
         message_jeu: "Explore la carte. Approche le monstre pour combattre !".to_string(),
