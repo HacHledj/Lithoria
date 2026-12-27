@@ -802,7 +802,7 @@ impl ApplicationHandler for App {
                             }
                             if !dragge && self.panneau_inventaire {
                                 let (px, py) = self.pos_inventaire;
-                                if my >= py && my <= py + 30.0 && mx >= px && mx <= px + 400.0 {
+                                if my >= py && my <= py + 30.0 && mx >= px && mx <= px + 660.0 {
                                     self.drag_panneau = Some(2); self.drag_offset = (mx - px, my - py); dragge = true;
                                 }
                             }
