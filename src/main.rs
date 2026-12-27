@@ -989,6 +989,13 @@ impl ApplicationHandler for App {
                             });
                         if dans_panneau { return; }
                     }
+                    // Le micro menu bloque aussi le deplacement du heros.
+                    {
+                        let (px, py) = self.pos_micro_menu;
+                        if mx >= px && mx <= px + LARGEUR_MICRO_MENU && my >= py && my <= py + HAUTEUR_MICRO_MENU {
+                            return;
+                        }
+                    }
                     if let Some(pos) = Self::case_sous_souris(m, mx, my) {
                         if self.carte.est_dans(&pos) {
                             if self.mode_editeur {
