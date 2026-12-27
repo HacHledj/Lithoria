@@ -321,7 +321,8 @@ impl App {
             }
         }
         if let Some(m) = self.moteur.as_mut() {
-            let (px, pz) = self.hero_visuel;
+            let px = self.hero_visuel.0;
+            let pz = (self.carte.hauteur as f32 - 1.0) - self.hero_visuel.1;
             m.camera.target = Vec3::new(px, 0.0, pz);
             let d = 8.0 * self.zoom_camera;
             m.camera.position = Vec3::new(px, d, pz + d);
@@ -931,7 +932,8 @@ impl ApplicationHandler for App {
                 };
                 self.zoomer_camera(dy);
                 if let Some(m) = self.moteur.as_mut() {
-                    let (px, pz) = self.hero_visuel;
+                    let px = self.hero_visuel.0;
+                    let pz = (self.carte.hauteur as f32 - 1.0) - self.hero_visuel.1;
                     m.camera.target = Vec3::new(px, 0.0, pz);
                     let d = 8.0 * self.zoom_camera;
                     m.camera.position = Vec3::new(px, d, pz + d);
@@ -1164,7 +1166,8 @@ impl ApplicationHandler for App {
                     if self.modules.sous(mx, my).is_some() {
                         return;
                     }
-                    if let Some(pos) = Self::case_sous_souris(m, mx, my) {
+                    if let Some(pos_brut) = Self::case_sous_souris(m, mx, my) {
+                        let pos = Position::nouveau(pos_brut.x, self.carte.hauteur as i32 - 1 - pos_brut.y);
                         if self.carte.est_dans(&pos) {
                             if self.mode_editeur {
                                 // handled by keyboard; ignore mouse
@@ -1504,32 +1507,33 @@ impl ApplicationHandler for App {
                 // Rendu
                 if let Some(m) = self.moteur.as_mut() {
                     let mut cases = Vec::new();
+                    let h = self.carte.hauteur as i32;
                     for y in 0..(self.carte.hauteur as i32) {
                         for x in 0..(self.carte.largeur as i32) {
                             let t = self.carte.case(&Position::nouveau(x, y)).unwrap_or(TypeCase::Herbe);
-                            cases.push((x, y, t));
+                            cases.push((x, (h - 1) - y, t));
                         }
                     }
-                    let joueur_render = self.hero_visuel;
+                    let joueur_render = (self.hero_visuel.0, (h - 1) as f32 - self.hero_visuel.1);
                     let monstre_render = match self.mode {
-                        Mode::Exploration => self.monstre_pos.map(|p| (p.x as f32, p.y as f32)),
-                        Mode::Combat => Some((self.partie.pos_monstre.x as f32, self.partie.pos_monstre.y as f32)),
+                        Mode::Exploration => self.monstre_pos.map(|p| (p.x as f32, (h - 1) as f32 - p.y as f32)),
+                        Mode::Combat => Some((self.partie.pos_monstre.x as f32, (h - 1) as f32 - self.partie.pos_monstre.y as f32)),
                         Mode::Multijoueur => None,
                     };
                     // extra cubes: editor cursor
                     let mut extra: Vec<(f32, f32, [f32; 3])> = Vec::new();
                     if self.mode_editeur {
-                        extra.push((self.cursor.x as f32, self.cursor.y as f32, [1.0, 1.0, 0.0]));
+                        extra.push((self.cursor.x as f32, (h - 1) as f32 - self.cursor.y as f32, [1.0, 1.0, 0.0]));
                     }
                     // Surbrillance des cases atteignables en combat.
                     let mut surbrillance: Vec<(i32, i32)> = Vec::new();
                     if self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.etat.est_tour_joueur() {
                         for p in self.partie.cases_de_deplacement(&self.carte) {
-                            surbrillance.push((p.x, p.y));
+                            surbrillance.push((p.x, (h - 1) - p.y));
                         }
                     }
                     // Sorties de la carte courante.
-                    let sorties: Vec<(i32, i32)> = self.carte.sorties.iter().map(|s| (s.x, s.y)).collect();
+                    let sorties: Vec<(i32, i32)> = self.carte.sorties.iter().map(|s| (s.x, (h - 1) - s.y)).collect();
                     m.rendre_frame(&cases, joueur_render, monstre_render, &extra, &surbrillance, &sorties);
                 }
 
