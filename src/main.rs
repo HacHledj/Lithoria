@@ -87,6 +87,8 @@ struct App {
     dernier_clic_titre: Option<(Instant, Module)>,
     // Menu principal (voile noir + menu central).
     menu_principal_ouvert: bool,
+    // Fenêtre Options.
+    options_ouvert: bool,
 }
 
 impl App {
@@ -1172,6 +1174,7 @@ impl ApplicationHandler for App {
                                 match *label {
                                     "Revenir au jeu" => { self.menu_principal_ouvert = false; }
                                     "Quitter Lithoria" => { event_loop.exit(); }
+                                    "Options" => { self.options_ouvert = true; self.menu_principal_ouvert = false; }
                                     _ => { self.message_jeu = format!("{} : bientôt disponible", label); self.menu_principal_ouvert = false; }
                                 }
                                 break;
@@ -1191,6 +1194,28 @@ impl ApplicationHandler for App {
                             return;
                         }
                     }
+                }
+                // Fenêtre Options : gestion des clics.
+                if self.options_ouvert && matches!(button, winit::event::MouseButton::Left) {
+                    let (sw, sh) = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32)).unwrap_or((1280.0, 720.0));
+                    let pw = 420.0f32;
+                    let ph = 320.0f32;
+                    let px = (sw - pw) / 2.0;
+                    let py = (sh - ph) / 2.0;
+                    // Bouton Fermer.
+                    let bw = 120.0f32;
+                    let bh = 32.0f32;
+                    let bx = px + (pw - bw) / 2.0;
+                    let by = py + ph - bh - 16.0;
+                    if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
+                        self.options_ouvert = false;
+                        return;
+                    }
+                    // Clic en dehors ferme la fenêtre.
+                    if mx < px || mx > px + pw || my < py || my > py + ph {
+                        self.options_ouvert = false;
+                    }
+                    return;
                 }
                 if let Some(m) = self.moteur.as_ref() {
                     // Boutons fixes des modules en haut à droite.
@@ -1870,6 +1895,27 @@ impl ApplicationHandler for App {
                         let last_by = py + 10.0 + (labels.len() as f32 - 1.0) * (bth + gap);
                         m.ui_text(px + (pw - twv) / 2.0, last_by + bth - 2.0, &vtext, 10.0, [0.7, 0.7, 0.7, 1.0]);
                     }
+                    // Fenêtre Options.
+                    if self.options_ouvert {
+                        m.ui_rect(0.0, 0.0, sw, sh, [0.0, 0.0, 0.0, 0.55]);
+                        let pw = 420.0f32;
+                        let ph = 320.0f32;
+                        let px = (sw - pw) / 2.0;
+                        let py = (sh - ph) / 2.0;
+                        m.ui_rect(px, py, pw, ph, [0.12, 0.12, 0.18, 0.98]);
+                        // Titre.
+                        m.ui_rect(px, py, pw, 32.0, [0.18, 0.18, 0.28, 1.0]);
+                        let twt = m.ui_text_largeur("Options", 16.0);
+                        m.ui_text(px + (pw - twt) / 2.0, py + m.ui_decalage_vertical(16.0, 32.0), "Options", 16.0, [1.0, 1.0, 1.0, 1.0]);
+                        // Bouton Fermer.
+                        let bw = 120.0f32;
+                        let bh = 32.0f32;
+                        let bx = px + (pw - bw) / 2.0;
+                        let by = py + ph - bh - 16.0;
+                        m.ui_rect(bx, by, bw, bh, [0.22, 0.22, 0.32, 1.0]);
+                        let twf = m.ui_text_largeur("Fermer", 14.0);
+                        m.ui_text(bx + (bw - twf) / 2.0, by + m.ui_decalage_vertical(14.0, bh), "Fermer", 14.0, [1.0, 1.0, 1.0, 1.0]);
+                    }
                 }
 
                 // Rendu
@@ -1958,6 +2004,7 @@ fn main() {
         dernier_instant: None, mouse_pos: (0.0, 0.0), zoom_camera: 1.0,
         dernier_clic_titre: None,
         menu_principal_ouvert: false,
+        options_ouvert: false,
     };
     event_loop.run_app(&mut app).unwrap();
 }

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-27
+
+### Added
+
+- Fenêtre Options accessible depuis le menu principal (bouton Options), avec un voile noir et un bouton Fermer.
+
 ## [0.6.2] - 2026-12-27
 
 ### Fixed
