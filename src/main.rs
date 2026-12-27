@@ -388,7 +388,7 @@ impl App {
         }
 
         // Partie droite : sac en grille.
-        let grid_x = x0 + 250.0;
+        let grid_x = x0 + 330.0;
         moteur.ui_text(grid_x, y0 + 42.0, &format!("Sac ({} objet(s))", heros.inventaire.len()), 20.0, [1.0, 0.84, 0.0, 1.0]);
         let cell = 48.0;
         let gap = 4.0;
@@ -878,7 +878,7 @@ impl ApplicationHandler for App {
                                     }
                                 }
                                 // Clic sur une case du sac = equiper.
-                                let grid_x = px + 250.0;
+                                let grid_x = px + 330.0;
                                 let grid_y = py + 70.0;
                                 let cell = 48.0;
                                 let gap = 4.0;
