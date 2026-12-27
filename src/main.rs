@@ -249,16 +249,18 @@ impl App {
         let cp = if heros.points_carac > 0 { [0.0,1.0,0.0,1.0] } else { [1.0,1.0,1.0,1.0] };
         moteur.ui_text(x, y, &format!("Points à répartir : {}", heros.points_carac), 20.0, cp); y += 28.0;
         moteur.ui_text(x, y, "1=Force 2=Agilité 3=Intelligence 4=Chance 5=Vitalité 6=Sagesse", 16.0, [0.83,0.83,0.83,1.0]); y += 36.0;
-        // Boutons cliquables pour repartir les points.
-        let labels = ["F +1", "A +1", "I +1", "C +1", "V +1", "S +1"];
-        for i in 0..6 {
-            let bx = x + i as f32 * 78.0;
-            moteur.ui_rect(bx, y, 70.0, 30.0, [0.15, 0.15, 0.3, 0.9]);
-            moteur.ui_text(bx + 14.0, y + 8.0, labels[i], 14.0, [1.0,1.0,1.0,1.0]);
-        }
-        y += 36.0;
+        // Une ligne par caracteristique, avec bouton +1 a droite.
         let c = &stats.caracteristiques;
-        moteur.ui_text(x, y, &format!("Force {}  Agilité {}  Intelligence {}  Chance {}  Vitalité {}  Sagesse {}", c.force, c.agilite, c.intelligence, c.chance, c.vitalite, c.sagesse), 18.0, [1.0,1.0,1.0,1.0]); y += 32.0;
+        let noms = ["Force", "Agilité", "Intelligence", "Chance", "Vitalité", "Sagesse"];
+        let vals = [c.force, c.agilite, c.intelligence, c.chance, c.vitalite, c.sagesse];
+        for i in 0..6 {
+            let by = y + i as f32 * 30.0;
+            moteur.ui_text(x, by, &format!("{} : {}", noms[i], vals[i]), 18.0, [1.0,1.0,1.0,1.0]);
+            moteur.ui_rect(x + 200.0, by - 2.0, 70.0, 26.0, [0.15, 0.15, 0.3, 0.9]);
+            moteur.ui_text(x + 214.0, by + 4.0, "+1", 14.0, [1.0,1.0,1.0,1.0]);
+        }
+        y += 6.0 * 30.0 + 8.0;
+        moteur.ui_text(x, y, &format!("PV {}   PA {}   PM {}   PO {}", stats.pv_max, stats.pa, stats.pm, stats.po), 20.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         moteur.ui_text(x, y, &format!("PV {}   PA {}   PM {}   PO {}", stats.pv_max, stats.pa, stats.pm, stats.po), 20.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         let sorts = if heros.sorts.is_empty() { "(aucun)".to_string() } else { heros.sorts.join(", ") };
         moteur.ui_text(x, y, &format!("Sorts : {}", sorts), 18.0, [1.0,1.0,1.0,1.0]); y += 40.0;
@@ -629,9 +631,9 @@ impl ApplicationHandler for App {
                             if self.panneau_fiche {
                                 let caracs = [Caracteristique::Force, Caracteristique::Agilite, Caracteristique::Intelligence, Caracteristique::Chance, Caracteristique::Vitalite, Caracteristique::Sagesse];
                                 for i in 0..6 {
-                                    let bx = 64.0 + i as f32 * 78.0;
-                                    let by = 340.0;
-                                    if mx >= bx && mx <= bx + 70.0 && my >= by && my <= by + 30.0 {
+                                    let bx = 64.0 + 200.0;
+                                    let by = 340.0 + i as f32 * 30.0;
+                                    if mx >= bx && mx <= bx + 70.0 && my >= by && my <= by + 26.0 {
                                         let c = caracs[i];
                                         if self.heros.depenser_point(c) {
                                             let _ = self.heros.sauvegarder(CHEMIN_SAUVEGARDE);
