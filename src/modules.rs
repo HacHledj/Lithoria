@@ -517,6 +517,7 @@ mod tests {
     #[test]
     fn glissement_par_la_barre_de_titre() {
         let mut hud = ModulesHud::nouveau();
+        hud.afficher(Module::VieCaracteristiques, false);
         hud.afficher(Module::MicroMenu, true);
         let pos = hud.get(Module::MicroMenu).position;
         // Clic dans la barre de titre (y + 10).
@@ -542,6 +543,8 @@ mod tests {
     #[test]
     fn module_masque_ignore_par_les_clics() {
         let mut hud = ModulesHud::nouveau();
+        hud.afficher(Module::MicroMenu, false);
+        hud.afficher(Module::VieCaracteristiques, false);
         let pos = hud.get(Module::MiniCarte).position;
         assert!(hud.sous(pos.0 + 20.0, pos.1 + 20.0).is_none());
         assert!(!hud.commencer_glissement(pos.0 + 20.0, pos.1 + 10.0));
@@ -580,6 +583,8 @@ mod tests {
     #[test]
     fn clic_met_le_module_au_premier_plan() {
         let mut hud = ModulesHud::nouveau();
+        hud.afficher(Module::MicroMenu, false);
+        hud.afficher(Module::VieCaracteristiques, false);
         for p in [Module::FicheHeros, Module::Sorts, Module::Inventaire] {
             hud.afficher(p, true);
         }
