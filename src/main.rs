@@ -439,8 +439,9 @@ impl ApplicationHandler for App {
                             }
                             self.fiche_positionnee = true;
                         }
-                        self.panneau_fiche = !self.panneau_fiche; self.panneau_inventaire = false; self.panneau_sorts = false; self.message_panneau.clear();
-                        if self.panneau_fiche {
+                        let ouverture = !self.panneau_fiche;
+                        self.panneau_fiche = !self.panneau_fiche; self.message_panneau.clear();
+                        if ouverture {
                             let pr = &self.heros.points_repartis;
                             self.modif_carac = [pr.vitalite as i32, pr.force as i32, pr.intelligence as i32, pr.chance as i32, pr.agilite as i32, pr.sagesse as i32];
                             self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
@@ -455,7 +456,7 @@ impl ApplicationHandler for App {
                             }
                             self.inventaire_positionnee = true;
                         }
-                        self.panneau_inventaire = !self.panneau_inventaire; self.panneau_fiche = false; self.panneau_sorts = false; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
+                        self.panneau_inventaire = !self.panneau_inventaire; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                     }
                     if code == KeyCode::KeyS {
                         if self.panneau_sorts == false && !self.sorts_positionnee {
@@ -465,7 +466,7 @@ impl ApplicationHandler for App {
                             }
                             self.sorts_positionnee = true;
                         }
-                        self.panneau_sorts = !self.panneau_sorts; self.panneau_fiche = false; self.panneau_inventaire = false; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
+                        self.panneau_sorts = !self.panneau_sorts; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                     }
                 }
 
@@ -746,24 +747,52 @@ impl ApplicationHandler for App {
                     let sh = m.size.height as f32;
                     // Boutons cliquables des panneaux (ouvrir / fermer).
                     if self.panneau_fiche || self.panneau_inventaire || self.panneau_sorts {
-                        // Bouton "Fermer" en haut a droite du panneau.
-                        let (px, py) = if self.panneau_fiche { self.pos_fiche } else if self.panneau_sorts { self.pos_sorts } else { self.pos_inventaire };
-                        let largeur = if self.panneau_fiche { 520.0 } else { 400.0 };
-                        let bx = px + largeur - 28.0; let by = py + 3.0;
-                        if matches!(button, winit::event::MouseButton::Left)
-                            && mx >= bx && mx <= bx + 24.0 && my >= by && my <= by + 24.0 {
-                            self.panneau_fiche = false; self.panneau_inventaire = false; self.panneau_sorts = false;
-                            self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
+                        // Boutons "Fermer" (croix) de chaque panneau ouvert.
+                        if matches!(button, winit::event::MouseButton::Left) {
+                            if self.panneau_fiche {
+                                let (px, py) = self.pos_fiche;
+                                let bx = px + 520.0 - 28.0; let by = py + 3.0;
+                                if mx >= bx && mx <= bx + 24.0 && my >= by && my <= by + 24.0 {
+                                    self.panneau_fiche = false; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
+                                }
+                            }
+                            if self.panneau_sorts {
+                                let (px, py) = self.pos_sorts;
+                                let bx = px + 400.0 - 28.0; let by = py + 3.0;
+                                if mx >= bx && mx <= bx + 24.0 && my >= by && my <= by + 24.0 {
+                                    self.panneau_sorts = false; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
+                                }
+                            }
+                            if self.panneau_inventaire {
+                                let (px, py) = self.pos_inventaire;
+                                let bx = px + 400.0 - 28.0; let by = py + 3.0;
+                                if mx >= bx && mx <= bx + 24.0 && my >= by && my <= by + 24.0 {
+                                    self.panneau_inventaire = false; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
+                                }
+                            }
                         }
                         if matches!(button, winit::event::MouseButton::Left) {
-                            // Glisser le panneau par sa barre de titre.
-                            let (px, py) = if self.panneau_fiche { self.pos_fiche } else if self.panneau_sorts { self.pos_sorts } else { self.pos_inventaire };
-                            let largeur = if self.panneau_fiche { 520.0 } else { 400.0 };
-                            if my >= py && my <= py + 30.0 && mx >= px && mx <= px + largeur {
-                                self.drag_panneau = Some(if self.panneau_fiche { 0 } else if self.panneau_sorts { 1 } else { 2 });
-                                self.drag_offset = (mx - px, my - py);
-                                return;
+                            // Glisser un panneau par sa barre de titre.
+                            let mut dragge = false;
+                            if self.panneau_fiche {
+                                let (px, py) = self.pos_fiche;
+                                if my >= py && my <= py + 30.0 && mx >= px && mx <= px + 520.0 {
+                                    self.drag_panneau = Some(0); self.drag_offset = (mx - px, my - py); dragge = true;
+                                }
                             }
+                            if !dragge && self.panneau_sorts {
+                                let (px, py) = self.pos_sorts;
+                                if my >= py && my <= py + 30.0 && mx >= px && mx <= px + 400.0 {
+                                    self.drag_panneau = Some(1); self.drag_offset = (mx - px, my - py); dragge = true;
+                                }
+                            }
+                            if !dragge && self.panneau_inventaire {
+                                let (px, py) = self.pos_inventaire;
+                                if my >= py && my <= py + 30.0 && mx >= px && mx <= px + 400.0 {
+                                    self.drag_panneau = Some(2); self.drag_offset = (mx - px, my - py); dragge = true;
+                                }
+                            }
+                            if dragge { return; }
                             if self.panneau_fiche {
                                 let spent = [self.heros.points_repartis.force as i32, self.heros.points_repartis.agilite as i32, self.heros.points_repartis.intelligence as i32, self.heros.points_repartis.chance as i32, self.heros.points_repartis.vitalite as i32, self.heros.points_repartis.sagesse as i32];
                                 let total_dispo = self.heros.points_carac as i32 + spent.iter().sum::<i32>();
@@ -864,8 +893,21 @@ impl ApplicationHandler for App {
                                 }
                             }
                         }
-                        // Ignorer les autres clics sur la carte quand un panneau est ouvert.
-                        return;
+                        // Clic a l'interieur d'un panneau ouvert : ne pas deplacer le heros.
+                        let dans_panneau =
+                            (self.panneau_fiche && {
+                                let (px, py) = self.pos_fiche;
+                                mx >= px && mx <= px + 520.0 && my >= py && my <= py + 500.0
+                            }) ||
+                            (self.panneau_sorts && {
+                                let (px, py) = self.pos_sorts;
+                                mx >= px && mx <= px + 400.0 && my >= py && my <= py + 300.0
+                            }) ||
+                            (self.panneau_inventaire && {
+                                let (px, py) = self.pos_inventaire;
+                                mx >= px && mx <= px + 400.0 && my >= py && my <= py + 360.0
+                            });
+                        if dans_panneau { return; }
                     }
                     if !self.mode_editeur && self.mode == Mode::Exploration {
                         // Bouton "Fiche".
@@ -876,11 +918,14 @@ impl ApplicationHandler for App {
                                     self.pos_fiche = ((sw - 520.0) / 2.0, (sh - 500.0) / 2.0);
                                     self.fiche_positionnee = true;
                                 }
-                                self.panneau_fiche = true; self.panneau_inventaire = false; self.panneau_sorts = false;
+                                let ouverture = !self.panneau_fiche;
+                                self.panneau_fiche = !self.panneau_fiche;
                                 self.message_panneau.clear();
-                                let pr = &self.heros.points_repartis;
-                                self.modif_carac = [pr.vitalite as i32, pr.force as i32, pr.intelligence as i32, pr.chance as i32, pr.agilite as i32, pr.sagesse as i32];
-                                self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
+                                if ouverture {
+                                    let pr = &self.heros.points_repartis;
+                                    self.modif_carac = [pr.vitalite as i32, pr.force as i32, pr.intelligence as i32, pr.chance as i32, pr.agilite as i32, pr.sagesse as i32];
+                                    self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
+                                }
                                 self.mettre_a_jour_titre(); return;
                             }
                             let (bx, by, bw, bh) = (sw - 260.0, 30.0, 100.0, 32.0);
@@ -889,7 +934,7 @@ impl ApplicationHandler for App {
                                     self.pos_sorts = ((sw - 400.0) / 2.0, (sh - 300.0) / 2.0);
                                     self.sorts_positionnee = true;
                                 }
-                                self.panneau_sorts = true; self.panneau_fiche = false; self.panneau_inventaire = false;
+                                self.panneau_sorts = !self.panneau_sorts;
                                 self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                             }
                             let (bx, by, bw, bh) = (sw - 150.0, 30.0, 120.0, 32.0);
@@ -898,7 +943,7 @@ impl ApplicationHandler for App {
                                     self.pos_inventaire = ((sw - 400.0) / 2.0, (sh - 360.0) / 2.0);
                                     self.inventaire_positionnee = true;
                                 }
-                                self.panneau_inventaire = true; self.panneau_fiche = false; self.panneau_sorts = false;
+                                self.panneau_inventaire = !self.panneau_inventaire;
                                 self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
                             }
                         }
