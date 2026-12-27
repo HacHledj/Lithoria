@@ -411,6 +411,8 @@ pub struct ModulesHud {
     glissage: Option<(usize, (f32, f32))>,
     /// Redimensionnement en cours : (module, poignée, rect initial).
     pub redimensionnement: Option<(Module, PoigneeRedimensionnement, (f32, f32, f32, f32))>,
+    /// Aperçu de l'emplacement magnétique pendant le glissement.
+    apercu_glissement: Option<(f32, f32, f32, f32)>,
 }
 
 impl ModulesHud {
@@ -423,6 +425,7 @@ impl ModulesHud {
                 .collect(),
             glissage: None,
             redimensionnement: None,
+            apercu_glissement: None,
         }
     }
 
@@ -532,8 +535,12 @@ impl ModulesHud {
         }
     }
 
+    /// Seuil de magnétisme, en pixels.
+    const SEUIL_MAGNET: f32 = 20.0;
+
     /// Déplace le module en cours de glissement, sans sortir de la fenêtre.
-    pub fn glisser(&mut self, mx: f32, my: f32, largeur_fenetre: f32, hauteur_fenetre: f32) {
+    /// Le magnétisme est actif sauf si `magnetisme` est faux (CTRL maintenu).
+    pub fn glisser(&mut self, mx: f32, my: f32, largeur_fenetre: f32, hauteur_fenetre: f32, magnetisme: bool) {
         if let Some((i, (ox, oy))) = self.glissage {
             let (w, h) = self.modules[i].taille;
             let ancien = self.modules[i].position;
@@ -547,12 +554,60 @@ impl ModulesHud {
             if (x, y) != ancien {
                 self.modules[i].deplace = true;
             }
+            if magnetisme {
+                let snap_x = Self::snap_axis(x, max_x, w, largeur_fenetre);
+                let snap_y = Self::snap_axis(y, max_y, h, hauteur_fenetre);
+                if snap_x.1 || snap_y.1 {
+                    self.apercu_glissement = Some((snap_x.0, snap_y.0, w, h));
+                } else {
+                    self.apercu_glissement = None;
+                }
+            } else {
+                self.apercu_glissement = None;
+            }
         }
     }
 
-    /// Arrête le glissement en cours.
+    /// Calcule l'aimantation sur un axe. Retourne (valeur, vrai si aimanté).
+    fn snap_axis(val: f32, max: f32, taille: f32, fenetre: f32) -> (f32, bool) {
+        let centre = ((fenetre - taille) / 2.0).max(0.0);
+        let candidats = [0.0_f32, max, centre];
+        let mut meilleur: Option<f32> = None;
+        let mut meilleure_dist = Self::SEUIL_MAGNET;
+        for c in candidats {
+            let d = (val - c).abs();
+            if d <= Self::SEUIL_MAGNET && d < meilleure_dist {
+                meilleure_dist = d;
+                meilleur = Some(c);
+            }
+        }
+        if let Some(c) = meilleur {
+            (c, true)
+        } else {
+            (val, false)
+        }
+    }
+
+    /// Arrête le glissement en cours et applique l'emplacement magnétique.
     pub fn fin_glissement(&mut self) {
+        if let Some((i, _)) = self.glissage {
+            if let Some((x, y, _, _)) = self.apercu_glissement {
+                self.modules[i].position = (x, y);
+                self.modules[i].deplace = true;
+            }
+        }
         self.glissage = None;
+        self.apercu_glissement = None;
+    }
+
+    /// Annule l'aperçu magnétique (CTRL maintenu).
+    pub fn annuler_apercu(&mut self) {
+        self.apercu_glissement = None;
+    }
+
+    /// Retourne l'aperçu magnétique en cours, s'il existe.
+    pub fn apercu_glissement(&self) -> Option<(f32, f32, f32, f32)> {
+        self.apercu_glissement
     }
 
     /// Vrai si un module est en cours de glissement.
@@ -799,7 +854,7 @@ mod tests {
         // Clic dans la barre de titre (y + 10).
         assert!(hud.commencer_glissement(pos.0 + 20.0, pos.1 + 10.0));
         assert!(hud.en_glissement());
-        hud.glisser(pos.0 + 120.0, pos.1 + 60.0, 10000.0, 10000.0);
+        hud.glisser(pos.0 + 120.0, pos.1 + 60.0, 10000.0, 10000.0, false);
         // Le décalage du clic est conservé : le module a bougé de (+100, +50).
         assert_eq!(hud.get(Module::MicroMenu).position, (pos.0 + 100.0, pos.1 + 50.0));
         hud.fin_glissement();

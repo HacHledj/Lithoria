@@ -659,10 +659,11 @@ impl ApplicationHandler for App {
             }
             WindowEvent::ModifiersChanged(m) => {
                 self.ctrl_down = m.state().control_key();
+                if self.ctrl_down && self.modules.en_glissement() { self.modules.annuler_apercu(); }
             }
             WindowEvent::KeyboardInput { event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Pressed, .. }, .. } => {
                 // Track ctrl via key too
-                if code == KeyCode::ControlLeft || code == KeyCode::ControlRight { self.ctrl_down = true; }
+                if code == KeyCode::ControlLeft || code == KeyCode::ControlRight { self.ctrl_down = true; if self.modules.en_glissement() { self.modules.annuler_apercu(); } }
 
                 if code == KeyCode::Escape {
                     if self.mode_editeur {
@@ -942,7 +943,7 @@ impl ApplicationHandler for App {
                 self.mettre_a_jour_titre();
             }
             WindowEvent::KeyboardInput { event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Released, .. }, .. } => {
-                if code == KeyCode::ControlLeft || code == KeyCode::ControlRight { self.ctrl_down = false; }
+                if code == KeyCode::ControlLeft || code == KeyCode::ControlRight { self.ctrl_down = false; if self.modules.en_glissement() { self.modules.annuler_apercu(); } }
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 let dy = match delta {
@@ -972,7 +973,7 @@ impl ApplicationHandler for App {
                     self.modules.redimensionner(self.mouse_pos.0, self.mouse_pos.1, sw, sh);
                 } else if self.modules.en_glissement() {
                     let (sw, sh) = self.moteur.as_ref().map_or((f32::INFINITY, f32::INFINITY), |m| (m.size.width as f32, m.size.height as f32));
-                    self.modules.glisser(self.mouse_pos.0, self.mouse_pos.1, sw, sh);
+                    self.modules.glisser(self.mouse_pos.0, self.mouse_pos.1, sw, sh, !self.ctrl_down);
                 }
                 // Curseur adapté aux poignées de redimensionnement.
                 if !self.modules.en_redimensionnement() && !self.modules.en_glissement() {
@@ -1333,6 +1334,7 @@ impl ApplicationHandler for App {
                 }
 
                 // Queue UI
+                let apercu_drag = self.modules.apercu_glissement();
                 if let Some(m) = self.moteur.as_mut() {
                     // HUD exploration
                     if !self.mode_editeur && self.mode == Mode::Exploration {
@@ -1385,6 +1387,9 @@ impl ApplicationHandler for App {
                     {
                         let (sw, sh) = (m.size.width as f32, m.size.height as f32);
                         self.modules.get_mut(Module::Chat).placer_en_bas_gauche(sw, sh);
+                    }
+                    if let Some((x, y, w, h)) = apercu_drag {
+                        m.ui_rect(x, y, w, h, [0.0, 0.0, 0.0, 0.35]);
                     }
                     for etat in self.modules.visibles() {
                         if self.mode_editeur && etat.module.est_panneau() { continue; }
