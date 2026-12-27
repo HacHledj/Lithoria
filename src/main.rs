@@ -1397,6 +1397,100 @@ impl ApplicationHandler for App {
                             }
                             Module::Sorts => App::dessiner_panneau_sorts(m, etat, &self.heros, &self.message_panneau),
                             Module::Inventaire => App::dessiner_panneau_inventaire(m, etat, &self.heros, &self.message_panneau),
+                            Module::SuiviQuetes => {
+                                let (x0, y0) = etat.position;
+                                m.ui_text(x0 + 12.0, y0 + 42.0, "Aucune quête suivie.", 14.0, [0.83, 0.83, 0.83, 1.0]);
+                                m.ui_text(x0 + 12.0, y0 + 62.0, "Ouvre le panneau Quêtes pour en choisir une.", 11.0, [0.6, 0.6, 0.6, 1.0]);
+                            }
+                            Module::MiniCarte => {
+                                let (x0, y0) = etat.position;
+                                m.ui_text(x0 + 8.0, y0 + 8.0, &self.carte_chemin, 10.0, [0.83, 0.83, 0.83, 1.0]);
+                                m.ui_text(x0 + 8.0, y0 + etat.taille.1 - 18.0, &format!("Joueur : ({}, {})", self.pos_joueur.x, self.pos_joueur.y), 10.0, [1.0, 1.0, 1.0, 1.0]);
+                            }
+                            Module::Emotes => {
+                                let (x0, y0) = etat.position;
+                                let emotes = ["Salut", "Bravo", "Rire", "Triste", "Colère", "Merci"];
+                                let cell = 60.0; let gap = 6.0;
+                                for (i, e) in emotes.iter().enumerate() {
+                                    let col = i % 3; let row = i / 3;
+                                    let cx = x0 + 8.0 + col as f32 * (cell + gap);
+                                    let cy = y0 + 36.0 + row as f32 * (cell + gap);
+                                    m.ui_rect(cx, cy, cell, cell, [0.15, 0.15, 0.3, 0.9]);
+                                    m.ui_text(cx + 6.0, cy + 22.0, e, 11.0, [1.0, 1.0, 1.0, 1.0]);
+                                }
+                            }
+                            Module::Chat => {
+                                let (x0, y0) = etat.position;
+                                let w = etat.taille.0;
+                                m.ui_rect(x0 + 8.0, y0 + 36.0, w - 16.0, etat.taille.1 - 80.0, [0.08, 0.08, 0.14, 0.9]);
+                                m.ui_text(x0 + 12.0, y0 + 44.0, "(aucun message)", 12.0, [0.6, 0.6, 0.6, 1.0]);
+                                m.ui_rect(x0 + 8.0, y0 + etat.taille.1 - 36.0, w - 16.0, 24.0, [0.12, 0.12, 0.22, 0.9]);
+                                m.ui_text(x0 + 12.0, y0 + etat.taille.1 - 32.0, "Tapez un message...", 11.0, [0.5, 0.5, 0.5, 1.0]);
+                            }
+                            Module::BarreSortsObjets => {
+                                let (x0, y0) = etat.position;
+                                let sorts = &self.heros.sorts;
+                                let cell = 48.0; let gap = 6.0;
+                                for (i, s) in sorts.iter().take(6).enumerate() {
+                                    let cx = x0 + 8.0 + i as f32 * (cell + gap);
+                                    let cy = y0 + 36.0;
+                                    m.ui_rect(cx, cy, cell, cell, [0.12, 0.12, 0.22, 0.9]);
+                                    m.ui_text(cx + 4.0, cy + 4.0, &format!("{}", i + 1), 10.0, [1.0, 0.84, 0.0, 1.0]);
+                                    m.ui_text(cx + 4.0, cy + 24.0, s, 9.0, [1.0, 1.0, 1.0, 1.0]);
+                                }
+                                if sorts.is_empty() {
+                                    m.ui_text(x0 + 12.0, y0 + 44.0, "(aucun sort)", 12.0, [0.6, 0.6, 0.6, 1.0]);
+                                }
+                            }
+                            Module::Groupe => {
+                                let (x0, y0) = etat.position;
+                                m.ui_text(x0 + 12.0, y0 + 42.0, "Groupe : vous seul", 14.0, [1.0, 1.0, 1.0, 1.0]);
+                                m.ui_text(x0 + 12.0, y0 + 62.0, "Invitez des joueurs pour former un groupe.", 11.0, [0.6, 0.6, 0.6, 1.0]);
+                            }
+                            Module::Alterations => {
+                                let (x0, y0) = etat.position;
+                                m.ui_text(x0 + 12.0, y0 + 42.0, "Aucune altération active.", 14.0, [0.83, 0.83, 0.83, 1.0]);
+                            }
+                            Module::Quetes => {
+                                let (x0, y0) = etat.position;
+                                m.ui_text(x0 + 24.0, y0 + 42.0, "Quêtes en cours", 18.0, [1.0, 0.84, 0.0, 1.0]);
+                                m.ui_text(x0 + 24.0, y0 + 70.0, "(aucune quête pour le moment)", 14.0, [0.6, 0.6, 0.6, 1.0]);
+                            }
+                            Module::Metiers => {
+                                let (x0, y0) = etat.position;
+                                m.ui_text(x0 + 24.0, y0 + 42.0, "Métiers", 18.0, [1.0, 0.84, 0.0, 1.0]);
+                                m.ui_text(x0 + 24.0, y0 + 70.0, "(aucun métier appris)", 14.0, [0.6, 0.6, 0.6, 1.0]);
+                            }
+                            Module::Succes => {
+                                let (x0, y0) = etat.position;
+                                m.ui_text(x0 + 24.0, y0 + 42.0, "Succès", 18.0, [1.0, 0.84, 0.0, 1.0]);
+                                m.ui_text(x0 + 24.0, y0 + 70.0, "(aucun succès débloqué)", 14.0, [0.6, 0.6, 0.6, 1.0]);
+                            }
+                            Module::Encyclopedie => {
+                                let (x0, y0) = etat.position;
+                                m.ui_text(x0 + 24.0, y0 + 42.0, "Encyclopédie", 18.0, [1.0, 0.84, 0.0, 1.0]);
+                                m.ui_text(x0 + 24.0, y0 + 70.0, "(contenu à venir)", 14.0, [0.6, 0.6, 0.6, 1.0]);
+                            }
+                            Module::Contacts => {
+                                let (x0, y0) = etat.position;
+                                m.ui_text(x0 + 24.0, y0 + 42.0, "Contacts", 18.0, [1.0, 0.84, 0.0, 1.0]);
+                                m.ui_text(x0 + 24.0, y0 + 70.0, "(aucun contact)", 14.0, [0.6, 0.6, 0.6, 1.0]);
+                            }
+                            Module::Guilde => {
+                                let (x0, y0) = etat.position;
+                                m.ui_text(x0 + 24.0, y0 + 42.0, "Guilde", 18.0, [1.0, 0.84, 0.0, 1.0]);
+                                m.ui_text(x0 + 24.0, y0 + 70.0, "(aucune guilde)", 14.0, [0.6, 0.6, 0.6, 1.0]);
+                            }
+                            Module::Boutique => {
+                                let (x0, y0) = etat.position;
+                                m.ui_text(x0 + 24.0, y0 + 42.0, "Boutique", 18.0, [1.0, 0.84, 0.0, 1.0]);
+                                m.ui_text(x0 + 24.0, y0 + 70.0, "(bientôt disponible)", 14.0, [0.6, 0.6, 0.6, 1.0]);
+                            }
+                            Module::Cosmetiques => {
+                                let (x0, y0) = etat.position;
+                                m.ui_text(x0 + 24.0, y0 + 42.0, "Cosmétiques", 18.0, [1.0, 0.84, 0.0, 1.0]);
+                                m.ui_text(x0 + 24.0, y0 + 70.0, "(bientôt disponible)", 14.0, [0.6, 0.6, 0.6, 1.0]);
+                            }
                             _ => {
                                 m.ui_text(etat.position.0 + 12.0, etat.position.1 + 42.0, "Module préparé (contenu à venir)", 14.0, [0.6, 0.6, 0.6, 1.0]);
                             }
