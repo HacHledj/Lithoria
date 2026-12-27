@@ -191,6 +191,12 @@ impl Partie {
         format!("{} à {} PO", self.sort.portee_min, self.portee_max_effective())
     }
 
+    /// Vrai si le sort donne est selectionnable/lancable maintenant
+    /// (tour du joueur, combat non termine, PA suffisants).
+    pub fn sort_lancable(&self, sort: &crate::sort::Sort) -> bool {
+        self.etat.est_tour_joueur() && !self.combat_termine && self.etat.peut_lancer(sort)
+    }
+
     /// Cases atteignables par le héros avec ses PM restants (zone bleue).
     pub fn cases_de_deplacement(&self, carte: &Grille) -> Vec<Position> {
         cases_atteignables_avec_obstacles(carte, &self.pos_heros, self.etat.pm_restants, &Contexte::Combat, &[self.pos_monstre])

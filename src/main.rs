@@ -1123,7 +1123,7 @@ impl ApplicationHandler for App {
                                 // Bascule : si le sort est déjà sélectionné, on le déselectionne.
                                 if self.sort_selectionne && self.partie.sort.nom == self.partie.sorts[i].nom {
                                     self.sort_selectionne = false;
-                                } else {
+                                } else if self.partie.sort_lancable(&self.partie.sorts[i]) {
                                     self.partie.sort = self.partie.sorts[i].clone();
                                     self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
                                     self.sort_selectionne = true;
@@ -1618,6 +1618,18 @@ impl ApplicationHandler for App {
                                 let cx = x0 + 8.0 + i as f32 * (cell + gap);
                                 let cy = y0 + 36.0;
                                 if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
+                                    // Sort non lançable : grisé et non sélectionnable.
+                                    let lancable = self
+                                        .partie
+                                        .sorts
+                                        .iter()
+                                        .find(|x| x.nom == *s)
+                                        .map(|so| self.partie.sort_lancable(so))
+                                        .unwrap_or(false);
+                                    if !lancable {
+                                        self.mettre_a_jour_titre();
+                                        return;
+                                    }
                                     // Bascule la sélection du sort.
                                     if self.sort_selectionne && self.partie.sort.nom == *s {
                                         self.sort_selectionne = false;
@@ -2009,9 +2021,21 @@ impl ApplicationHandler for App {
                                 for (i, s) in sorts.iter().take(6).enumerate() {
                                     let cx = x0 + 8.0 + i as f32 * (cell + gap);
                                     let cy = y0 + 36.0;
-                                    m.ui_rect(cx, cy, cell, cell, [0.12, 0.12, 0.22, 0.9]);
+                                    let lancable = self
+                                        .partie
+                                        .sorts
+                                        .iter()
+                                        .find(|x| x.nom == *s)
+                                        .map(|so| self.partie.sort_lancable(so))
+                                        .unwrap_or(false);
+                                    let (bg, tc) = if lancable {
+                                        ([0.12, 0.12, 0.22, 0.9], [1.0, 1.0, 1.0, 1.0])
+                                    } else {
+                                        ([0.06, 0.06, 0.10, 0.9], [0.4, 0.4, 0.45, 1.0])
+                                    };
+                                    m.ui_rect(cx, cy, cell, cell, bg);
                                     m.ui_text(cx + 4.0, cy + 4.0, &format!("{}", i + 1), 10.0, [1.0, 0.84, 0.0, 1.0]);
-                                    m.ui_text(cx + 4.0, cy + 24.0, s, 9.0, [1.0, 1.0, 1.0, 1.0]);
+                                    m.ui_text(cx + 4.0, cy + 24.0, s, 9.0, tc);
                                 }
                                 if sorts.is_empty() {
                                     m.ui_text(x0 + 12.0, y0 + 44.0, "(aucun sort)", 12.0, [0.6, 0.6, 0.6, 1.0]);

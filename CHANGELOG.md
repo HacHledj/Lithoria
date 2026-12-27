@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-27
+
+### Added
+
+- Sorts non lançables (PA insuffisants, hors tour, combat terminé) grisés et non sélectionnables dans la barre et au clavier.
+
 ## [0.10.1] - 2026-12-27
 
 ### Fixed
