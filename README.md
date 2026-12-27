@@ -1,8 +1,8 @@
 # Lithoria
 
-Jeu de combat tactique tour par tour inspiré des mécaniques de Dofus.
+Jeu de combat tactique tour par tour.
 Les règles, les données et le réseau ne dépendent pas du rendu.
-Le contenu est original : noms, images, textes et cartes ne sont pas ceux de Dofus.
+Le contenu est original : noms, images, textes et cartes.
 
 ## Prérequis
 

@@ -1,8 +1,8 @@
 # Plan de développement
 
-Jeu de combat tactique tour par tour inspiré des mécaniques de Dofus.
-On reprend les mécaniques (grille, PA/PM, sorts, tours), jamais les noms,
-images, textes ou cartes de Dofus. Tout le contenu est original.
+Jeu de combat tactique tour par tour.
+On reprend des mécaniques classiques (grille, PA/PM, sorts, tours).
+Tout le contenu est original.
 
 **Le jeu final sera en 3D.** L'affichage actuel avec macroquad (vue de dessus
 en 2D) est un prototype d'étape 4 : il ne fige pas l'aspect final. Les règles,
