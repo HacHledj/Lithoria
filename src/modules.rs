@@ -68,9 +68,9 @@ impl Module {
 
     /// Boutons du micro menu : libellé et panneau ouvert par le bouton.
     pub const MICRO_BOUTONS: [(&'static str, Module); 11] = [
-        ("Fiche (C)", Module::FicheHeros),
-        ("Sorts (S)", Module::Sorts),
-        ("Inventaire (I)", Module::Inventaire),
+        ("Fiche", Module::FicheHeros),
+        ("Sorts", Module::Sorts),
+        ("Inventaire", Module::Inventaire),
         ("Quêtes", Module::Quetes),
         ("Métiers", Module::Metiers),
         ("Succès", Module::Succes),
