@@ -427,7 +427,7 @@ impl App {
             v.push((*e, x0 + 20.0, y0 + 70.0 + i as f32 * 52.0));
         }
         for (i, e) in droite.iter().enumerate() {
-            v.push((*e, x0 + 260.0, y0 + 70.0 + i as f32 * 52.0));
+            v.push((*e, x0 + 280.0, y0 + 70.0 + i as f32 * 52.0));
         }
         let pierres = [Emplacement::Pierre1, Emplacement::Pierre2, Emplacement::Pierre3, Emplacement::Pierre4, Emplacement::Pierre5, Emplacement::Pierre6];
         for (i, e) in pierres.iter().enumerate() {
