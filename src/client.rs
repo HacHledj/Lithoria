@@ -181,7 +181,7 @@ mod tests {
             c.etat
                 .as_ref()
                 .and_then(|e| e.combattants.get(1))
-                .is_some_and(|p| p.pv == p.pv_max - 12)
+                .is_some_and(|p| p.pv == p.pv_max - 9)
         };
         attendre(&mut bob, bob_touche);
         attendre(&mut alice, bob_touche);

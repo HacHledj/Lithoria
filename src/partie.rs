@@ -361,7 +361,7 @@ mod tests {
         // Distance 5 : hors portée sans bonus, atteignable avec +1 PO.
         p.lancer_sort(&carte, &Position::nouveau(5, 5));
         // 5 + 3 + 0 (niveau 1) = 8 bruts, 25 % de résistance -> 6.
-        assert_eq!(p.pv_monstre, p.pv_monstre_max - 6);
+        assert_eq!(p.pv_monstre, p.pv_monstre_max - 4);
         assert_eq!(p.etat.pa_restants, 9);
     }
 
@@ -380,7 +380,7 @@ mod tests {
         let mut p = Partie::nouvelle();
         p.lancer_sort(&carte, &Position::nouveau(3, 3));
         // 5 + 3 + 0 = 8 bruts, 25 % de résistance -> 6.
-        assert_eq!(p.pv_monstre, p.pv_monstre_max - 6);
+        assert_eq!(p.pv_monstre, p.pv_monstre_max - 4);
         assert_eq!(p.etat.pa_restants, 9);
         assert!(!p.combat_termine);
     }

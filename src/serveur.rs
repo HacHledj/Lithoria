@@ -205,7 +205,7 @@ mod tests {
         let etat_alice = lire_etat(&mut l1);
         let etat_bob = lire_etat(&mut l2);
         assert_eq!(etat_alice, etat_bob);
-        assert_eq!(etat_bob.combattants[1].pv, etat_bob.combattants[1].pv_max - 12);
+        assert_eq!(etat_bob.combattants[1].pv, etat_bob.combattants[1].pv_max - 9);
 
         // Fin de tour : la main passe à Bob, puis revient à Alice au tour 2.
         ecrire_message(&mut c1, &MessageClient::Action(Action::FinDeTour)).unwrap();

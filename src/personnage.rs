@@ -357,12 +357,12 @@ mod tests {
         assert_eq!(h.points_carac, 0);
         assert!(!h.sorts.is_empty());
         let s = h.stats();
-        // Valeurs de la classe par défaut : 100 PV, 12 PA, 6 PM, 1 PO, 30 partout.
+        // Valeurs de la classe par défaut : 100 PV, 12 PA, 6 PM, 1 PO, 0 partout.
         assert_eq!(s.pv_max, 100);
         assert_eq!(s.pa, 12);
         assert_eq!(s.pm, 6);
         assert_eq!(s.po, 1);
-        assert_eq!(s.caracteristiques.intelligence, 30);
+        assert_eq!(s.caracteristiques.intelligence, 0);
     }
 
     #[test]
@@ -402,7 +402,7 @@ mod tests {
         h.points_carac = 2;
         assert!(h.depenser_point(Caracteristique::Intelligence));
         assert_eq!(h.points_carac, 1);
-        assert_eq!(h.stats().caracteristiques.intelligence, 31);
+        assert_eq!(h.stats().caracteristiques.intelligence, 1);
     }
 
     #[test]
@@ -430,7 +430,7 @@ mod tests {
         assert!(h.inventaire.is_empty());
         let s = h.stats();
         assert_eq!(s.po, 2);
-        assert_eq!(s.caracteristiques.intelligence, 32);
+        assert_eq!(s.caracteristiques.intelligence, 2);
         assert_eq!(s.pv_max, 105);
     }
 

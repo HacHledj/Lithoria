@@ -552,7 +552,7 @@ mod tests {
         // Bob est en (4,0) : portée 4, max 4 + 1 PO = 5.
         let pa_avant = s.combattants[0].pa;
         s.appliquer(1, Action::Sort { x: 4, y: 0 }).unwrap();
-        assert_eq!(s.combattants[1].pv, s.combattants[1].pv_max - 12);
+        assert_eq!(s.combattants[1].pv, s.combattants[1].pv_max - 9);
         assert_eq!(s.combattants[0].pa, pa_avant - 3);
     }
 
@@ -651,7 +651,7 @@ mod tests {
         // Le combat reprend normalement, au tour de Bob.
         assert!(s.appliquer(1, Action::Sort { x: 4, y: 0 }).is_err());
         s.appliquer(2, Action::Sort { x: 0, y: 0 }).unwrap();
-        assert_eq!(s.combattants[0].pv, s.regles.pv_max - 12);
+        assert_eq!(s.combattants[0].pv, s.regles.pv_max - 9);
     }
 
     #[test]
