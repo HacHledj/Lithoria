@@ -569,9 +569,8 @@ impl ModulesHud {
     }
 
     /// Calcule l'aimantation sur un axe. Retourne (valeur, vrai si aimanté).
-    fn snap_axis(val: f32, max: f32, taille: f32, fenetre: f32) -> (f32, bool) {
-        let centre = ((fenetre - taille) / 2.0).max(0.0);
-        let candidats = [0.0_f32, max, centre];
+    fn snap_axis(val: f32, max: f32, _taille: f32, _fenetre: f32) -> (f32, bool) {
+        let candidats = [0.0_f32, max];
         let mut meilleur: Option<f32> = None;
         let mut meilleure_dist = Self::SEUIL_MAGNET;
         for c in candidats {
