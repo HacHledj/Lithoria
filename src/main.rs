@@ -54,6 +54,11 @@ struct App {
     objets: Vec<Objet>,
     panneau_fiche: bool,
     panneau_inventaire: bool,
+    // Modifications en attente dans la fiche (points a ajouter par caracteristique).
+    modif_carac: [i32; 6],
+    champ_carac: Option<usize>,
+    texte_champ: String,
+    champ_nouveau: bool,
     message_jeu: String,
     message_panneau: String,
     mode: Mode,
@@ -233,7 +238,7 @@ impl App {
         }
     }
 
-    fn dessiner_panneau_fiche(moteur: &mut Moteur3D, sw: f32, sh: f32, heros: &Heros, message_panneau: &str) {
+    fn dessiner_panneau_fiche(moteur: &mut Moteur3D, sw: f32, sh: f32, heros: &Heros, modif_carac: &[i32; 6], champ_carac: Option<usize>, texte_champ: &str, message_panneau: &str) {
         let x0 = 40.0; let y0 = 130.0;
         let largeur = (sw - 80.0).max(100.0);
         let hauteur = (sh - 130.0 - 30.0).max(100.0);
@@ -249,17 +254,37 @@ impl App {
         let cp = if heros.points_carac > 0 { [0.0,1.0,0.0,1.0] } else { [1.0,1.0,1.0,1.0] };
         moteur.ui_text(x, y, &format!("Points à répartir : {}", heros.points_carac), 20.0, cp); y += 28.0;
         moteur.ui_text(x, y, "1=Force 2=Agilité 3=Intelligence 4=Chance 5=Vitalité 6=Sagesse", 16.0, [0.83,0.83,0.83,1.0]); y += 36.0;
-        // Une ligne par caracteristique, avec bouton +1 a droite.
+        // Une ligne par caracteristique : MIN  -1  quantite  +1  MAX.
         let c = &stats.caracteristiques;
         let noms = ["Force", "Agilité", "Intelligence", "Chance", "Vitalité", "Sagesse"];
         let vals = [c.force, c.agilite, c.intelligence, c.chance, c.vitalite, c.sagesse];
         for i in 0..6 {
-            let by = y + i as f32 * 30.0;
-            moteur.ui_text(x, by, &format!("{} : {}", noms[i], vals[i]), 18.0, [1.0,1.0,1.0,1.0]);
-            moteur.ui_rect(x + 200.0, by - 2.0, 70.0, 26.0, [0.15, 0.15, 0.3, 0.9]);
-            moteur.ui_text(x + 214.0, by + 4.0, "+1", 14.0, [1.0,1.0,1.0,1.0]);
+            let by = y + i as f32 * 40.0;
+            moteur.ui_text(x, by + 6.0, &format!("{} : {}", noms[i], vals[i]), 16.0, [1.0,1.0,1.0,1.0]);
+            // MIN
+            moteur.ui_rect(x + 150.0, by, 50.0, 28.0, [0.3, 0.15, 0.15, 0.9]);
+            moteur.ui_text(x + 160.0, by + 6.0, "MIN", 14.0, [1.0,1.0,1.0,1.0]);
+            // -1
+            moteur.ui_rect(x + 210.0, by, 40.0, 28.0, [0.3, 0.15, 0.15, 0.9]);
+            moteur.ui_text(x + 222.0, by + 6.0, "-1", 14.0, [1.0,1.0,1.0,1.0]);
+            // Champ quantite.
+            let field_color = if champ_carac == Some(i) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
+            moteur.ui_rect(x + 260.0, by, 60.0, 28.0, field_color);
+            let texte = if champ_carac == Some(i) { texte_champ } else { "" };
+            let affiche = if texte.is_empty() { modif_carac[i].to_string() } else { texte.to_string() };
+            moteur.ui_text(x + 268.0, by + 6.0, &affiche, 14.0, [1.0,1.0,1.0,1.0]);
+            // +1
+            moteur.ui_rect(x + 330.0, by, 40.0, 28.0, [0.15, 0.3, 0.15, 0.9]);
+            moteur.ui_text(x + 342.0, by + 6.0, "+1", 14.0, [1.0,1.0,1.0,1.0]);
+            // MAX
+            moteur.ui_rect(x + 380.0, by, 50.0, 28.0, [0.15, 0.3, 0.15, 0.9]);
+            moteur.ui_text(x + 390.0, by + 6.0, "MAX", 14.0, [1.0,1.0,1.0,1.0]);
         }
-        y += 6.0 * 30.0 + 8.0;
+        y += 6.0 * 40.0 + 10.0;
+        // Bouton Valider.
+        moteur.ui_rect(x, y, 120.0, 32.0, [0.15, 0.3, 0.5, 0.95]);
+        moteur.ui_text(x + 24.0, y + 8.0, "Valider", 16.0, [1.0,1.0,1.0,1.0]);
+        y += 40.0;
         moteur.ui_text(x, y, &format!("PV {}   PA {}   PM {}   PO {}", stats.pv_max, stats.pa, stats.pm, stats.po), 20.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         moteur.ui_text(x, y, &format!("PV {}   PA {}   PM {}   PO {}", stats.pv_max, stats.pa, stats.pm, stats.po), 20.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         let sorts = if heros.sorts.is_empty() { "(aucun)".to_string() } else { heros.sorts.join(", ") };
@@ -366,7 +391,9 @@ impl ApplicationHandler for App {
                 // Panneaux
                 if !self.mode_editeur && self.mode == Mode::Exploration {
                     if code == KeyCode::KeyC {
-                        self.panneau_fiche = !self.panneau_fiche; self.panneau_inventaire = false; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
+                        self.panneau_fiche = !self.panneau_fiche; self.panneau_inventaire = false; self.message_panneau.clear();
+                        if self.panneau_fiche { self.modif_carac = [0; 6]; self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false; }
+                        self.mettre_a_jour_titre(); return;
                     }
                     if code == KeyCode::KeyI {
                         self.panneau_inventaire = !self.panneau_inventaire; self.panneau_fiche = false; self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
@@ -378,23 +405,39 @@ impl ApplicationHandler for App {
                 // Contenu panneaux
                 if panneau_ouvert && !self.mode_editeur && self.mode == Mode::Exploration {
                     if self.panneau_fiche {
-                        let carac = match code {
-                            KeyCode::Digit1 => Some(Caracteristique::Force),
-                            KeyCode::Digit2 => Some(Caracteristique::Agilite),
-                            KeyCode::Digit3 => Some(Caracteristique::Intelligence),
-                            KeyCode::Digit4 => Some(Caracteristique::Chance),
-                            KeyCode::Digit5 => Some(Caracteristique::Vitalite),
-                            KeyCode::Digit6 => Some(Caracteristique::Sagesse),
-                            _ => None,
-                        };
-                        if let Some(c) = carac {
-                            if self.heros.depenser_point(c) {
-                                let _ = self.heros.sauvegarder(CHEMIN_SAUVEGARDE);
-                                self.message_panneau = format!("+1 point en {}.", nom_caracteristique(c));
-                            } else {
-                                self.message_panneau = "Aucun point à répartir. Gagne des niveaux !".to_string();
+                        // Saisie dans le champ de quantite selectionne.
+                        if self.champ_carac.is_some() {
+                            let digit = match code {
+                                KeyCode::Digit0 => Some('0'), KeyCode::Digit1 => Some('1'),
+                                KeyCode::Digit2 => Some('2'), KeyCode::Digit3 => Some('3'),
+                                KeyCode::Digit4 => Some('4'), KeyCode::Digit5 => Some('5'),
+                                KeyCode::Digit6 => Some('6'), KeyCode::Digit7 => Some('7'),
+                                KeyCode::Digit8 => Some('8'), KeyCode::Digit9 => Some('9'),
+                                _ => None,
+                            };
+                            if let Some(d) = digit {
+                                if self.champ_nouveau { self.texte_champ.clear(); self.champ_nouveau = false; }
+                                self.texte_champ.push(d);
+                                self.mettre_a_jour_titre(); return;
                             }
-                            self.mettre_a_jour_titre(); return;
+                            if code == KeyCode::Backspace {
+                                self.texte_champ.pop();
+                                self.champ_nouveau = false;
+                                self.mettre_a_jour_titre(); return;
+                            }
+                            if code == KeyCode::Enter {
+                                let i = self.champ_carac.unwrap();
+                                if let Ok(v) = self.texte_champ.parse::<i32>() {
+                                    let total_other: i32 = self.modif_carac.iter().enumerate()
+                                        .filter(|(j, _)| *j != i).map(|(_, v)| *v).sum();
+                                    let max_for_i = (self.heros.points_carac as i32 - total_other).max(0);
+                                    self.modif_carac[i] = v.clamp(0, max_for_i);
+                                }
+                                self.texte_champ = self.modif_carac[i].to_string();
+                                self.champ_carac = None;
+                                self.champ_nouveau = false;
+                                self.mettre_a_jour_titre(); return;
+                            }
                         }
                     } else {
                         let idx = match code {
@@ -630,19 +673,56 @@ impl ApplicationHandler for App {
                         if matches!(button, winit::event::MouseButton::Left) {
                             if self.panneau_fiche {
                                 let caracs = [Caracteristique::Force, Caracteristique::Agilite, Caracteristique::Intelligence, Caracteristique::Chance, Caracteristique::Vitalite, Caracteristique::Sagesse];
+                                let total_modif: i32 = self.modif_carac.iter().sum();
+                                let restants = self.heros.points_carac as i32 - total_modif;
                                 for i in 0..6 {
-                                    let bx = 64.0 + 200.0;
-                                    let by = 340.0 + i as f32 * 30.0;
-                                    if mx >= bx && mx <= bx + 70.0 && my >= by && my <= by + 26.0 {
-                                        let c = caracs[i];
-                                        if self.heros.depenser_point(c) {
-                                            let _ = self.heros.sauvegarder(CHEMIN_SAUVEGARDE);
-                                            self.message_panneau = format!("+1 point en {}.", nom_caracteristique(c));
-                                        } else {
-                                            self.message_panneau = "Aucun point à répartir. Gagne des niveaux !".to_string();
-                                        }
+                                    let by = 340.0 + i as f32 * 40.0;
+                                    // MIN
+                                    if mx >= 64.0 + 150.0 && mx <= 64.0 + 150.0 + 50.0 && my >= by && my <= by + 28.0 {
+                                        self.modif_carac[i] = 0;
+                                        if self.champ_carac == Some(i) { self.texte_champ = "0".to_string(); self.champ_nouveau = false; }
                                         self.mettre_a_jour_titre(); return;
                                     }
+                                    // -1
+                                    if mx >= 64.0 + 210.0 && mx <= 64.0 + 210.0 + 40.0 && my >= by && my <= by + 28.0 {
+                                        if self.modif_carac[i] > 0 { self.modif_carac[i] -= 1; }
+                                        if self.champ_carac == Some(i) { self.texte_champ = self.modif_carac[i].to_string(); self.champ_nouveau = false; }
+                                        self.mettre_a_jour_titre(); return;
+                                    }
+                                    // Champ quantite (selection).
+                                    if mx >= 64.0 + 260.0 && mx <= 64.0 + 260.0 + 60.0 && my >= by && my <= by + 28.0 {
+                                        self.champ_carac = Some(i);
+                                        self.texte_champ = self.modif_carac[i].to_string();
+                                        self.champ_nouveau = true;
+                                        self.mettre_a_jour_titre(); return;
+                                    }
+                                    // +1
+                                    if mx >= 64.0 + 330.0 && mx <= 64.0 + 330.0 + 40.0 && my >= by && my <= by + 28.0 {
+                                        if restants > 0 { self.modif_carac[i] += 1; }
+                                        if self.champ_carac == Some(i) { self.texte_champ = self.modif_carac[i].to_string(); self.champ_nouveau = false; }
+                                        self.mettre_a_jour_titre(); return;
+                                    }
+                                    // MAX
+                                    if mx >= 64.0 + 380.0 && mx <= 64.0 + 380.0 + 50.0 && my >= by && my <= by + 28.0 {
+                                        self.modif_carac[i] += restants.max(0);
+                                        if self.champ_carac == Some(i) { self.texte_champ = self.modif_carac[i].to_string(); self.champ_nouveau = false; }
+                                        self.mettre_a_jour_titre(); return;
+                                    }
+                                }
+                                // Valider.
+                                let valider_y = 340.0 + 6.0 * 40.0 + 10.0;
+                                if mx >= 64.0 && mx <= 64.0 + 120.0 && my >= valider_y && my <= valider_y + 32.0 {
+                                    // Applique les modifications.
+                                    for i in 0..6 {
+                                        for _ in 0..self.modif_carac[i] {
+                                            let _ = self.heros.depenser_point(caracs[i]);
+                                        }
+                                    }
+                                    let _ = self.heros.sauvegarder(CHEMIN_SAUVEGARDE);
+                                    self.message_panneau = "Caractéristiques mises à jour.".to_string();
+                                    self.modif_carac = [0; 6];
+                                    self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
+                                    self.mettre_a_jour_titre(); return;
                                 }
                             } else {
                                 // Clic sur une ligne d'objet = equiper.
@@ -685,7 +765,8 @@ impl ApplicationHandler for App {
                             let (bx, by, bw, bh) = (sw - 250.0, 30.0, 110.0, 32.0);
                             if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
                                 self.panneau_fiche = true; self.panneau_inventaire = false;
-                                self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
+                                self.message_panneau.clear(); self.modif_carac = [0; 6]; self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
+                                self.mettre_a_jour_titre(); return;
                             }
                             let (bx, by, bw, bh) = (sw - 130.0, 30.0, 120.0, 32.0);
                             if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
@@ -842,7 +923,7 @@ impl ApplicationHandler for App {
                             }
                         }
                     }
-                    if self.panneau_fiche { App::dessiner_panneau_fiche(m, sw, sh, &self.heros, &self.message_panneau); }
+                    if self.panneau_fiche { App::dessiner_panneau_fiche(m, sw, sh, &self.heros, &self.modif_carac, self.champ_carac, &self.texte_champ, &self.message_panneau); }
                     if self.panneau_inventaire { App::dessiner_panneau_inventaire(m, sw, sh, &self.heros, &self.message_panneau); }
                 }
 
@@ -886,14 +967,6 @@ impl ApplicationHandler for App {
     }
 }
 
-fn nom_caracteristique(c: Caracteristique) -> &'static str {
-    match c {
-        Caracteristique::Force => "Force", Caracteristique::Agilite => "Agilité",
-        Caracteristique::Intelligence => "Intelligence", Caracteristique::Chance => "Chance",
-        Caracteristique::Vitalite => "Vitalité", Caracteristique::Sagesse => "Sagesse",
-    }
-}
-
 fn main() {
     let cartes_dispo = lister_cartes();
     let index_carte: usize = 0;
@@ -911,6 +984,7 @@ fn main() {
         monstre_pos,
         mode_editeur: false, type_selectionne: TypeCase::Herbe, cursor: Position::nouveau(0, 0), ctrl_down: false,
         partie, heros, objets, panneau_fiche: false, panneau_inventaire: false,
+        modif_carac: [0; 6], champ_carac: None, texte_champ: String::new(), champ_nouveau: false,
         message_jeu: "Explore la carte. Approche le monstre pour combattre !".to_string(),
         message_panneau: String::new(), mode: Mode::Exploration,
         monstre_attente: 0.0, retour_attente: 0.0, combat_retourne: false,
