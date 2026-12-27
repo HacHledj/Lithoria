@@ -171,8 +171,19 @@ impl Module {
     }
 }
 
-/// État d'un module dans le HUD : position, taille, visibilité.
-#[derive(Debug, Clone)]
+/// Poignée de redimensionnement d'un module.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PoigneeRedimensionnement {
+    Gauche,
+    Droite,
+    Haut,
+    Bas,
+    HautGauche,
+    HautDroite,
+    BasGauche,
+    BasDroite,
+}
+
 pub struct ModuleHud {
     pub module: Module,
     pub position: (f32, f32),
@@ -185,6 +196,8 @@ pub struct ModuleHud {
     /// Vrai si l'utilisateur a déplacé le module à la main.
     pub deplace: bool,
 }
+
+// État de redimensionnement conservé dans ModulesHud (pas dans ModuleHud).
 
 impl ModuleHud {
     /// Crée un module masqué à la position par défaut (40, 160).
@@ -376,6 +389,8 @@ pub struct ModulesHud {
     modules: Vec<ModuleHud>,
     /// Index du module glissé et décalage du clic dans son cadre.
     glissage: Option<(usize, (f32, f32))>,
+    /// Redimensionnement en cours : (module, poignée, rect initial).
+    pub redimensionnement: Option<(Module, PoigneeRedimensionnement, (f32, f32, f32, f32))>,
 }
 
 impl ModulesHud {
@@ -387,6 +402,7 @@ impl ModulesHud {
                 .map(|m| ModuleHud::nouveau(*m))
                 .collect(),
             glissage: None,
+            redimensionnement: None,
         }
     }
 
@@ -522,6 +538,153 @@ impl ModulesHud {
     /// Vrai si un module est en cours de glissement.
     pub fn en_glissement(&self) -> bool {
         self.glissage.is_some()
+    }
+
+    const MARGE_REDIM: f32 = 8.0;
+
+    /// Poignée de redimensionnement sous le point, pour la mini carte.
+    fn poignee_pour(module: &ModuleHud, mx: f32, my: f32) -> Option<PoigneeRedimensionnement> {
+        if module.module != Module::MiniCarte || !module.visible {
+            return None;
+        }
+        let (x, y, w, h) = module.rect();
+        let m = Self::MARGE_REDIM;
+        let in_x = mx >= x - m && mx <= x + w + m;
+        let in_y = my >= y - m && my <= y + h + m;
+        if !in_x || !in_y {
+            return None;
+        }
+        let on_left = (mx - x).abs() <= m;
+        let on_right = (mx - (x + w)).abs() <= m;
+        let on_top = (my - y).abs() <= m;
+        let on_bottom = (my - (y + h)).abs() <= m;
+        if on_top && on_left {
+            Some(PoigneeRedimensionnement::HautGauche)
+        } else if on_top && on_right {
+            Some(PoigneeRedimensionnement::HautDroite)
+        } else if on_bottom && on_left {
+            Some(PoigneeRedimensionnement::BasGauche)
+        } else if on_bottom && on_right {
+            Some(PoigneeRedimensionnement::BasDroite)
+        } else if on_left {
+            Some(PoigneeRedimensionnement::Gauche)
+        } else if on_right {
+            Some(PoigneeRedimensionnement::Droite)
+        } else if on_top {
+            Some(PoigneeRedimensionnement::Haut)
+        } else if on_bottom {
+            Some(PoigneeRedimensionnement::Bas)
+        } else {
+            None
+        }
+    }
+
+    /// Poignée sous le point (pour le curseur), mini carte uniquement.
+    pub fn poignee_sous(&self, mx: f32, my: f32) -> Option<PoigneeRedimensionnement> {
+        self.modules
+            .iter()
+            .rev()
+            .find_map(|m| {
+                if m.visible && m.module == Module::MiniCarte {
+                    Self::poignee_pour(m, mx, my)
+                } else {
+                    None
+                }
+            })
+    }
+
+    /// Commence un redimensionnement si le point touche un bord de la mini carte.
+    pub fn commencer_redimensionnement(&mut self, mx: f32, my: f32) -> bool {
+        for m in self.modules.iter().rev() {
+            if !m.visible || m.module != Module::MiniCarte {
+                continue;
+            }
+            if let Some(poignee) = Self::poignee_pour(m, mx, my) {
+                self.redimensionnement = Some((m.module, poignee, (m.position.0, m.position.1, m.taille.0, m.taille.1)));
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Applique le redimensionnement en cours.
+    pub fn redimensionner(&mut self, mx: f32, my: f32, largeur_fenetre: f32, hauteur_fenetre: f32) {
+        let Some((module, poignee, (ix, iy, iw, ih))) = self.redimensionnement.clone() else {
+            return;
+        };
+        let min_taille = 120.0;
+        let mut x = ix;
+        let mut y = iy;
+        let mut w = iw;
+        let mut h = ih;
+        let right0 = ix + iw;
+        let bottom0 = iy + ih;
+        match poignee {
+            PoigneeRedimensionnement::Droite => {
+                w = (mx - x).max(min_taille).min((largeur_fenetre - x).max(min_taille));
+            }
+            PoigneeRedimensionnement::Gauche => {
+                let new_x = mx.min(right0 - min_taille);
+                x = new_x.max(0.0);
+                w = (right0 - x).max(min_taille);
+            }
+            PoigneeRedimensionnement::Bas => {
+                h = (my - y).max(min_taille).min((hauteur_fenetre - y).max(min_taille));
+            }
+            PoigneeRedimensionnement::Haut => {
+                let new_y = my.min(bottom0 - min_taille);
+                y = new_y.max(0.0);
+                h = (bottom0 - y).max(min_taille);
+            }
+            PoigneeRedimensionnement::BasDroite => {
+                w = (mx - x).max(min_taille).min((largeur_fenetre - x).max(min_taille));
+                h = (my - y).max(min_taille).min((hauteur_fenetre - y).max(min_taille));
+            }
+            PoigneeRedimensionnement::BasGauche => {
+                let new_x = mx.min(right0 - min_taille);
+                x = new_x.max(0.0);
+                w = (right0 - x).max(min_taille);
+                h = (my - y).max(min_taille).min((hauteur_fenetre - y).max(min_taille));
+            }
+            PoigneeRedimensionnement::HautDroite => {
+                w = (mx - x).max(min_taille).min((largeur_fenetre - x).max(min_taille));
+                let new_y = my.min(bottom0 - min_taille);
+                y = new_y.max(0.0);
+                h = (bottom0 - y).max(min_taille);
+            }
+            PoigneeRedimensionnement::HautGauche => {
+                let new_x = mx.min(right0 - min_taille);
+                x = new_x.max(0.0);
+                w = (right0 - x).max(min_taille);
+                let new_y = my.min(bottom0 - min_taille);
+                y = new_y.max(0.0);
+                h = (bottom0 - y).max(min_taille);
+            }
+        }
+        // Bornes fenêtre.
+        if x + w > largeur_fenetre {
+            w = (largeur_fenetre - x).max(min_taille);
+        }
+        if y + h > hauteur_fenetre {
+            h = (hauteur_fenetre - y).max(min_taille);
+        }
+        if x < 0.0 { x = 0.0; }
+        if y < 0.0 { y = 0.0; }
+        let etat = self.get_mut(module);
+        etat.position = (x, y);
+        etat.taille = (w, h);
+        etat.deplace = true;
+        etat.positionnee = true;
+    }
+
+    /// Arrête le redimensionnement en cours.
+    pub fn fin_redimensionnement(&mut self) {
+        self.redimensionnement = None;
+    }
+
+    /// Vrai si un redimensionnement est en cours.
+    pub fn en_redimensionnement(&self) -> bool {
+        self.redimensionnement.is_some()
     }
 
     /// Retourne le module dont la barre de titre contient le point.

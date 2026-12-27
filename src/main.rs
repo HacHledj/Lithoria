@@ -938,13 +938,36 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::MouseInput { state: ElementState::Released, button, .. } => {
-                if matches!(button, winit::event::MouseButton::Left) { self.modules.fin_glissement(); }
+                if matches!(button, winit::event::MouseButton::Left) {
+                    self.modules.fin_glissement();
+                    self.modules.fin_redimensionnement();
+                }
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.mouse_pos = (position.x as f32, position.y as f32);
-                if self.modules.en_glissement() {
+                if self.modules.en_redimensionnement() {
+                    let (sw, sh) = self.moteur.as_ref().map_or((f32::INFINITY, f32::INFINITY), |m| (m.size.width as f32, m.size.height as f32));
+                    self.modules.redimensionner(self.mouse_pos.0, self.mouse_pos.1, sw, sh);
+                } else if self.modules.en_glissement() {
                     let (sw, sh) = self.moteur.as_ref().map_or((f32::INFINITY, f32::INFINITY), |m| (m.size.width as f32, m.size.height as f32));
                     self.modules.glisser(self.mouse_pos.0, self.mouse_pos.1, sw, sh);
+                }
+                // Curseur adapté aux poignées de redimensionnement.
+                if !self.modules.en_redimensionnement() && !self.modules.en_glissement() {
+                    if let Some(window) = self.window.as_ref() {
+                        if let Some(poignee) = self.modules.poignee_sous(self.mouse_pos.0, self.mouse_pos.1) {
+                            use winit::window::CursorIcon;
+                            let icon = match poignee {
+                                mon_jeu_dragon::modules::PoigneeRedimensionnement::Gauche | mon_jeu_dragon::modules::PoigneeRedimensionnement::Droite => CursorIcon::EwResize,
+                                mon_jeu_dragon::modules::PoigneeRedimensionnement::Haut | mon_jeu_dragon::modules::PoigneeRedimensionnement::Bas => CursorIcon::NsResize,
+                                mon_jeu_dragon::modules::PoigneeRedimensionnement::HautGauche | mon_jeu_dragon::modules::PoigneeRedimensionnement::BasDroite => CursorIcon::NwseResize,
+                                mon_jeu_dragon::modules::PoigneeRedimensionnement::HautDroite | mon_jeu_dragon::modules::PoigneeRedimensionnement::BasGauche => CursorIcon::NeswResize,
+                            };
+                            window.set_cursor_icon(icon);
+                        } else {
+                            window.set_cursor_icon(winit::window::CursorIcon::Default);
+                        }
+                    }
                 }
             }
             WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => {
@@ -998,6 +1021,13 @@ impl ApplicationHandler for App {
                         } else {
                             self.dernier_clic_titre = None;
                         }
+                    }
+                    // Redimensionnement de la mini carte par ses bords.
+                    if matches!(button, winit::event::MouseButton::Left)
+                        && self.modules.commencer_redimensionnement(mx, my)
+                    {
+                        self.modules.mettre_au_devant(Module::MiniCarte);
+                        return;
                     }
                     // Modules du HUD : glissement par la barre de titre.
                     if matches!(button, winit::event::MouseButton::Left)
