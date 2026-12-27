@@ -35,6 +35,8 @@ pub fn calculer_tour_ia(
     // Phase 2 : avancer le long du chemin avec le budget PM.
     let mut pos_courante = *pos_monstre;
     let mut pm_restants = pm_monstre;
+    // Chemin réellement parcouru par le monstre (sans la case du héros).
+    let mut chemin_parcouru: Vec<Position> = vec![*pos_monstre];
 
     if let Some(ref c) = chemin {
         // On parcourt le chemin SANS le premier élément (= position actuelle).
@@ -49,6 +51,7 @@ pub fn calculer_tour_ia(
             if cout <= pm_restants {
                 pm_restants -= cout;
                 pos_courante = *etape;
+                chemin_parcouru.push(*etape);
             } else {
                 break; // PM insuffisants pour ce pas
             }
@@ -69,10 +72,9 @@ pub fn calculer_tour_ia(
         )
     };
 
-    let chemin_vec = chemin.clone().unwrap_or_default();
     TourIA {
         nouvelle_position: pos_courante,
-        chemin: chemin_vec,
+        chemin: chemin_parcouru,
         degats_infliges: degats,
         message,
     }
