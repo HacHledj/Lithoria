@@ -385,15 +385,10 @@ impl App {
         let left_x = x0 + 24.0;
         moteur.ui_text(left_x, y0 + 42.0, "Équipement", 20.0, [1.0, 0.84, 0.0, 1.0]);
         let slot_size = 45.0;
-        let empls = [Emplacement::Tete, Emplacement::Cou, Emplacement::EpauleG, Emplacement::EpauleD, Emplacement::Torse, Emplacement::Cape, Emplacement::PoignetG, Emplacement::PoignetD, Emplacement::MainG, Emplacement::MainD, Emplacement::Ceinture, Emplacement::Jambe, Emplacement::PiedG, Emplacement::PiedD, Emplacement::DoigtG, Emplacement::DoigtD, Emplacement::Pierre1, Emplacement::Pierre2, Emplacement::Pierre3, Emplacement::Pierre4, Emplacement::Pierre5, Emplacement::Pierre6];
-        for i in 0..empls.len() {
-            let col = (i % 2) as f32;
-            let row = (i / 2) as f32;
-            let sx = left_x + col * 52.0;
-            let sy = y0 + 70.0 + row * 52.0;
+        for (empl, sx, sy) in App::positions_slots_equipement(x0, y0) {
             moteur.ui_rect(sx, sy, slot_size, slot_size, [0.12, 0.12, 0.22, 0.8]);
-            moteur.ui_text(sx, sy - 14.0, empls[i].nom(), 10.0, [0.83, 0.83, 0.83, 1.0]);
-            if let Some(obj) = heros.equipement.lire(empls[i]) {
+            moteur.ui_text(sx, sy - 14.0, empl.nom(), 10.0, [0.83, 0.83, 0.83, 1.0]);
+            if let Some(obj) = heros.equipement.lire(empl) {
                 moteur.ui_text(sx + 3.0, sy + 6.0, &obj.nom, 9.0, [1.0, 1.0, 1.0, 1.0]);
             } else {
                 moteur.ui_text(sx + 12.0, sy + 16.0, "vide", 10.0, [0.5, 0.5, 0.5, 1.0]);
@@ -422,6 +417,23 @@ impl App {
         if !message_panneau.is_empty() {
             moteur.ui_text(left_x, y0 + hauteur - 30.0, message_panneau, 16.0, [1.0,0.65,0.0,1.0]);
         }
+    }
+
+    fn positions_slots_equipement(x0: f32, y0: f32) -> Vec<(Emplacement, f32, f32)> {
+        let mut v = Vec::new();
+        let gauche = [Emplacement::Tete, Emplacement::EpauleG, Emplacement::PoignetG, Emplacement::MainG, Emplacement::Ceinture, Emplacement::Jambe, Emplacement::PiedG, Emplacement::DoigtG];
+        let droite = [Emplacement::Cou, Emplacement::EpauleD, Emplacement::PoignetD, Emplacement::MainD, Emplacement::Torse, Emplacement::Cape, Emplacement::PiedD, Emplacement::DoigtD];
+        for (i, e) in gauche.iter().enumerate() {
+            v.push((*e, x0 + 24.0, y0 + 70.0 + i as f32 * 52.0));
+        }
+        for (i, e) in droite.iter().enumerate() {
+            v.push((*e, x0 + 240.0, y0 + 70.0 + i as f32 * 52.0));
+        }
+        let pierres = [Emplacement::Pierre1, Emplacement::Pierre2, Emplacement::Pierre3, Emplacement::Pierre4, Emplacement::Pierre5, Emplacement::Pierre6];
+        for (i, e) in pierres.iter().enumerate() {
+            v.push((*e, x0 + 24.0 + i as f32 * 52.0, y0 + 500.0));
+        }
+        v
     }
 
     fn dessiner_micro_menu(moteur: &mut Moteur3D, _sw: f32, _sh: f32, pos: (f32, f32)) {
@@ -933,18 +945,12 @@ impl ApplicationHandler for App {
                                 }
                             } else if self.panneau_inventaire {
                                 let (px, py) = self.pos_inventaire;
-                                let empls = [Emplacement::Tete, Emplacement::Cou, Emplacement::EpauleG, Emplacement::EpauleD, Emplacement::Torse, Emplacement::Cape, Emplacement::PoignetG, Emplacement::PoignetD, Emplacement::MainG, Emplacement::MainD, Emplacement::Ceinture, Emplacement::Jambe, Emplacement::PiedG, Emplacement::PiedD, Emplacement::DoigtG, Emplacement::DoigtD, Emplacement::Pierre1, Emplacement::Pierre2, Emplacement::Pierre3, Emplacement::Pierre4, Emplacement::Pierre5, Emplacement::Pierre6];
                                 // Clic sur un slot d'equipement = retirer.
                                 let slot_size = 45.0;
-                                for i in 0..empls.len() {
-                                    let col = (i % 2) as f32;
-                                    let row = (i / 2) as f32;
-                                    let sx = px + 24.0 + col * 52.0;
-                                    let sy = py + 70.0 + row * 52.0;
+                                for (empl, sx, sy) in App::positions_slots_equipement(px, py) {
                                     if mx >= sx && mx <= sx + slot_size && my >= sy && my <= sy + slot_size {
-                                        let e = empls[i];
-                                        if self.heros.equipement.lire(e).is_some() {
-                                            self.message_panneau = match self.heros.retirer(e) {
+                                        if self.heros.equipement.lire(empl).is_some() {
+                                            self.message_panneau = match self.heros.retirer(empl) {
                                                 Ok(m) => { let _ = self.heros.sauvegarder(CHEMIN_SAUVEGARDE); m }
                                                 Err(err) => err,
                                             };
