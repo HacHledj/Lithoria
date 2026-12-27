@@ -176,6 +176,10 @@ impl App {
                 let m = self.modules.get_mut(module);
                 m.verrouille = !m.verrouille;
             }
+            ActionMenu::BasculerBarreReduite => {
+                let m = self.modules.get_mut(module);
+                m.barre_reduite = !m.barre_reduite;
+            }
             ActionMenu::ReinitialiserTaille => {
                 let taille = module.taille_par_defaut();
                 self.modules.get_mut(module).taille = taille;

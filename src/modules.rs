@@ -189,6 +189,7 @@ pub enum PoigneeRedimensionnement {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActionMenu {
     BasculerVerrou,
+    BasculerBarreReduite,
     ReinitialiserPosition,
     ReinitialiserTaille,
     Fermer,
@@ -207,6 +208,8 @@ pub struct ModuleHud {
     pub deplace: bool,
     /// Vrai si le module est verrouillé (pas de déplacement/redimensionnement).
     pub verrouille: bool,
+    /// Vrai si la barre de titre est réduite à 7 px.
+    pub barre_reduite: bool,
 }
 
 // État de redimensionnement conservé dans ModulesHud (pas dans ModuleHud).
@@ -226,6 +229,7 @@ impl ModuleHud {
             positionnee: false,
             deplace: false,
             verrouille: false,
+            barre_reduite: false,
         }
     }
 
@@ -240,10 +244,15 @@ impl ModuleHud {
         mx >= x && mx <= x + w && my >= y && my <= y + h
     }
 
+    /// Hauteur actuelle de la barre de titre du module.
+    pub fn hauteur_barre(&self) -> f32 {
+        if self.barre_reduite { 7.0 } else { HAUTEUR_BARRE }
+    }
+
     /// Vrai si le point (mx, my) est dans la barre de titre du module.
     pub fn dans_barre(&self, mx: f32, my: f32) -> bool {
         let (x, y, w, _) = self.rect();
-        mx >= x && mx <= x + w && my >= y && my <= y + HAUTEUR_BARRE
+        mx >= x && mx <= x + w && my >= y && my <= y + self.hauteur_barre()
     }
 
     /// Centre le module dans la fenêtre.
@@ -348,14 +357,17 @@ impl ModuleHud {
     /// fermeture du module.
     pub fn dessiner_cadre(&self, moteur: &mut Moteur3D) {
         let (x, y, w, h) = self.rect();
+        let hb = self.hauteur_barre();
         moteur.ui_rect(x, y, w, h, [0.05, 0.05, 0.1, 0.95]);
-        moteur.ui_rect(x, y, w, HAUTEUR_BARRE, [0.15, 0.15, 0.3, 0.95]);
+        moteur.ui_rect(x, y, w, hb, [0.15, 0.15, 0.3, 0.95]);
         self.bouton_options().dessiner(moteur);
         if let Some(croix) = self.bouton_fermer() {
             croix.dessiner(moteur);
         }
-        let ty = y + moteur.ui_decalage_vertical(14.0, HAUTEUR_BARRE);
-        moteur.ui_text_centre(x + w / 2.0, ty, self.module.titre(), 14.0, [1.0, 1.0, 1.0, 1.0]);
+        if !self.barre_reduite {
+            let ty = y + moteur.ui_decalage_vertical(14.0, hb);
+            moteur.ui_text_centre(x + w / 2.0, ty, self.module.titre(), 14.0, [1.0, 1.0, 1.0, 1.0]);
+        }
     }
 
     /// Boutons cliquables du module (pour l'instant ceux du micro menu).
@@ -379,7 +391,8 @@ impl ModuleHud {
     pub fn bouton_fermer(&self) -> Option<Bouton> {
         if self.module.est_panneau() {
             let (x, y, w, _) = self.rect();
-            Some(Bouton::nouveau(x + w - 28.0, y + 3.0, 24.0, 24.0, "X"))
+            let (by, bh) = if self.barre_reduite { (y, 7.0) } else { (y + 3.0, 24.0) };
+            Some(Bouton::nouveau(x + w - 28.0, by, 24.0, bh, "X"))
         } else {
             None
         }
@@ -393,7 +406,8 @@ impl ModuleHud {
         } else {
             x + w - 32.0
         };
-        Bouton::nouveau(bx, y + 3.0, 24.0, 24.0, "...")
+        let (by, bh) = if self.barre_reduite { (y, 7.0) } else { (y + 3.0, 24.0) };
+        Bouton::nouveau(bx, by, 24.0, bh, "...")
     }
 
     /// Options disponibles pour ce module.
@@ -403,6 +417,11 @@ impl ModuleHud {
             items.push((ActionMenu::BasculerVerrou, "Déverrouiller"));
         } else {
             items.push((ActionMenu::BasculerVerrou, "Verrouiller"));
+        }
+        if self.barre_reduite {
+            items.push((ActionMenu::BasculerBarreReduite, "Agrandir la barre de titre"));
+        } else {
+            items.push((ActionMenu::BasculerBarreReduite, "Réduire la barre de titre"));
         }
         items.push((ActionMenu::ReinitialiserPosition, "Réinitialiser la position"));
         items.push((ActionMenu::ReinitialiserTaille, "Réinitialiser la taille"));
@@ -438,8 +457,9 @@ impl Bouton {
     pub fn dessiner(&self, moteur: &mut Moteur3D) {
         let (x, y, w, h) = self.rect;
         moteur.ui_rect(x, y, w, h, [0.15, 0.15, 0.3, 0.9]);
-        let ty = y + moteur.ui_decalage_vertical(14.0, h);
-        moteur.ui_text(x + 8.0, ty, &self.libelle, 14.0, [1.0, 1.0, 1.0, 1.0]);
+        let (taille, decalage_x) = if h < 10.0 { (6.0, 4.0) } else { (14.0, 8.0) };
+        let ty = y + moteur.ui_decalage_vertical(taille, h);
+        moteur.ui_text(x + decalage_x, ty, &self.libelle, taille, [1.0, 1.0, 1.0, 1.0]);
     }
 
     /// Dessine le bouton d'un module, coloré selon son état actif.
@@ -471,6 +491,8 @@ pub struct ModulePrefs {
     pub deplace: bool,
     #[serde(default)]
     pub verrouille: bool,
+    #[serde(default)]
+    pub barre_reduite: bool,
 }
 
 /// Préférences complètes du HUD.
@@ -882,6 +904,7 @@ impl ModulesHud {
                 positionnee: m.positionnee,
                 deplace: m.deplace,
                 verrouille: m.verrouille,
+                barre_reduite: m.barre_reduite,
             }).collect(),
         }
     }
@@ -897,6 +920,7 @@ impl ModulesHud {
                 m.positionnee = saved.positionnee;
                 m.deplace = saved.deplace;
                 m.verrouille = saved.verrouille;
+                m.barre_reduite = saved.barre_reduite;
             }
         }
     }

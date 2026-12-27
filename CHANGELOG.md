@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
+### Added
+
+- Option « Réduire la barre de titre » dans le menu d'options de chaque module (bascule 7 px / hauteur normale, sans titre).
+
 ## [0.2.1] - 2026-12-27
 
 ### Removed
