@@ -131,7 +131,7 @@ impl Module {
         match self {
             Module::MicroMenu => "Micro menu",
             Module::JaugesExperiences => "Expériences",
-            Module::SuiviQuetes => "Quêtes",
+            Module::SuiviQuetes => "Suivi de quêtes",
             Module::MiniCarte => "Mini carte",
             Module::Emotes => "Emotes",
             Module::Chat => "Chat",
