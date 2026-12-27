@@ -718,6 +718,7 @@ impl ApplicationHandler for App {
                             Module::BarreSortsObjets => etat.placer_a_droite_de(vie_pos, vie_taille, sw, sh),
                             Module::MiniCarte => etat.placer_en_bas_droite(sw, sh),
                             Module::Chat => etat.placer_en_bas_gauche(sw, sh),
+                            Module::SuiviQuetes => etat.placer_a_gauche_200(sw, sh),
                             Module::Alterations => etat.placer_en_haut_centre(sw, sh),
                             _ => {
                                 if etat.positionnee {
@@ -1115,6 +1116,7 @@ impl ApplicationHandler for App {
                                         }
                                         Module::MiniCarte => etat.placer_en_bas_droite(sw, sh),
                                         Module::Chat => etat.placer_en_bas_gauche(sw, sh),
+                                        Module::SuiviQuetes => etat.placer_a_gauche_200(sw, sh),
                                         Module::Alterations => etat.placer_en_haut_centre(sw, sh),
                                         _ => etat.centrer(sw, sh),
                                     }
@@ -1450,6 +1452,12 @@ impl ApplicationHandler for App {
                     {
                         let (sw, sh) = (m.size.width as f32, m.size.height as f32);
                         self.modules.get_mut(Module::Chat).placer_en_bas_gauche(sw, sh);
+                    }
+                    if self.modules.get(Module::SuiviQuetes).visible
+                        && !self.modules.get(Module::SuiviQuetes).positionnee
+                    {
+                        let (sw, sh) = (m.size.width as f32, m.size.height as f32);
+                        self.modules.get_mut(Module::SuiviQuetes).placer_a_gauche_200(sw, sh);
                     }
                     if self.modules.get(Module::Alterations).visible
                         && !self.modules.get(Module::Alterations).positionnee

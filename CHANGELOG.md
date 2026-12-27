@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-12-27
+
+### Changed
+
+- Position par défaut du module Suivi de quêtes : gauche de l'écran, à 200 px du haut.
+
 ## [0.1.14] - 2026-12-27
 
 ### Changed

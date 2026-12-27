@@ -308,6 +308,14 @@ impl ModuleHud {
         self.deplace = false;
     }
 
+    /// Place le module à gauche de l'écran, à 200 px du haut.
+    pub fn placer_a_gauche_200(&mut self, _largeur_fenetre: f32, hauteur_fenetre: f32) {
+        let y = 200.0_f32.min((hauteur_fenetre - self.taille.1).max(0.0));
+        self.position = (0.0, y);
+        self.positionnee = true;
+        self.deplace = false;
+    }
+
     /// Alias : coin inférieur gauche.
     pub fn placer_en_bas_a_gauche(&mut self, largeur_fenetre: f32, hauteur_fenetre: f32) {
         self.placer_en_bas_gauche(largeur_fenetre, hauteur_fenetre);
