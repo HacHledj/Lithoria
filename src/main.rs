@@ -441,7 +441,6 @@ impl ApplicationHandler for App {
                         if let Some(c) = self.client.as_mut() { c.quitter(); }
                         self.client = None; self.mode = Mode::Exploration; self.message_jeu = "Multijoueur quitté.".to_string(); self.mettre_a_jour_titre(); return;
                     }
-                    event_loop.exit(); return;
                 }
                 if code == KeyCode::ControlLeft || code == KeyCode::ControlRight { /* handled */ }
 
