@@ -45,6 +45,9 @@ struct App {
     etape_anim: usize,
     progression_anim: f32,
     anim_en_cours: bool,
+    // Cible de déplacement demandée pendant un déplacement en cours :
+    // on attend d'arriver à la prochaine case avant de recalculer le chemin.
+    cible_en_attente: Option<Position>,
     monstre_pos: Option<Position>,
     mode_editeur: bool,
     type_selectionne: TypeCase,
@@ -122,6 +125,7 @@ impl App {
                 self.chemin_anim.clear();
                 self.anim_en_cours = false;
                 self.progression_anim = 0.0;
+                self.cible_en_attente = None;
                 self.carte_chemin = chemin.to_string();
                 if let Some(i) = self.cartes_dispo.iter().position(|c| c == chemin) {
                     self.index_carte = i;
@@ -241,6 +245,19 @@ impl App {
                         if self.etape_anim + 1 >= self.chemin_anim.len() {
                             self.anim_en_cours = false;
                             self.progression_anim = 0.0;
+                            // Arrivé au bout : traiter une cible en attente.
+                            if let Some(cible) = self.cible_en_attente.take() {
+                                let chemin = pathfinding_a_star(&self.carte, &self.pos_joueur, &cible, &Contexte::Exploration).unwrap_or_default();
+                                if chemin.is_empty() {
+                                    self.message_jeu = "Case inaccessible (mur/eau).".to_string();
+                                } else if chemin.len() >= 2 {
+                                    self.chemin_anim = chemin;
+                                    self.etape_anim = 0;
+                                    self.progression_anim = 0.0;
+                                    self.anim_en_cours = true;
+                                    self.message_jeu = format!("Déplacement vers ({}, {}).", cible.x, cible.y);
+                                }
+                            }
                             break 'anim;
                         }
                         let suivant = self.chemin_anim[self.etape_anim + 1];
@@ -253,6 +270,7 @@ impl App {
                                 self.mode = Mode::Combat;
                                 self.anim_en_cours = false;
                                 self.progression_anim = 0.0;
+                                self.cible_en_attente = None;
                                 self.hero_visuel = (self.pos_joueur.x as f32, self.pos_joueur.y as f32);
                                 break 'anim;
                             }
@@ -260,8 +278,24 @@ impl App {
                         if self.mode == Mode::Exploration && self.verifier_sortie() {
                             self.anim_en_cours = false;
                             self.progression_anim = 0.0;
+                            self.cible_en_attente = None;
                             self.hero_visuel = (self.pos_joueur.x as f32, self.pos_joueur.y as f32);
                             break 'anim;
+                        }
+                        // Arrivé à la prochaine case : traiter une cible en attente.
+                        if self.mode == Mode::Exploration {
+                            if let Some(cible) = self.cible_en_attente.take() {
+                                let chemin = pathfinding_a_star(&self.carte, &self.pos_joueur, &cible, &Contexte::Exploration).unwrap_or_default();
+                                if chemin.is_empty() {
+                                    self.message_jeu = "Case inaccessible (mur/eau).".to_string();
+                                } else if chemin.len() >= 2 {
+                                    self.chemin_anim = chemin;
+                                    self.etape_anim = 0;
+                                    self.progression_anim = 0.0;
+                                    self.anim_en_cours = true;
+                                    self.message_jeu = format!("Déplacement vers ({}, {}).", cible.x, cible.y);
+                                }
+                            }
                         }
                         if self.etape_anim + 1 >= self.chemin_anim.len() {
                             self.anim_en_cours = false;
@@ -290,6 +324,20 @@ impl App {
                         if self.etape_anim + 1 >= self.chemin_anim.len() {
                             self.anim_en_cours = false;
                             self.progression_anim = 0.0;
+                            // Traiter une cible en attente.
+                            if let Some(cible) = self.cible_en_attente.take() {
+                                let chemin_ok = self.partie.demander_deplacement(&self.carte, &cible);
+                                let path = self.partie.chemin.clone();
+                                if path.len() >= 2 {
+                                    self.chemin_anim = path;
+                                    self.etape_anim = 0;
+                                    self.progression_anim = 0.0;
+                                    self.anim_en_cours = true;
+                                    self.partie.message = format!("Déplacement vers ({}, {}).", cible.x, cible.y);
+                                } else if !chemin_ok && cible != self.partie.pos_heros {
+                                    self.partie.message = "Case inaccessible.".to_string();
+                                }
+                            }
                             break 'anim;
                         }
                         let depuis = self.chemin_anim[self.etape_anim];
@@ -298,10 +346,25 @@ impl App {
                             self.anim_en_cours = false;
                             self.progression_anim = 0.0;
                             self.chemin_anim.clear();
+                            self.cible_en_attente = None;
                             break 'anim;
                         }
                         self.etape_anim += 1;
                         self.progression_anim -= 1.0;
+                        // Arrivé à la prochaine case : traiter une cible en attente.
+                        if let Some(cible) = self.cible_en_attente.take() {
+                            let chemin_ok = self.partie.demander_deplacement(&self.carte, &cible);
+                            let path = self.partie.chemin.clone();
+                            if path.len() >= 2 {
+                                self.chemin_anim = path;
+                                self.etape_anim = 0;
+                                self.progression_anim = 0.0;
+                                self.anim_en_cours = true;
+                                self.partie.message = format!("Déplacement vers ({}, {}).", cible.x, cible.y);
+                            } else if !chemin_ok && cible != self.partie.pos_heros {
+                                self.partie.message = "Case inaccessible.".to_string();
+                            }
+                        }
                         if self.etape_anim + 1 >= self.chemin_anim.len() {
                             self.anim_en_cours = false;
                             self.progression_anim = 0.0;
@@ -1217,35 +1280,22 @@ impl ApplicationHandler for App {
                                     if !self.carte.est_dans(&pos) {
                                         self.message_jeu = "Hors de la carte.".to_string();
                                     } else {
-                                        // Si un déplacement est en cours, on repart de la case
-                                        // où se trouve actuellement le héros (pas de retour au départ).
+                                        // Si un déplacement est en cours, on mémorise la nouvelle cible :
+                                        // le changement de chemin attend l'arrivée à la prochaine case
+                                        // pour éviter un retour visuel à la case précédente.
                                         if self.anim_en_cours {
-                                            let cx = self.hero_visuel.0.round() as i32;
-                                            let cy = self.hero_visuel.1.round() as i32;
-                                            let cellule = Position::nouveau(cx, cy);
-                                            if self.carte.est_dans(&cellule)
-                                                && self.carte.case(&cellule)
-                                                    .map(|t| t.est_praticable_dans(&Contexte::Exploration))
-                                                    .unwrap_or(false)
-                                            {
-                                                self.pos_joueur = cellule;
-                                            } else if !self.chemin_anim.is_empty() {
-                                                self.pos_joueur = self.chemin_anim[self.etape_anim.min(self.chemin_anim.len() - 1)];
+                                            self.cible_en_attente = Some(pos);
+                                        } else {
+                                            let chemin = pathfinding_a_star(&self.carte, &self.pos_joueur, &pos, &Contexte::Exploration).unwrap_or_default();
+                                            if chemin.is_empty() {
+                                                self.message_jeu = "Case inaccessible (mur/eau).".to_string();
+                                            } else if chemin.len() >= 2 {
+                                                self.chemin_anim = chemin;
+                                                self.etape_anim = 0;
+                                                self.progression_anim = 0.0;
+                                                self.anim_en_cours = true;
+                                                self.message_jeu = format!("Déplacement vers ({}, {}).", pos.x, pos.y);
                                             }
-                                            self.anim_en_cours = false;
-                                            self.progression_anim = 0.0;
-                                            self.chemin_anim.clear();
-                                        }
-                                        let chemin = pathfinding_a_star(&self.carte, &self.pos_joueur, &pos, &Contexte::Exploration).unwrap_or_default();
-                                        if chemin.is_empty() {
-                                            self.message_jeu = "Case inaccessible (mur/eau).".to_string();
-                                        } else if chemin.len() >= 2 {
-                                            // Animation case par case le long du chemin A*.
-                                            self.chemin_anim = chemin;
-                                            self.etape_anim = 0;
-                                            self.progression_anim = 0.0;
-                                            self.anim_en_cours = true;
-                                            self.message_jeu = format!("Déplacement vers ({}, {}).", pos.x, pos.y);
                                         }
                                     }
                                 }
@@ -1254,38 +1304,22 @@ impl ApplicationHandler for App {
                                     if !self.carte.est_dans(&pos) {
                                         self.partie.message = "Clic hors de la carte !".to_string();
                                     } else {
-                                        // Si un déplacement est en cours, on repart de la case
-                                        // où se trouve actuellement le héros (pas de retour au départ).
+                                        // Si un déplacement est en cours, on mémorise la nouvelle cible :
+                                        // le changement de chemin attend l'arrivée à la prochaine case.
                                         if self.anim_en_cours {
-                                            let cx = self.hero_visuel.0.round() as i32;
-                                            let cy = self.hero_visuel.1.round() as i32;
-                                            let cellule = Position::nouveau(cx, cy);
-                                            if self.carte.est_dans(&cellule)
-                                                && self.carte.case(&cellule)
-                                                    .map(|t| t.est_praticable_dans(&Contexte::Combat))
-                                                    .unwrap_or(false)
-                                                && cellule != self.partie.pos_monstre
-                                            {
-                                                self.partie.pos_heros = cellule;
-                                            } else if !self.chemin_anim.is_empty() {
-                                                self.partie.pos_heros = self.chemin_anim[self.etape_anim.min(self.chemin_anim.len() - 1)];
+                                            self.cible_en_attente = Some(pos);
+                                        } else {
+                                            let chemin = self.partie.demander_deplacement(&self.carte, &pos);
+                                            let path = self.partie.chemin.clone();
+                                            if path.len() >= 2 {
+                                                self.chemin_anim = path;
+                                                self.etape_anim = 0;
+                                                self.progression_anim = 0.0;
+                                                self.anim_en_cours = true;
+                                                self.partie.message = format!("Déplacement vers ({}, {}).", pos.x, pos.y);
+                                            } else if !chemin && pos != self.partie.pos_heros {
+                                                self.partie.message = "Case inaccessible.".to_string();
                                             }
-                                            self.anim_en_cours = false;
-                                            self.progression_anim = 0.0;
-                                            self.chemin_anim.clear();
-                                            self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
-                                        }
-                                        let chemin = self.partie.demander_deplacement(&self.carte, &pos);
-                                        let path = self.partie.chemin.clone();
-                                        if path.len() >= 2 {
-                                            // Animation case par case le long du chemin A*.
-                                            self.chemin_anim = path;
-                                            self.etape_anim = 0;
-                                            self.progression_anim = 0.0;
-                                            self.anim_en_cours = true;
-                                            self.partie.message = format!("Déplacement vers ({}, {}).", pos.x, pos.y);
-                                        } else if !chemin && pos != self.partie.pos_heros {
-                                            self.partie.message = "Case inaccessible.".to_string();
                                         }
                                     }
                                 } else if matches!(button, winit::event::MouseButton::Right) {
@@ -1622,7 +1656,7 @@ fn main() {
     let mut app = App {
         moteur: None, window: None, carte, carte_chemin, cartes_dispo, index_carte,
         pos_joueur: Position::nouveau(0, 0), hero_visuel: (0.0, 0.0),
-        chemin_anim: Vec::new(), etape_anim: 0, progression_anim: 0.0, anim_en_cours: false,
+        chemin_anim: Vec::new(), etape_anim: 0, progression_anim: 0.0, anim_en_cours: false, cible_en_attente: None,
         monstre_pos,
         mode_editeur: false, type_selectionne: TypeCase::Herbe, cursor: Position::nouveau(0, 0), ctrl_down: false,
         partie, heros, objets,

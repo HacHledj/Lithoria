@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-12-27
+
+### Changed
+
+- Déplacement : lors d'un clic pendant un déplacement en cours, la nouvelle cible est mémorisée et le changement de chemin attend l'arrivée à la prochaine case (évite le retour visuel à la case précédente).
+
 ## [0.1.11] - 2026-12-27
 
 ### Fixed
