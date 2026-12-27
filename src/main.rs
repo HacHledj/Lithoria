@@ -284,6 +284,11 @@ impl App {
             }
             self.chat_dernier_seq = self.partie.message_seq;
         }
+        // Garde la sauvegarde du joueur à jour pendant son tour, pour que le
+        // module Vie (et tout débuff) reflète les PA/PM consommés.
+        if self.mode == Mode::Combat && self.partie.etat.est_tour_joueur() {
+            self.partie.etat_joueur = self.partie.etat.clone();
+        }
         if self.mode == Mode::Combat && !self.partie.combat_termine {
             if !self.partie.etat.est_tour_joueur() {
                 if !self.partie.monstre_a_joue {
@@ -1629,8 +1634,16 @@ impl ApplicationHandler for App {
                             Module::FicheHeros => App::dessiner_panneau_fiche(m, etat, &self.heros, &self.modif_carac, self.champ_carac, &self.texte_champ, &self.message_panneau),
                             Module::VieCaracteristiques => {
                                 let stats = self.heros.stats();
+                                // Pendant le tour du joueur, l'état actif (`etat`) porte les
+                                // PA/PM à jour ; sinon on lit la sauvegarde `etat_joueur`.
+                                // Cela garantit que le module Vie se rafraîchit après chaque
+                                // déplacement, lancement de sort, dégât reçu ou débuff.
+                                let e = if self.partie.etat.est_tour_joueur() {
+                                    &self.partie.etat
+                                } else {
+                                    &self.partie.etat_joueur
+                                };
                                 let (pv, pv_max, pa, pm, po) = if self.mode == Mode::Combat {
-                                    let e = &self.partie.etat_joueur;
                                     (self.partie.pv_heros, self.partie.pv_heros_max, e.pa_restants, e.pm_restants, stats.po + self.partie.po_bonus)
                                 } else {
                                     (stats.pv_max, stats.pv_max, stats.pa, stats.pm, stats.po)

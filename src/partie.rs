@@ -139,6 +139,53 @@ impl Partie {
         self.sort.portee_max + self.po_bonus
     }
 
+    /// État de combat du joueur à afficher/lire : l'état actif pendant son tour,
+    /// sinon la sauvegarde `etat_joueur`. À utiliser pour que le module Vie se
+    /// mette à jour après toute modification (déplacement, sort, dégât, débuff).
+    pub fn etat_joueur_actif(&self) -> &EtatCombat {
+        if self.etat.est_tour_joueur() {
+            &self.etat
+        } else {
+            &self.etat_joueur
+        }
+    }
+
+    /// Accès mutable à l'état de combat du joueur actif (pour les débuffs).
+    /// Pendant le tour du joueur, modifie `etat` ; sinon modifie `etat_joueur`.
+    pub fn etat_joueur_mut(&mut self) -> &mut EtatCombat {
+        if self.etat.est_tour_joueur() {
+            &mut self.etat
+        } else {
+            &mut self.etat_joueur
+        }
+    }
+
+    /// Applique un débuff qui retire des PM au joueur (saturé à 0).
+    pub fn debuff_pm_joueur(&mut self, montant: u32) {
+        let e = self.etat_joueur_mut();
+        e.pm_restants = e.pm_restants.saturating_sub(montant);
+    }
+
+    /// Applique un débuff qui retire des PA au joueur (saturé à 0).
+    pub fn debuff_pa_joueur(&mut self, montant: u32) {
+        let e = self.etat_joueur_mut();
+        e.pa_restants = e.pa_restants.saturating_sub(montant);
+    }
+
+    /// Applique un débuff qui retire de la PO au joueur (saturé à 0).
+    pub fn debuff_po_joueur(&mut self, montant: u32) {
+        self.po_bonus = self.po_bonus.saturating_sub(montant);
+    }
+
+    /// Applique un débuff qui retire des PV au joueur (saturé à 0).
+    pub fn debuff_pv_joueur(&mut self, montant: i32) {
+        self.pv_heros = (self.pv_heros - montant).max(0);
+        if self.pv_heros == 0 {
+            self.combat_termine = true;
+            self.set_message("TU AS ÉTÉ VAINCU...".to_string());
+        }
+    }
+
     /// Texte de portée affiché dans le bandeau, ex. « 1 à 5 PO ».
     pub fn texte_portee(&self) -> String {
         format!("{} à {} PO", self.sort.portee_min, self.portee_max_effective())

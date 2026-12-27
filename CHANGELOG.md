@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-27
+
+### Fixed
+
+- En combat, le module Vie se met désormais à jour après chaque déplacement, lancement de sort, dégât reçu ou débuff (PA/PM/PO/PV).
+- Ajout d'assistants (`etat_joueur_actif`, `etat_joueur_mut`, `debuff_*_joueur`) pour garantir la cohérence des données affichées.
+
 ## [0.5.0] - 2026-12-27
 
 ### Added
