@@ -249,6 +249,14 @@ impl App {
         let cp = if heros.points_carac > 0 { [0.0,1.0,0.0,1.0] } else { [1.0,1.0,1.0,1.0] };
         moteur.ui_text(x, y, &format!("Points à répartir : {}", heros.points_carac), 20.0, cp); y += 28.0;
         moteur.ui_text(x, y, "1=Force 2=Agilité 3=Intelligence 4=Chance 5=Vitalité 6=Sagesse", 16.0, [0.83,0.83,0.83,1.0]); y += 36.0;
+        // Boutons cliquables pour repartir les points.
+        let labels = ["F +1", "A +1", "I +1", "C +1", "V +1", "S +1"];
+        for i in 0..6 {
+            let bx = x + i as f32 * 78.0;
+            moteur.ui_rect(bx, y, 70.0, 30.0, [0.15, 0.15, 0.3, 0.9]);
+            moteur.ui_text(bx + 14.0, y + 8.0, labels[i], 14.0, [1.0,1.0,1.0,1.0]);
+        }
+        y += 36.0;
         let c = &stats.caracteristiques;
         moteur.ui_text(x, y, &format!("Force {}  Agilité {}  Intelligence {}  Chance {}  Vitalité {}  Sagesse {}", c.force, c.agilite, c.intelligence, c.chance, c.vitalite, c.sagesse), 18.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         moteur.ui_text(x, y, &format!("PV {}   PA {}   PM {}   PO {}", stats.pv_max, stats.pa, stats.pm, stats.po), 20.0, [1.0,1.0,1.0,1.0]); y += 32.0;
@@ -280,6 +288,7 @@ impl App {
             moteur.ui_text(x + 16.0, y, "(vide — gagne des combats pour du butin)", 18.0, [0.83,0.83,0.83,1.0]); y += 26.0;
         }
         for (i, objet) in heros.inventaire.iter().take(9).enumerate() {
+            moteur.ui_rect(x + 12.0, y - 2.0, largeur - 48.0, 24.0, [0.12, 0.12, 0.22, 0.8]);
             moteur.ui_text(x + 16.0, y, &format!("{}. {} [{}]  {}", i + 1, objet.nom, objet.emplacement.nom(), objet.bonus.texte()), 18.0, [1.0,1.0,1.0,1.0]); y += 26.0;
         }
         if heros.inventaire.len() > 9 {
@@ -290,6 +299,14 @@ impl App {
         for (label, obj) in [("Arme", heros.equipement.arme.as_ref()), ("Armure", heros.equipement.armure.as_ref()), ("Bijou", heros.equipement.bijou.as_ref())] {
             let txt = match obj { Some(o) => format!("{} : {} ({})", label, o.nom, o.bonus.texte()), None => format!("{} : (vide)", label) };
             moteur.ui_text(x + 16.0, y, &txt, 18.0, [0.83,0.83,0.83,1.0]); y += 26.0;
+        }
+        // Boutons cliquables pour retirer l'equipement.
+        let btn_y = y0 + hauteur - 120.0;
+        let noms = ["Retirer arme", "Retirer armure", "Retirer bijou"];
+        for i in 0..3 {
+            let bx = x + i as f32 * 140.0;
+            moteur.ui_rect(bx, btn_y, 130.0, 30.0, [0.45, 0.12, 0.12, 0.9]);
+            moteur.ui_text(bx + 8.0, btn_y + 8.0, noms[i], 14.0, [1.0,1.0,1.0,1.0]);
         }
         if !message_panneau.is_empty() {
             moteur.ui_text(x, y0 + hauteur - 84.0, &message_panneau, 18.0, [1.0,0.65,0.0,1.0]);
@@ -607,6 +624,55 @@ impl ApplicationHandler for App {
                             && mx >= bx && mx <= bx + 90.0 && my >= by && my <= by + 30.0 {
                             self.panneau_fiche = false; self.panneau_inventaire = false;
                             self.message_panneau.clear(); self.mettre_a_jour_titre(); return;
+                        }
+                        if matches!(button, winit::event::MouseButton::Left) {
+                            if self.panneau_fiche {
+                                let caracs = [Caracteristique::Force, Caracteristique::Agilite, Caracteristique::Intelligence, Caracteristique::Chance, Caracteristique::Vitalite, Caracteristique::Sagesse];
+                                for i in 0..6 {
+                                    let bx = 64.0 + i as f32 * 78.0;
+                                    let by = 340.0;
+                                    if mx >= bx && mx <= bx + 70.0 && my >= by && my <= by + 30.0 {
+                                        let c = caracs[i];
+                                        if self.heros.depenser_point(c) {
+                                            let _ = self.heros.sauvegarder(CHEMIN_SAUVEGARDE);
+                                            self.message_panneau = format!("+1 point en {}.", nom_caracteristique(c));
+                                        } else {
+                                            self.message_panneau = "Aucun point à répartir. Gagne des niveaux !".to_string();
+                                        }
+                                        self.mettre_a_jour_titre(); return;
+                                    }
+                                }
+                            } else {
+                                // Clic sur une ligne d'objet = equiper.
+                                let len = self.heros.inventaire.len().min(9);
+                                let row_x = 76.0;
+                                let row_w = sw - 128.0;
+                                let row_start_y = 242.0;
+                                for i in 0..len {
+                                    let by = row_start_y + i as f32 * 26.0;
+                                    if mx >= row_x && mx <= row_x + row_w && my >= by && my <= by + 26.0 {
+                                        self.message_panneau = match self.heros.equiper(i) {
+                                            Ok(m) => { let _ = self.heros.sauvegarder(CHEMIN_SAUVEGARDE); m }
+                                            Err(e) => e,
+                                        };
+                                        self.mettre_a_jour_titre(); return;
+                                    }
+                                }
+                                // Boutons retirer.
+                                let empls = [Emplacement::Arme, Emplacement::Armure, Emplacement::Bijou];
+                                let btn_y = self.moteur.as_ref().unwrap().size.height as f32 - 150.0;
+                                for i in 0..3 {
+                                    let bx = 64.0 + i as f32 * 140.0;
+                                    if mx >= bx && mx <= bx + 130.0 && my >= btn_y && my <= btn_y + 30.0 {
+                                        let e = empls[i];
+                                        self.message_panneau = match self.heros.retirer(e) {
+                                            Ok(m) => { let _ = self.heros.sauvegarder(CHEMIN_SAUVEGARDE); m }
+                                            Err(err) => err,
+                                        };
+                                        self.mettre_a_jour_titre(); return;
+                                    }
+                                }
+                            }
                         }
                         // Ignorer les autres clics sur la carte quand un panneau est ouvert.
                         return;
