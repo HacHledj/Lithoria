@@ -2123,10 +2123,18 @@ impl ApplicationHandler for App {
                             if !m.actif {
                                 m.actif = true;
                                 m.visible = true;
-                                m.positionnee = false;
+                                // On ne réinitialise la position que si l'utilisateur
+                                // n'a pas déplacé le module à la main, comme pour les
+                                // autres modules.
+                                if !m.deplace {
+                                    m.positionnee = false;
+                                }
                             }
                         } else {
                             let m = self.modules.get_mut(module_combat);
+                            if !m.deplace {
+                                m.positionnee = false;
+                            }
                             m.actif = false;
                             m.visible = false;
                         }
@@ -2187,12 +2195,14 @@ impl ApplicationHandler for App {
                         self.modules.get_mut(Module::Alterations).placer_en_haut_centre(sw, sh);
                     }
                     if self.modules.get(Module::OrdreCombattants).visible
+                        && !self.modules.get(Module::OrdreCombattants).deplace
                         && !self.modules.get(Module::OrdreCombattants).positionnee
                     {
                         let (sw, sh) = (m.size.width as f32, m.size.height as f32);
                         self.modules.get_mut(Module::OrdreCombattants).placer_en_haut_centre(sw, sh);
                     }
                     if self.modules.get(Module::FinDeTour).visible
+                        && !self.modules.get(Module::FinDeTour).deplace
                         && !self.modules.get(Module::FinDeTour).positionnee
                     {
                         let (sw, sh) = (m.size.width as f32, m.size.height as f32);

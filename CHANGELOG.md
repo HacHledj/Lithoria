@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-28
+
+### Fixed
+
+- Modules de combat : la position déplacée à la main par l'utilisateur est désormais conservée entre les combats (comme pour les autres modules), au lieu d'être réinitialisée en haut au centre à chaque entrée en combat.
+
 ## [0.17.0] - 2026-12-28
 
 ### Added
