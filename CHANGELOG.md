@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.15] - 2026-12-28
+
+### Added
+
+- Raccourci « Fin de tour » configurable dans la fenêtre Options (onglet Raccourcis, catégorie « Barre de raccourcis rapide »), lié à l'action « Prêt »/fin de tour ; par défaut Espace. Il remplace la touche Espace codée en dur.
+
 ## [0.17.14] - 2026-12-28
 
 ### Changed

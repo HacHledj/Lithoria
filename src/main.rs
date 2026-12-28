@@ -194,6 +194,7 @@ struct App {
     // Raccourcis des 12 emplacements de la barre rapide.
     options_raccourcis: [String; 12],
     options_raccourci_corps_a_corps: String,
+    options_raccourci_fin_de_tour: String,
     // Index de l'emplacement en cours d'édition (fenêtre Options).
     options_raccourci_actif: Option<usize>,
     // Texte en cours de saisie pour l'emplacement actif.
@@ -323,10 +324,38 @@ impl App {
         }
     }
 
+    /// Indique si la touche pressée correspond au raccourci « Fin de tour ».
+    fn est_raccourci_fin_de_tour(&self, code: KeyCode, text: Option<&str>) -> bool {
+        let t = text.and_then(|t| t.chars().next().map(|c| c.to_string().to_uppercase()))
+            .or_else(|| match code {
+                KeyCode::F1 => Some("F1".to_string()), KeyCode::F2 => Some("F2".to_string()),
+                KeyCode::F3 => Some("F3".to_string()), KeyCode::F4 => Some("F4".to_string()),
+                KeyCode::F5 => Some("F5".to_string()), KeyCode::F6 => Some("F6".to_string()),
+                KeyCode::F7 => Some("F7".to_string()), KeyCode::F8 => Some("F8".to_string()),
+                KeyCode::F9 => Some("F9".to_string()), KeyCode::F10 => Some("F10".to_string()),
+                KeyCode::F11 => Some("F11".to_string()), KeyCode::F12 => Some("F12".to_string()),
+                KeyCode::Space => Some("SPACE".to_string()),
+                _ => None,
+            });
+        let canon_touche = match t.as_deref() {
+            Some("ESPACE") | Some("SPACE") | Some("SPACEBAR") | Some(" ") => "SPACE".to_string(),
+            Some(s) => s.to_string(),
+            None => String::new(),
+        };
+        let cfg = self.options_raccourci_fin_de_tour.trim();
+        if cfg.is_empty() { return code == KeyCode::Space; }
+        let canon_cfg = match cfg.to_uppercase().as_str() {
+            "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
+            s => s.to_string(),
+        };
+        !canon_cfg.is_empty() && canon_touche == canon_cfg
+    }
+
     /// Sauvegarde les raccourcis de la barre rapide.
     fn sauvegarder_raccourcis(&self) {
         let mut vals: Vec<String> = self.options_raccourcis.to_vec();
         vals.push(self.options_raccourci_corps_a_corps.clone());
+        vals.push(self.options_raccourci_fin_de_tour.clone());
         if let Ok(contenu) = serde_json::to_string_pretty(&vals) {
             let _ = std::fs::write("raccourcis.json", contenu);
         }
@@ -1198,8 +1227,10 @@ impl ApplicationHandler for App {
                         if let Some(i) = self.options_raccourci_actif {
                             if i < 12 {
                                 self.options_raccourcis[i] = self.options_texte_raccourci.trim().to_string();
-                            } else {
+                            } else if i == 12 {
                                 self.options_raccourci_corps_a_corps = self.options_texte_raccourci.trim().to_string();
+                            } else {
+                                self.options_raccourci_fin_de_tour = self.options_texte_raccourci.trim().to_string();
                             }
                         }
                         self.options_raccourci_actif = None;
@@ -1304,9 +1335,9 @@ impl ApplicationHandler for App {
                     }
                 }
 
-                // Espace : pendant la phase de placement, valide le placement
-                // (raccourci du bouton « Prêt ») ; sinon passe le tour.
-                if self.mode == Mode::Combat && !self.partie.combat_termine && code == KeyCode::Space {
+                // Raccourci « Fin de tour » : pendant la phase de placement, valide
+                // le placement (bouton « Prêt ») ; sinon passe le tour.
+                if self.mode == Mode::Combat && !self.partie.combat_termine && self.est_raccourci_fin_de_tour(code, text.as_deref()) {
                     if !self.partie.placement_termine {
                         self.partie.placement_termine = true;
                         self.partie.set_message("Prêt ! Le combat commence.".to_string());
@@ -1891,6 +1922,20 @@ impl ApplicationHandler for App {
                                     if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
                                         self.options_raccourci_actif = Some(12);
                                         self.options_texte_raccourci = self.options_raccourci_corps_a_corps.clone();
+                                        self.options_raccourci_nouveau = true;
+                                        return;
+                                    }
+                                    cy += 28.0;
+                                }
+                                // Champ Fin de tour.
+                                {
+                                    let fx = px + 200.0;
+                                    let fy = cy;
+                                    let fw = pw - 216.0;
+                                    let fh = 24.0;
+                                    if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
+                                        self.options_raccourci_actif = Some(13);
+                                        self.options_texte_raccourci = self.options_raccourci_fin_de_tour.clone();
                                         self.options_raccourci_nouveau = true;
                                         return;
                                     }
@@ -2981,7 +3026,7 @@ impl ApplicationHandler for App {
                                     self.options_cat_raccourcis[idx]
                                 };
                                 if ouvert && self.options_onglet == 1 && *c == "Barre de raccourcis rapide" {
-                                    cy += 13.0 * 28.0 + 6.0;
+                                    cy += 14.0 * 28.0 + 6.0;
                                 }
                             }
                             cy
@@ -3047,6 +3092,23 @@ impl ApplicationHandler for App {
                                             self.options_texte_raccourci.as_str()
                                         } else {
                                             self.options_raccourci_corps_a_corps.as_str()
+                                        };
+                                        let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+                                        m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                    }
+                                    cy += 28.0;
+                                }
+                                // Champ Fin de tour.
+                                {
+                                    let row_y = cy;
+                                    if row_y + 24.0 > content_top && row_y < content_bottom {
+                                        m.ui_text(px + 24.0, row_y + 4.0, "Fin de tour", 13.0, [0.9, 0.9, 0.95, 1.0]);
+                                        let field_color = if self.options_raccourci_actif == Some(13) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
+                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
+                                        let texte = if self.options_raccourci_actif == Some(13) {
+                                            self.options_texte_raccourci.as_str()
+                                        } else {
+                                            self.options_raccourci_fin_de_tour.as_str()
                                         };
                                         let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
@@ -3192,6 +3254,7 @@ fn main() {
     // Chargement des raccourcis de la barre rapide.
     let mut options_raccourcis: [String; 12] = Default::default();
     let mut options_raccourci_corps_a_corps: String = "²".to_string();
+    let mut options_raccourci_fin_de_tour: String = "Espace".to_string();
     if let Ok(contenu) = std::fs::read_to_string("raccourcis.json") {
         if let Ok(vals) = serde_json::from_str::<Vec<String>>(&contenu) {
             for (i, v) in vals.iter().enumerate().take(12) {
@@ -3200,12 +3263,16 @@ fn main() {
             if let Some(v) = vals.get(12) {
                 if !v.trim().is_empty() { options_raccourci_corps_a_corps = v.clone(); }
             }
+            if let Some(v) = vals.get(13) {
+                if !v.trim().is_empty() { options_raccourci_fin_de_tour = v.clone(); }
+            }
         }
     }
     // Valeurs par défaut pour les slots 10, 11 et 12.
     if options_raccourcis[9].trim().is_empty() { options_raccourcis[9] = "0".to_string(); }
     if options_raccourcis[10].trim().is_empty() { options_raccourcis[10] = ")".to_string(); }
     if options_raccourcis[11].trim().is_empty() { options_raccourcis[11] = "=".to_string(); }
+    if options_raccourci_fin_de_tour.trim().is_empty() { options_raccourci_fin_de_tour = "Espace".to_string(); }
     // Chargement des emplacements de la barre de sorts.
     let mut barre_sorts: [Option<String>; 12] = [const { None }; 12];
     let mut barre_sorts_charge = false;
@@ -3265,6 +3332,7 @@ fn main() {
         options_cat_raccourcis: [true; 8],
         options_raccourcis,
         options_raccourci_corps_a_corps,
+        options_raccourci_fin_de_tour,
         barre_sorts,
         drag_sort: None,
         sort_dragging: false,
