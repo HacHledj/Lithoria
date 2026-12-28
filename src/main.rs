@@ -5,7 +5,7 @@ use glam::Vec3;
 use mon_jeu_dragon::client::ClientReseau;
 use mon_jeu_dragon::donnees::{Emplacement, Objet, charger_objets, monstre_par_defaut};
 use mon_jeu_dragon::editeur::{charger_map, sauvegarder_map, lister_cartes};
-use mon_jeu_dragon::modules::{ActionMenu, Module, ModuleHud, ModulesHud, PreferencesHud};
+use mon_jeu_dragon::modules::{ActionMenu, Module, ModuleHud, ModulesHud, PreferencesHud, TAILLE_BADGES_MAX, TAILLE_BADGES_MIN};
 use mon_jeu_dragon::formes;
 use mon_jeu_dragon::moteur3d::Moteur3D;
 use mon_jeu_dragon::ia::calculer_tour_ia;
@@ -160,6 +160,8 @@ struct App {
     menu_principal_ouvert: bool,
     // Fenêtre Options.
     options_ouvert: bool,
+    // Glissement en cours du curseur « Taille badges » du module Vie.
+    curseur_taille_badges_actif: bool,
 }
 
 impl App {
@@ -284,12 +286,6 @@ impl App {
             ActionMenu::BasculerBarreReduite => {
                 let m = self.modules.get_mut(module);
                 m.barre_reduite = !m.barre_reduite;
-            }
-            ActionMenu::GrandsBadges => {
-                self.modules.get_mut(module).appliquer_grands_badges(true);
-            }
-            ActionMenu::PetitsBadges => {
-                self.modules.get_mut(module).appliquer_grands_badges(false);
             }
             ActionMenu::ReinitialiserTaille => {
                 let taille = module.taille_par_defaut();
@@ -678,8 +674,8 @@ impl App {
         let (x0, y0) = module.position;
         let (w, h) = module.taille;
         let cx = x0 + w / 2.0;
-        // Échelle selon la taille des badges choisie dans les options du module.
-        let e = if module.grands_badges { 1.2 } else { 1.0 };
+        // Échelle selon la taille des badges réglée par le curseur des options.
+        let e = module.taille_badges / 100.0;
         let hw = 56.0 * e;
         let hh = 50.0 * e;
         let r = 11.0 * e;
@@ -1386,6 +1382,7 @@ impl ApplicationHandler for App {
                 if matches!(button, winit::event::MouseButton::Left) {
                     self.modules.fin_glissement();
                     self.modules.fin_redimensionnement();
+                    self.curseur_taille_badges_actif = false;
                     self.sauvegarder_preferences();
                 }
             }
@@ -1423,6 +1420,16 @@ impl ApplicationHandler for App {
                         let mx = self.mouse_pos.0; let my = self.mouse_pos.1;
                         if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
                             self.sort_survole_panneau = Some(i);
+                        }
+                    }
+                }
+                if self.curseur_taille_badges_actif {
+                    if let Some(module) = self.modules.menu_options_ouvert() {
+                        if module == Module::VieCaracteristiques {
+                            let (sw, sh) = self.moteur.as_ref().map_or((1280.0, 720.0), |m| (m.size.width as f32, m.size.height as f32));
+                            let menu = self.modules.rect_menu_options(module, sw, sh);
+                            let valeur = ModulesHud::valeur_curseur_taille_badges(self.mouse_pos.0, menu);
+                            self.modules.get_mut(module).definir_taille_badges(valeur);
                         }
                     }
                 }
@@ -1571,12 +1578,21 @@ impl ApplicationHandler for App {
                     // Menu d'options : clic sur un item.
                     if matches!(button, winit::event::MouseButton::Left) {
                         let (sw, sh) = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32)).unwrap_or((1280.0, 720.0));
+                        // Curseur « Taille badges » du module Vie : clic et glissement.
+                        if let Some(module) = self.modules.curseur_taille_badges_sous(mx, my, sw, sh) {
+                            let menu = self.modules.rect_menu_options(module, sw, sh);
+                            let valeur = ModulesHud::valeur_curseur_taille_badges(mx, menu);
+                            self.modules.get_mut(module).definir_taille_badges(valeur);
+                            self.curseur_taille_badges_actif = true;
+                            return;
+                        }
                         if let Some((module, idx)) = self.modules.menu_options_ouvert().and_then(|m| {
                             self.modules.item_menu_options_sous(mx, my, sw, sh).map(|i| (m, i))
                         }) {
                             let action = self.modules.get(module).options_menu()[idx].0;
                             self.executer_action_menu(module, action);
                             self.modules.fermer_menu_options();
+                            self.curseur_taille_badges_actif = false;
                             self.sauvegarder_preferences();
                             self.mettre_a_jour_titre();
                             return;
@@ -1588,11 +1604,13 @@ impl ApplicationHandler for App {
                             } else {
                                 self.modules.ouvrir_menu_options(module);
                             }
+                            self.curseur_taille_badges_actif = false;
                             return;
                         }
                         // Clic ailleurs : fermer le menu ouvert.
                         if self.modules.menu_options_ouvert().is_some() {
                             self.modules.fermer_menu_options();
+                            self.curseur_taille_badges_actif = false;
                         }
                     }
                     // Croix de fermeture des modules (avant le glissement, car
@@ -2307,10 +2325,23 @@ impl ApplicationHandler for App {
                         let (sw, sh) = (m.size.width as f32, m.size.height as f32);
                         let (mx, my, mw, mh) = self.modules.rect_menu_options(module, sw, sh);
                         m.ui_rect(mx, my, mw, mh, [0.12, 0.12, 0.18, 0.98]);
+                        let extra = ModulesHud::extra_menu_options(module);
+                        if module == Module::VieCaracteristiques {
+                            let pct = self.modules.get(module).taille_badges;
+                            let label = format!("Taille badges : {} %", pct.round() as i32);
+                            m.ui_text(mx + 10.0, my + 8.0, &label, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                            let (tx, ty, tw, th) = ModulesHud::rect_curseur_taille_badges((mx, my, mw, mh));
+                            m.ui_rect(tx, ty, tw, th, [0.25, 0.25, 0.35, 1.0]);
+                            let ratio = ((pct - TAILLE_BADGES_MIN) / (TAILLE_BADGES_MAX - TAILLE_BADGES_MIN)).clamp(0.0, 1.0);
+                            m.ui_rect(tx, ty, tw * ratio, th, [0.35, 0.55, 0.95, 1.0]);
+                            let kx = tx + tw * ratio;
+                            let ky = ty + th / 2.0;
+                            m.ui_rect(kx - 4.0, ky - 8.0, 8.0, 16.0, [1.0, 1.0, 1.0, 1.0]);
+                        }
                         let items = self.modules.get(module).options_menu();
                         let item_h = 24.0;
                         for (i, (_, label)) in items.iter().enumerate() {
-                            let iy = my + 4.0 + i as f32 * item_h;
+                            let iy = my + 4.0 + extra + i as f32 * item_h;
                             m.ui_text(mx + 8.0, iy + m.ui_decalage_vertical(14.0, item_h), label, 13.0, [1.0, 1.0, 1.0, 1.0]);
                         }
                     }
@@ -2473,6 +2504,7 @@ fn main() {
         sort_survole_panneau: None,
         menu_principal_ouvert: false,
         options_ouvert: false,
+        curseur_taille_badges_actif: false,
     };
     event_loop.run_app(&mut app).unwrap();
 }

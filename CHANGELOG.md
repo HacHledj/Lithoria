@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-28
+
+### Added
+
+- Module Vie : curseur réglable « Taille badges : X % » dans son menu d'options (de 50 % à 200 %, pas de 5 %, glissement à la souris). La taille s'applique au cœur, aux PV et aux badges PA/PM/PO/PI, et le module s'agrandit si nécessaire. La valeur est sauvegardée dans `preferences.json`.
+
+### Removed
+
+- Module Vie : options « Grands badges » et « Petits badges », remplacées par le curseur « Taille badges ».
+
 ## [0.11.0] - 2026-12-28
 
 ### Added

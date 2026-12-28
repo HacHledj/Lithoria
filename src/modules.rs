@@ -11,6 +11,14 @@ use serde::{Deserialize, Serialize};
 /// Hauteur commune de la barre de titre d'un module.
 pub const HAUTEUR_BARRE: f32 = 30.0;
 
+/// Bornes, pas et valeur par défaut du curseur « Taille badges » (en %).
+pub const TAILLE_BADGES_MIN: f32 = 50.0;
+pub const TAILLE_BADGES_MAX: f32 = 200.0;
+pub const TAILLE_BADGES_PAS: f32 = 5.0;
+pub const TAILLE_BADGES_DEFAUT: f32 = 120.0;
+/// Hauteur réservée au curseur « Taille badges » dans le menu d'options.
+pub const HAUTEUR_CURSEUR_TAILLE_BADGES: f32 = 44.0;
+
 /// Identifiant d'un module du HUD.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Module {
@@ -190,8 +198,6 @@ pub enum PoigneeRedimensionnement {
 pub enum ActionMenu {
     BasculerVerrou,
     BasculerBarreReduite,
-    GrandsBadges,
-    PetitsBadges,
     ReinitialiserPosition,
     ReinitialiserTaille,
     Fermer,
@@ -212,8 +218,8 @@ pub struct ModuleHud {
     pub verrouille: bool,
     /// Vrai si la barre de titre est réduite à 7 px.
     pub barre_reduite: bool,
-    /// Vrai si les badges du module Vie sont agrandis.
-    pub grands_badges: bool,
+    /// Taille des badges du module Vie, en pourcentage (100 = taille de base).
+    pub taille_badges: f32,
 }
 
 // État de redimensionnement conservé dans ModulesHud (pas dans ModuleHud).
@@ -234,16 +240,20 @@ impl ModuleHud {
             deplace: false,
             verrouille: false,
             barre_reduite: false,
-            grands_badges: module == Module::VieCaracteristiques,
+            taille_badges: TAILLE_BADGES_DEFAUT,
         }
     }
 
-    /// Active ou désactive les grands badges du module Vie. En mode grands
-    /// badges, le module est agrandi s'il est trop petit pour les contenir.
-    pub fn appliquer_grands_badges(&mut self, actif: bool) {
-        self.grands_badges = actif;
-        if actif && self.module == Module::VieCaracteristiques {
-            let (w_min, h_min) = Module::VieCaracteristiques.taille_par_defaut();
+    /// Définit la taille des badges du module Vie (en %), bornée et arrondie
+    /// au pas. Le module Vie est agrandi s'il est trop petit pour les contenir.
+    pub fn definir_taille_badges(&mut self, pct: f32) {
+        let valeur = ((pct / TAILLE_BADGES_PAS).round() * TAILLE_BADGES_PAS)
+            .clamp(TAILLE_BADGES_MIN, TAILLE_BADGES_MAX);
+        self.taille_badges = valeur;
+        if self.module == Module::VieCaracteristiques {
+            let e = valeur / 100.0;
+            let w_min = 99.0 * e + 4.0;
+            let h_min = 30.0 + 84.0 * e + 4.0;
             let (w, h) = self.taille;
             if w < w_min || h < h_min {
                 let nw = w.max(w_min);
@@ -448,10 +458,6 @@ impl ModuleHud {
         } else {
             items.push((ActionMenu::BasculerBarreReduite, "Réduire la barre de titre"));
         }
-        if self.module == Module::VieCaracteristiques {
-            items.push((ActionMenu::GrandsBadges, "Grands badges"));
-            items.push((ActionMenu::PetitsBadges, "Petits badges"));
-        }
         items.push((ActionMenu::ReinitialiserPosition, "Réinitialiser la position"));
         items.push((ActionMenu::ReinitialiserTaille, "Réinitialiser la taille"));
         if self.module.est_panneau() {
@@ -518,8 +524,8 @@ pub fn largeur_bouton_fixe(libelle: &str) -> f32 {
     16.0 + libelle.chars().count() as f32 * 7.0
 }
 
-fn grands_badges_par_defaut() -> bool {
-    true
+fn taille_badges_par_defaut() -> f32 {
+    TAILLE_BADGES_DEFAUT
 }
 
 /// Ensemble des modules du HUD, avec le glissement en cours.
@@ -537,8 +543,8 @@ pub struct ModulePrefs {
     pub verrouille: bool,
     #[serde(default)]
     pub barre_reduite: bool,
-    #[serde(default = "grands_badges_par_defaut")]
-    pub grands_badges: bool,
+    #[serde(default = "taille_badges_par_defaut")]
+    pub taille_badges: f32,
 }
 
 /// Préférences complètes du HUD.
@@ -961,7 +967,7 @@ impl ModulesHud {
                 deplace: m.deplace,
                 verrouille: m.verrouille,
                 barre_reduite: m.barre_reduite,
-                grands_badges: m.grands_badges,
+                taille_badges: m.taille_badges,
             }).collect(),
         }
     }
@@ -979,7 +985,7 @@ impl ModulesHud {
                 m.verrouille = saved.verrouille;
                 m.barre_reduite = saved.barre_reduite;
                 if saved.module == Module::VieCaracteristiques {
-                    m.appliquer_grands_badges(saved.grands_badges);
+                    m.definir_taille_badges(saved.taille_badges);
                 }
             }
         }
@@ -1009,6 +1015,41 @@ impl ModulesHud {
         self.menu_options
     }
 
+    /// Hauteur réservée en haut du menu d'options au curseur « Taille badges ».
+    pub fn extra_menu_options(module: Module) -> f32 {
+        if module == Module::VieCaracteristiques { HAUTEUR_CURSEUR_TAILLE_BADGES } else { 0.0 }
+    }
+
+    /// Rectangle de la piste du curseur « Taille badges » dans le menu d'options.
+    pub fn rect_curseur_taille_badges(menu: (f32, f32, f32, f32)) -> (f32, f32, f32, f32) {
+        let (mx, my, mw, _) = menu;
+        (mx + 14.0, my + 30.0, mw - 28.0, 6.0)
+    }
+
+    /// Convertit une abscisse de souris en pourcentage de taille des badges.
+    pub fn valeur_curseur_taille_badges(mx: f32, menu: (f32, f32, f32, f32)) -> f32 {
+        let (tx, _, tw, _) = Self::rect_curseur_taille_badges(menu);
+        let ratio = ((mx - tx) / tw.max(1.0)).clamp(0.0, 1.0);
+        TAILLE_BADGES_MIN + ratio * (TAILLE_BADGES_MAX - TAILLE_BADGES_MIN)
+    }
+
+    /// Module du menu d'options dont la zone du curseur « Taille badges » est sous le point.
+    pub fn curseur_taille_badges_sous(&self, mx: f32, my: f32, largeur: f32, hauteur: f32) -> Option<Module> {
+        let module = self.menu_options?;
+        if module != Module::VieCaracteristiques {
+            return None;
+        }
+        let (x, y, w, _) = self.rect_menu_options(module, largeur, hauteur);
+        let row_y = y + 4.0;
+        if mx >= x + 4.0 && mx <= x + w - 4.0
+            && my >= row_y && my <= row_y + HAUTEUR_CURSEUR_TAILLE_BADGES
+        {
+            Some(module)
+        } else {
+            None
+        }
+    }
+
     /// Rectangle du menu d'options ouvert.
     pub fn rect_menu_options(&self, module: Module, largeur: f32, hauteur: f32) -> (f32, f32, f32, f32) {
         let m = self.get(module);
@@ -1017,7 +1058,7 @@ impl ModulesHud {
         let items = m.options_menu();
         let menu_w = 220.0;
         let item_h = 24.0;
-        let menu_h = items.len() as f32 * item_h + 8.0;
+        let menu_h = items.len() as f32 * item_h + 8.0 + Self::extra_menu_options(module);
         let mut x = bx;
         let mut y = by + bh + 2.0;
         if x + menu_w > largeur { x = (largeur - menu_w).max(0.0); }
@@ -1034,8 +1075,10 @@ impl ModulesHud {
         if mx < x || mx > x + w || my < y { return None; }
         let items = m.options_menu();
         let item_h = 24.0;
-        let idx = ((my - y - 4.0) / item_h) as usize;
-        if idx < items.len() && my <= y + 4.0 + (idx as f32 + 1.0) * item_h {
+        let debut = y + 4.0 + Self::extra_menu_options(module);
+        if my < debut { return None; }
+        let idx = ((my - debut) / item_h) as usize;
+        if idx < items.len() && my <= debut + (idx as f32 + 1.0) * item_h {
             Some(idx)
         } else {
             None
@@ -1273,7 +1316,7 @@ mod tests {
     }
 
     #[test]
-    fn options_grands_et_petits_badges_pour_le_module_vie() {
+    fn curseur_taille_badges_pour_le_module_vie() {
         let mut hud = ModulesHud::nouveau();
         let labels: Vec<&str> = hud
             .get(Module::VieCaracteristiques)
@@ -1281,29 +1324,31 @@ mod tests {
             .into_iter()
             .map(|(_, l)| l)
             .collect();
-        assert!(labels.contains(&"Grands badges"));
-        assert!(labels.contains(&"Petits badges"));
-        let autres: Vec<&str> = hud
-            .get(Module::MiniCarte)
-            .options_menu()
-            .into_iter()
-            .map(|(_, l)| l)
-            .collect();
-        assert!(!autres.contains(&"Grands badges"));
-        assert!(!autres.contains(&"Petits badges"));
-        // Un petit module Vie est agrandi pour contenir les grands badges.
+        assert!(!labels.contains(&"Grands badges"));
+        assert!(!labels.contains(&"Petits badges"));
+        // Le menu du module Vie est plus haut pour accueillir le curseur.
+        let autres = hud.rect_menu_options(Module::MiniCarte, 1000.0, 800.0);
+        let vie = hud.rect_menu_options(Module::VieCaracteristiques, 1000.0, 800.0);
+        assert_eq!(vie.3 - autres.3, HAUTEUR_CURSEUR_TAILLE_BADGES);
+        // Valeur bornée, arrondie au pas de 5 %.
         let m = hud.get_mut(Module::VieCaracteristiques);
+        m.definir_taille_badges(148.0);
+        assert_eq!(m.taille_badges, 150.0);
+        m.definir_taille_badges(10.0);
+        assert_eq!(m.taille_badges, TAILLE_BADGES_MIN);
+        m.definir_taille_badges(999.0);
+        assert_eq!(m.taille_badges, TAILLE_BADGES_MAX);
+        // Un petit module Vie est agrandi pour contenir les grands badges.
         m.taille = (100.0, 100.0);
         m.position = (900.0, 700.0);
-        m.appliquer_grands_badges(true);
-        assert!(m.grands_badges);
-        assert!(m.taille.0 >= 126.0 && m.taille.1 >= 136.0);
+        m.definir_taille_badges(180.0);
+        assert!(m.taille.0 >= 99.0 * 1.8);
         assert_eq!(m.position.1 + m.taille.1, 800.0);
-        // Retour aux petits badges sans changer la taille.
-        let taille = m.taille;
-        m.appliquer_grands_badges(false);
-        assert!(!m.grands_badges);
-        assert_eq!(m.taille, taille);
+        // La piste du curseur convertit l'abscisse en pourcentage.
+        let menu = (100.0, 100.0, 220.0, 200.0);
+        let (tx, _, tw, _) = ModulesHud::rect_curseur_taille_badges(menu);
+        assert!((ModulesHud::valeur_curseur_taille_badges(tx, menu) - TAILLE_BADGES_MIN).abs() < 0.01);
+        assert!((ModulesHud::valeur_curseur_taille_badges(tx + tw, menu) - TAILLE_BADGES_MAX).abs() < 0.01);
     }
 
     #[test]
