@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.6] - 2026-12-28
+
+### Added
+
+- Fenêtre Options, onglet « Raccourcis », catégorie « Barre de raccourcis rapide » : 12 champs « Emplacement 1 » à « Emplacement 12 » éditables (saisie clavier, sauvegarde dans `raccourcis.json`).
+
 ## [0.17.5] - 2026-12-28
 
 ### Added

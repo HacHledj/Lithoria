@@ -162,6 +162,14 @@ struct App {
     options_ouvert: bool,
     // Onglet actif de la fenêtre Options (0 = Général, 1 = Raccourcis).
     options_onglet: usize,
+    // Raccourcis des 12 emplacements de la barre rapide.
+    options_raccourcis: [String; 12],
+    // Index de l'emplacement en cours d'édition (fenêtre Options).
+    options_raccourci_actif: Option<usize>,
+    // Texte en cours de saisie pour l'emplacement actif.
+    options_texte_raccourci: String,
+    // Vrai si l'utilisateur vient d'activer le champ (efface au premier caractère).
+    options_raccourci_nouveau: bool,
     // Glissement en cours du curseur « Taille badges » du module Vie.
     curseur_taille_badges_actif: bool,
     // Compte à rebours de la phase de placement (en secondes).
@@ -282,6 +290,14 @@ impl App {
         let prefs = self.modules.vers_preferences();
         if let Ok(contenu) = serde_json::to_string_pretty(&prefs) {
             let _ = std::fs::write("preferences.json", contenu);
+        }
+    }
+
+    /// Sauvegarde les raccourcis de la barre rapide.
+    fn sauvegarder_raccourcis(&self) {
+        let vals: Vec<String> = self.options_raccourcis.to_vec();
+        if let Ok(contenu) = serde_json::to_string_pretty(&vals) {
+            let _ = std::fs::write("raccourcis.json", contenu);
         }
     }
 
@@ -1117,6 +1133,47 @@ impl ApplicationHandler for App {
                     }
                     return;
                 }
+                // Saisie dans un champ de raccourci (fenêtre Options).
+                if self.options_ouvert && self.options_raccourci_actif.is_some() {
+                    if code == KeyCode::Escape {
+                        self.options_raccourci_actif = None;
+                        self.options_texte_raccourci.clear();
+                        self.options_raccourci_nouveau = false;
+                        self.mettre_a_jour_titre();
+                        return;
+                    }
+                    if code == KeyCode::Backspace {
+                        self.options_texte_raccourci.pop();
+                        self.options_raccourci_nouveau = false;
+                        self.mettre_a_jour_titre();
+                        return;
+                    }
+                    if code == KeyCode::Enter {
+                        if let Some(i) = self.options_raccourci_actif {
+                            self.options_raccourcis[i] = self.options_texte_raccourci.trim().to_string();
+                        }
+                        self.options_raccourci_actif = None;
+                        self.options_texte_raccourci.clear();
+                        self.options_raccourci_nouveau = false;
+                        self.sauvegarder_raccourcis();
+                        self.mettre_a_jour_titre();
+                        return;
+                    }
+                    if let Some(t) = text {
+                        for ch in t.chars() {
+                            if !ch.is_control() {
+                                if self.options_raccourci_nouveau {
+                                    self.options_texte_raccourci.clear();
+                                    self.options_raccourci_nouveau = false;
+                                }
+                                self.options_texte_raccourci.push(ch);
+                            }
+                        }
+                        self.mettre_a_jour_titre();
+                        return;
+                    }
+                    return;
+                }
                 // Track ctrl via key too
                 if code == KeyCode::ControlLeft || code == KeyCode::ControlRight { self.ctrl_down = true; if self.modules.en_glissement() { self.modules.annuler_apercu(); } }
 
@@ -1539,7 +1596,7 @@ impl ApplicationHandler for App {
                 if self.options_ouvert && matches!(button, winit::event::MouseButton::Left) {
                     let (sw, sh) = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32)).unwrap_or((1280.0, 720.0));
                     let pw = 520.0f32;
-                    let ph = 520.0f32;
+                    let ph = 760.0f32;
                     let px = (sw - pw) / 2.0;
                     let py = (sh - ph) / 2.0;
                     // Onglets.
@@ -1550,7 +1607,34 @@ impl ApplicationHandler for App {
                         let tx = px + 10.0 + i as f32 * tab_w;
                         if mx >= tx && mx <= tx + tab_w && my >= tab_y && my <= tab_y + tab_h {
                             self.options_onglet = i;
+                            self.options_raccourci_actif = None;
+                            self.options_texte_raccourci.clear();
+                            self.options_raccourci_nouveau = false;
                             return;
+                        }
+                    }
+                    // Champs des emplacements (onglet Raccourcis).
+                    if self.options_onglet == 1 {
+                        let cats_raccourcis = ["Générale", "Menus", "Infobulle", "Discussion", "Options", "Combat", "Barre de raccourcis rapide", "Divers"];
+                        let mut cy = tab_y + tab_h + 12.0;
+                        for c in cats_raccourcis {
+                            cy += 30.0;
+                            if c == "Barre de raccourcis rapide" {
+                                for i in 0..12usize {
+                                    let fx = px + 200.0;
+                                    let fy = cy;
+                                    let fw = pw - 216.0;
+                                    let fh = 24.0;
+                                    if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
+                                        self.options_raccourci_actif = Some(i);
+                                        self.options_texte_raccourci = self.options_raccourcis[i].clone();
+                                        self.options_raccourci_nouveau = true;
+                                        return;
+                                    }
+                                    cy += 28.0;
+                                }
+                                cy += 6.0;
+                            }
                         }
                     }
                     // Bouton Fermer.
@@ -1559,12 +1643,28 @@ impl ApplicationHandler for App {
                     let bx = px + (pw - bw) / 2.0;
                     let by = py + ph - bh - 16.0;
                     if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
+                        if let Some(i) = self.options_raccourci_actif {
+                            self.options_raccourcis[i] = self.options_texte_raccourci.trim().to_string();
+                        }
+                        self.options_raccourci_actif = None;
+                        self.options_texte_raccourci.clear();
+                        self.options_raccourci_nouveau = false;
+                        self.sauvegarder_raccourcis();
                         self.options_ouvert = false;
                         return;
+                    }
+                    // Clic à l'intérieur mais hors champ : désactive le champ actif.
+                    if !(mx < px || mx > px + pw || my < py || my > py + ph) {
+                        self.options_raccourci_actif = None;
+                        self.options_texte_raccourci.clear();
+                        self.options_raccourci_nouveau = false;
                     }
                     // Clic en dehors ferme la fenêtre.
                     if mx < px || mx > px + pw || my < py || my > py + ph {
                         self.options_ouvert = false;
+                        self.options_raccourci_actif = None;
+                        self.options_texte_raccourci.clear();
+                        self.options_raccourci_nouveau = false;
                     }
                     return;
                 }
@@ -2540,7 +2640,7 @@ impl ApplicationHandler for App {
                     if self.options_ouvert {
                         m.ui_rect(0.0, 0.0, sw, sh, [0.0, 0.0, 0.0, 0.55]);
                         let pw = 520.0f32;
-                        let ph = 520.0f32;
+                        let ph = 760.0f32;
                         let px = (sw - pw) / 2.0;
                         let py = (sh - ph) / 2.0;
                         m.ui_rect(px, py, pw, ph, [0.12, 0.12, 0.18, 0.98]);
@@ -2572,6 +2672,24 @@ impl ApplicationHandler for App {
                             m.ui_text(px + 24.0, cy + m.ui_decalage_vertical(13.0, 24.0), c, 13.0, [0.9, 0.9, 0.95, 1.0]);
                             let _ = twc;
                             cy += 30.0;
+                            // Champs des emplacements pour « Barre de raccourcis rapide ».
+                            if self.options_onglet == 1 && *c == "Barre de raccourcis rapide" {
+                                for i in 0..12usize {
+                                    let label = format!("Emplacement {}", i + 1);
+                                    m.ui_text(px + 24.0, cy + 4.0, &label, 13.0, [0.9, 0.9, 0.95, 1.0]);
+                                    let field_color = if self.options_raccourci_actif == Some(i) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
+                                    m.ui_rect(px + 200.0, cy, pw - 216.0, 24.0, field_color);
+                                    let texte = if self.options_raccourci_actif == Some(i) {
+                                        self.options_texte_raccourci.as_str()
+                                    } else {
+                                        self.options_raccourcis[i].as_str()
+                                    };
+                                    let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+                                    m.ui_text(px + 208.0, cy + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                    cy += 28.0;
+                                }
+                                cy += 6.0;
+                            }
                         }
                         // Bouton Fermer.
                         let bw = 120.0f32;
@@ -2687,6 +2805,15 @@ fn main() {
     let partie = Partie::nouvelle();
     let mut modules = ModulesHud::nouveau();
     modules.afficher(Module::MicroMenu, true);
+    // Chargement des raccourcis de la barre rapide.
+    let mut options_raccourcis: [String; 12] = Default::default();
+    if let Ok(contenu) = std::fs::read_to_string("raccourcis.json") {
+        if let Ok(vals) = serde_json::from_str::<Vec<String>>(&contenu) {
+            for (i, v) in vals.into_iter().enumerate().take(12) {
+                options_raccourcis[i] = v;
+            }
+        }
+    }
     if let Ok(contenu) = std::fs::read_to_string("preferences.json") {
         if let Ok(prefs) = serde_json::from_str::<PreferencesHud>(&contenu) {
             modules.appliquer_preferences(&prefs);
@@ -2723,6 +2850,10 @@ fn main() {
         menu_principal_ouvert: false,
         options_ouvert: false,
         options_onglet: 0,
+        options_raccourcis,
+        options_raccourci_actif: None,
+        options_texte_raccourci: String::new(),
+        options_raccourci_nouveau: false,
         curseur_taille_badges_actif: false,
         placement_timer: 30.0,
         placement_timer_actif: true,
