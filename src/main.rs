@@ -862,9 +862,8 @@ impl App {
         ly += 40.0;
         moteur.ui_text(tx + 6.0, ly, &format!("Coût : {} PA", so.cout_pa), 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
         moteur.ui_text(tx + 6.0, ly, &format!("Portée : {} à {}", so.portee_min, so.portee_max), 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
-        let ligne = if so.lancable_en_ligne { "en ligne" } else { "pas en ligne" };
         let vue = if so.ligne_de_vue { "avec ligne de vue" } else { "sans ligne de vue" };
-        moteur.ui_text(tx + 6.0, ly, &format!("Lançable {} ({})", ligne, vue), 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
+        moteur.ui_text(tx + 6.0, ly, &format!("Lançable {}", vue), 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
         moteur.ui_text(tx + 6.0, ly, &format!("Critique : {} %", so.chance_critique), 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
         if !so.description.is_empty() {
             moteur.ui_text(tx + 6.0, ly, &so.description, 10.0, [0.7, 0.85, 1.0, 1.0]); ly += 14.0;

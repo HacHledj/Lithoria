@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.17] - 2026-12-28
+
+### Changed
+
+- Infobulle de sort : le texte affiche « Lançable avec ligne de vue » ou « Lançable sans ligne de vue » (ex. Boule de Feu : « Lançable avec ligne de vue »), sans la mention « en ligne / pas en ligne ».
+
 ## [0.10.16] - 2026-12-28
 
 ### Fixed
