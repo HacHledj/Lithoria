@@ -169,8 +169,10 @@ struct App {
     sort_survole: Option<usize>,
     // Index du sort survolé dans le panneau Sorts (infobulle).
     sort_survole_panneau: Option<usize>,
-    // Emplacements de la barre de sorts (12 slots, None = vide).
+    // Emplacements de la barre de sorts (12 slots, None = vide) — ligne 1.
     barre_sorts: [Option<String>; 12],
+    // Emplacements de la barre de sorts — ligne 2.
+    barre_sorts2: [Option<String>; 12],
     // Glisser-déposer d'un sort en cours.
     drag_sort: Option<DragSort>,
     sort_dragging: bool,
@@ -190,8 +192,10 @@ struct App {
     // Catégories ouvertes (développées) par onglet.
     options_cat_general: [bool; 4],
     options_cat_raccourcis: [bool; 8],
-    // Raccourcis des 12 emplacements de la barre rapide.
+    // Raccourcis des 12 emplacements de la barre rapide — ligne 1.
     options_raccourcis: [String; 12],
+    // Raccourcis des 12 emplacements de la barre rapide — ligne 2.
+    options_raccourcis2: [String; 12],
     options_raccourci_corps_a_corps: String,
     options_raccourci_fin_de_tour: String,
     options_raccourci_fiche_carac: String,
@@ -382,6 +386,7 @@ impl App {
     /// Sauvegarde les raccourcis de la barre rapide.
     fn sauvegarder_raccourcis(&self) {
         let mut vals: Vec<String> = self.options_raccourcis.to_vec();
+        vals.extend(self.options_raccourcis2.to_vec());
         vals.push(self.options_raccourci_corps_a_corps.clone());
         vals.push(self.options_raccourci_fin_de_tour.clone());
         vals.push(self.options_raccourci_fiche_carac.clone());
@@ -393,7 +398,8 @@ impl App {
 
     /// Sauvegarde les emplacements de la barre de sorts.
     fn sauvegarder_barre_sorts(&self) {
-        let vals: Vec<Option<String>> = self.barre_sorts.to_vec();
+        let mut vals: Vec<Option<String>> = self.barre_sorts.to_vec();
+        vals.extend(self.barre_sorts2.to_vec());
         if let Ok(contenu) = serde_json::to_string_pretty(&vals) {
             let _ = std::fs::write("barre_sorts.json", contenu);
         }
@@ -1298,6 +1304,8 @@ impl ApplicationHandler for App {
                         if let Some(i) = self.options_raccourci_actif {
                             if i < 12 {
                                 self.options_raccourcis[i] = self.options_texte_raccourci.trim().to_string();
+                            } else if i >= 16 && i < 28 {
+                                self.options_raccourcis2[i - 16] = self.options_texte_raccourci.trim().to_string();
                             } else if i == 12 {
                                 self.options_raccourci_corps_a_corps = self.options_texte_raccourci.trim().to_string();
                             } else if i == 13 {
@@ -1517,11 +1525,18 @@ impl ApplicationHandler for App {
                             KeyCode::Space => Some("SPACE".to_string()),
                             _ => None,
                         });
-                        let mut slot_raccourci: Option<usize> = None;
+                        let mut slot_raccourci: Option<usize> = None; // 0..11 ligne 1, 100..111 ligne 2 (stocké i+100)
                         if let Some(ref t) = touche {
                             for (i, r) in self.options_raccourcis.iter().enumerate() {
                                 if !r.trim().is_empty() && r.trim().eq_ignore_ascii_case(t) {
                                     slot_raccourci = Some(i); break;
+                                }
+                            }
+                            if slot_raccourci.is_none() {
+                                for (i, r) in self.options_raccourcis2.iter().enumerate() {
+                                    if !r.trim().is_empty() && r.trim().eq_ignore_ascii_case(t) {
+                                        slot_raccourci = Some(100 + i); break;
+                                    }
                                 }
                             }
                         }
@@ -1549,6 +1564,34 @@ impl ApplicationHandler for App {
                                                 self.chemin_anim.clear();
                                                 self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
                                             }
+                                        }
+                                    }
+                                }
+                            }
+                            self.mettre_a_jour_titre(); return;
+                        }
+
+                        // Raccourcis de la ligne 2 de la barre de sorts.
+                        let mut slot2: Option<usize> = None;
+                        if let Some(ref t) = touche {
+                            for (i, r) in self.options_raccourcis2.iter().enumerate() {
+                                if !r.trim().is_empty() && r.trim().eq_ignore_ascii_case(t) {
+                                    slot2 = Some(i); break;
+                                }
+                            }
+                        }
+                        if let Some(i) = slot2 {
+                            if let Some(nom) = self.barre_sorts2[i].clone() {
+                                if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == nom) {
+                                    if self.partie.sort_lancable(so) {
+                                        self.partie.sort = so.clone();
+                                        self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
+                                        self.sort_selectionne = true;
+                                        if self.anim_en_cours {
+                                            self.anim_en_cours = false;
+                                            self.progression_anim = 0.0;
+                                            self.chemin_anim.clear();
+                                            self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
                                         }
                                     }
                                 }
@@ -1693,26 +1736,46 @@ impl ApplicationHandler for App {
                             if etat_barre.visible {
                                 let (x0, y0) = etat_barre.position;
                                 let cell = 30.0_f32; let gap = 4.0_f32;
-                                for i in 0..12usize {
-                                    let cx = x0 + 8.0 + i as f32 * (cell + gap);
-                                    let cy = y0 + etat_barre.hauteur_barre() + 6.0;
-                                    if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
-                                        cible = Some(i);
-                                        break;
+                                for row in 0..2usize {
+                                    for i in 0..12usize {
+                                        let cx = x0 + 8.0 + i as f32 * (cell + gap);
+                                        let cy = y0 + etat_barre.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
+                                        if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
+                                            cible = Some(if row == 0 { i } else { 12 + i });
+                                            break;
+                                        }
                                     }
+                                    if cible.is_some() { break; }
                                 }
                             }
                             match cible {
                                 Some(i) => {
+                                    let is_row1 = i < 12;
+                                    let idx = if is_row1 { i } else { i - 12 };
                                     match d.source {
                                         DragSource::Panneau => {
-                                            self.barre_sorts[i] = Some(d.nom.clone());
+                                            if is_row1 { self.barre_sorts[idx] = Some(d.nom.clone()); }
+                                            else { self.barre_sorts2[idx] = Some(d.nom.clone()); }
                                         }
                                         DragSource::Barre(j) => {
+                                            let src_row1 = j < 12;
+                                            let src_idx = if src_row1 { j } else { j - 12 };
                                             if i != j {
-                                                let tmp = self.barre_sorts[i].clone();
-                                                self.barre_sorts[i] = Some(d.nom.clone());
-                                                self.barre_sorts[j] = tmp;
+                                                if is_row1 && src_row1 {
+                                                    let tmp = self.barre_sorts[idx].clone();
+                                                    self.barre_sorts[idx] = Some(d.nom.clone());
+                                                    self.barre_sorts[src_idx] = tmp;
+                                                } else if !is_row1 && !src_row1 {
+                                                    let tmp = self.barre_sorts2[idx].clone();
+                                                    self.barre_sorts2[idx] = Some(d.nom.clone());
+                                                    self.barre_sorts2[src_idx] = tmp;
+                                                } else {
+                                                    // Cross-row move: copy and clear source.
+                                                    if is_row1 { self.barre_sorts[idx] = Some(d.nom.clone()); }
+                                                    else { self.barre_sorts2[idx] = Some(d.nom.clone()); }
+                                                    if src_row1 { self.barre_sorts[src_idx] = None; }
+                                                    else { self.barre_sorts2[src_idx] = None; }
+                                                }
                                             }
                                         }
                                     }
@@ -1720,7 +1783,8 @@ impl ApplicationHandler for App {
                                 None => {
                                     // Retirer si la source est la barre.
                                     if let DragSource::Barre(j) = d.source {
-                                        self.barre_sorts[j] = None;
+                                        if j < 12 { self.barre_sorts[j] = None; }
+                                        else { self.barre_sorts2[j - 12] = None; }
                                     }
                                 }
                             }
@@ -1730,7 +1794,8 @@ impl ApplicationHandler for App {
                             // Pas de déplacement : clic simple. Sélection de sort en combat si barre.
                             if self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.placement_termine {
                                 if let DragSource::Barre(i) = d.source {
-                                    if let Some(nom) = self.barre_sorts[i].clone() {
+                                    let nom_opt = if i < 12 { self.barre_sorts[i].clone() } else { self.barre_sorts2[i - 12].clone() };
+                                    if let Some(nom) = nom_opt {
                                         let lancable = self.partie.sorts.iter().find(|x| x.nom == nom).map(|so| self.partie.sort_lancable(so)).unwrap_or(false);
                                         if lancable {
                                             if self.sort_selectionne && self.partie.sort.nom == nom {
@@ -1773,12 +1838,15 @@ impl ApplicationHandler for App {
                     if etat.visible {
                         let (x0, y0) = etat.position;
                         let cell = 30.0_f32; let gap = 4.0_f32;
-                        for i in 0..12usize {
-                            let cx = x0 + 8.0 + i as f32 * (cell + gap);
-                            let cy = y0 + etat.hauteur_barre() + 6.0;
-                            let mx = self.mouse_pos.0; let my = self.mouse_pos.1;
-                            if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell && self.barre_sorts[i].is_some() {
-                                self.sort_survole = Some(i);
+                        for row in 0..2usize {
+                            for i in 0..12usize {
+                                let cx = x0 + 8.0 + i as f32 * (cell + gap);
+                                let cy = y0 + etat.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
+                                let mx = self.mouse_pos.0; let my = self.mouse_pos.1;
+                                let arr = if row == 0 { &self.barre_sorts } else { &self.barre_sorts2 };
+                                if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell && arr[i].is_some() {
+                                    self.sort_survole = Some(if row == 0 { i } else { 12 + i });
+                                }
                             }
                         }
                     }
@@ -2013,6 +2081,20 @@ impl ApplicationHandler for App {
                                     }
                                     cy += 28.0;
                                 }
+                                // Ligne 2 : emplacements 2.1 à 2.12.
+                                for i in 0..12usize {
+                                    let fx = px + 200.0;
+                                    let fy = cy;
+                                    let fw = pw - 216.0;
+                                    let fh = 24.0;
+                                    if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
+                                        self.options_raccourci_actif = Some(16 + i);
+                                        self.options_texte_raccourci = self.options_raccourcis2[i].clone();
+                                        self.options_raccourci_nouveau = true;
+                                        return;
+                                    }
+                                    cy += 28.0;
+                                }
                                 // Champ corps à corps.
                                 {
                                     let fx = px + 200.0;
@@ -2038,7 +2120,19 @@ impl ApplicationHandler for App {
                     let by = py + ph - bh - 16.0;
                     if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
                         if let Some(i) = self.options_raccourci_actif {
-                            self.options_raccourcis[i] = self.options_texte_raccourci.trim().to_string();
+                            if i < 12 {
+                                self.options_raccourcis[i] = self.options_texte_raccourci.trim().to_string();
+                            } else if i >= 16 && i < 28 {
+                                self.options_raccourcis2[i - 16] = self.options_texte_raccourci.trim().to_string();
+                            } else if i == 12 {
+                                self.options_raccourci_corps_a_corps = self.options_texte_raccourci.trim().to_string();
+                            } else if i == 13 {
+                                self.options_raccourci_fin_de_tour = self.options_texte_raccourci.trim().to_string();
+                            } else if i == 14 {
+                                self.options_raccourci_fiche_carac = self.options_texte_raccourci.trim().to_string();
+                            } else if i == 15 {
+                                self.options_raccourci_ouvrir_inventaire = self.options_texte_raccourci.trim().to_string();
+                            }
                         }
                         self.options_raccourci_actif = None;
                         self.options_texte_raccourci.clear();
@@ -2414,16 +2508,20 @@ impl ApplicationHandler for App {
                         if etat_barre.visible {
                             let (x0, y0) = etat_barre.position;
                             let cell = 30.0_f32; let gap = 4.0_f32;
-                            for i in 0..12usize {
-                                if self.barre_sorts[i].is_none() { continue; }
-                                let cx = x0 + 8.0 + i as f32 * (cell + gap);
-                                let cy = y0 + etat_barre.hauteur_barre() + 6.0;
-                                if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
-                                    let nom = self.barre_sorts[i].clone().unwrap();
-                                    self.drag_sort = Some(DragSort { source: DragSource::Barre(i), nom, mx, my, grab_x: mx - cx, grab_y: my - cy });
-                                    self.sort_dragging = false;
-                                    self.drag_start = (mx, my);
-                                    return;
+                            for row in 0..2usize {
+                                for i in 0..12usize {
+                                    let arr = if row == 0 { &self.barre_sorts } else { &self.barre_sorts2 };
+                                    if arr[i].is_none() { continue; }
+                                    let cx = x0 + 8.0 + i as f32 * (cell + gap);
+                                    let cy = y0 + etat_barre.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
+                                    if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
+                                        let nom = arr[i].clone().unwrap();
+                                        let idx = if row == 0 { i } else { 12 + i };
+                                        self.drag_sort = Some(DragSort { source: DragSource::Barre(idx), nom, mx, my, grab_x: mx - cx, grab_y: my - cy });
+                                        self.sort_dragging = false;
+                                        self.drag_start = (mx, my);
+                                        return;
+                                    }
                                 }
                             }
                         }
@@ -2435,11 +2533,13 @@ impl ApplicationHandler for App {
                             let (x0, y0) = etat_barre.position;
                             let cell = 30.0_f32;
                             let gap = 4.0_f32;
-                            for i in 0..12usize {
-                                let s = match &self.barre_sorts[i] { Some(n) => n.clone(), None => continue };
-                                let cx = x0 + 8.0 + i as f32 * (cell + gap);
-                                let cy = y0 + etat_barre.hauteur_barre() + 6.0;
-                                if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
+                            for row in 0..2usize {
+                                for i in 0..12usize {
+                                    let arr = if row == 0 { &self.barre_sorts } else { &self.barre_sorts2 };
+                                    let s = match &arr[i] { Some(n) => n.clone(), None => continue };
+                                    let cx = x0 + 8.0 + i as f32 * (cell + gap);
+                                    let cy = y0 + etat_barre.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
+                                    if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
                                     // Sort non lançable : grisé et non sélectionnable.
                                     let lancable = self
                                         .partie
@@ -2466,9 +2566,10 @@ impl ApplicationHandler for App {
                                     self.mettre_a_jour_titre();
                                     return;
                                 }
-                            }
-                        }
-                    }
+                            } // for i
+                        } // for row
+                    } // etat_barre.visible
+                } // matches button
                     // Un module du HUD bloque le deplacement du heros.
                     if self.modules.sous(mx, my).is_some() {
                         return;
@@ -2917,38 +3018,42 @@ impl ApplicationHandler for App {
                             Module::BarreSortsObjets => {
                                 let (x0, y0) = etat.position;
                                 let cell = 30.0; let gap = 4.0;
-                                for i in 0..12usize {
-                                    let cx = x0 + 6.0 + i as f32 * (cell + gap);
-                                    let cy = y0 + etat.hauteur_barre() + 6.0;
-                                    let nom = self.barre_sorts[i].clone();
-                                    let bg = if let Some(s) = &nom {
-                                        let lancable = self
-                                            .partie
-                                            .sorts
-                                            .iter()
-                                            .find(|x| x.nom == *s)
-                                            .map(|so| self.partie.sort_lancable(so))
-                                            .unwrap_or(false);
-                                        if lancable { [0.12, 0.12, 0.22, 0.9] } else { [0.06, 0.06, 0.10, 0.9] }
-                                    } else {
-                                        [0.04, 0.04, 0.08, 0.9]
-                                    };
-                                    m.ui_rect(cx, cy, cell, cell, bg);
-                                    m.ui_text(cx + 2.0, cy + 2.0, &format!("{}", i + 1), 9.0, [1.0, 0.84, 0.0, 1.0]);
+                                for row in 0..2usize {
+                                    for i in 0..12usize {
+                                        let arr = if row == 0 { &self.barre_sorts } else { &self.barre_sorts2 };
+                                        let cx = x0 + 6.0 + i as f32 * (cell + gap);
+                                        let cy = y0 + etat.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
+                                        let nom = arr[i].clone();
+                                        let bg = if let Some(s) = &nom {
+                                            let lancable = self
+                                                .partie
+                                                .sorts
+                                                .iter()
+                                                .find(|x| x.nom == *s)
+                                                .map(|so| self.partie.sort_lancable(so))
+                                                .unwrap_or(false);
+                                            if lancable { [0.12, 0.12, 0.22, 0.9] } else { [0.06, 0.06, 0.10, 0.9] }
+                                        } else {
+                                            [0.04, 0.04, 0.08, 0.9]
+                                        };
+                                        m.ui_rect(cx, cy, cell, cell, bg);
+                                        let label = if row == 0 { format!("1.{}", i + 1) } else { format!("2.{}", i + 1) };
+                                        m.ui_text(cx + 2.0, cy + 2.0, &label, 9.0, [1.0, 0.84, 0.0, 1.0]);
+                                    }
                                 }
                                 if self.heros.sorts.is_empty() {
                                     m.ui_text(x0 + 6.0, y0 + etat.hauteur_barre() + 42.0, "(aucun sort)", 12.0, [0.6, 0.6, 0.6, 1.0]);
                                 }
-                                etat.enregistrer_min_contenu(416.0, 42.0);
+                                etat.enregistrer_min_contenu(416.0, 72.0);
                                 // Infobulle au survol d'un sort.
                                 if let Some(idx) = self.sort_survole {
-                                    if idx < 12 {
-                                        if let Some(nom) = &self.barre_sorts[idx] {
-                                            if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == *nom) {
-                                                let cx = x0 + 8.0 + idx as f32 * (cell + gap);
-                                                let cy = y0 + etat.hauteur_barre() + 6.0;
-                                                Self::dessiner_infobulle_sort(m, cx, cy, cell, so);
-                                            }
+                                    let (row, i) = if idx < 12 { (0usize, idx) } else { (1usize, idx - 12) };
+                                    let arr = if row == 0 { &self.barre_sorts } else { &self.barre_sorts2 };
+                                    if let Some(nom) = &arr[i] {
+                                        if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == *nom) {
+                                            let cx = x0 + 8.0 + i as f32 * (cell + gap);
+                                            let cy = y0 + etat.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
+                                            Self::dessiner_infobulle_sort(m, cx, cy, cell, so);
                                         }
                                     }
                                 }
@@ -3264,7 +3369,7 @@ impl ApplicationHandler for App {
                                 for i in 0..12usize {
                                     let row_y = cy;
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
-                                        let label = format!("Emplacement {}", i + 1);
+                                        let label = format!("Emplacement 1.{}", i + 1);
                                         m.ui_text(px + 24.0, row_y + 4.0, &label, 13.0, [0.9, 0.9, 0.95, 1.0]);
                                         let field_color = if self.options_raccourci_actif == Some(i) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
                                         m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
@@ -3272,6 +3377,24 @@ impl ApplicationHandler for App {
                                             self.options_texte_raccourci.as_str()
                                         } else {
                                             self.options_raccourcis[i].as_str()
+                                        };
+                                        let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+                                        m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                    }
+                                    cy += 28.0;
+                                }
+                                // Ligne 2.
+                                for i in 0..12usize {
+                                    let row_y = cy;
+                                    if row_y + 24.0 > content_top && row_y < content_bottom {
+                                        let label = format!("Emplacement 2.{}", i + 1);
+                                        m.ui_text(px + 24.0, row_y + 4.0, &label, 13.0, [0.9, 0.9, 0.95, 1.0]);
+                                        let field_color = if self.options_raccourci_actif == Some(16 + i) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
+                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
+                                        let texte = if self.options_raccourci_actif == Some(16 + i) {
+                                            self.options_texte_raccourci.as_str()
+                                        } else {
+                                            self.options_raccourcis2[i].as_str()
                                         };
                                         let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
@@ -3433,26 +3556,50 @@ fn main() {
     modules.afficher(Module::MicroMenu, true);
     // Chargement des raccourcis de la barre rapide.
     let mut options_raccourcis: [String; 12] = Default::default();
+    let mut options_raccourcis2: [String; 12] = Default::default();
     let mut options_raccourci_corps_a_corps: String = "²".to_string();
     let mut options_raccourci_fin_de_tour: String = "Espace".to_string();
     let mut options_raccourci_fiche_carac: String = "C".to_string();
     let mut options_raccourci_ouvrir_inventaire: String = "I".to_string();
     if let Ok(contenu) = std::fs::read_to_string("raccourcis.json") {
         if let Ok(vals) = serde_json::from_str::<Vec<String>>(&contenu) {
-            for (i, v) in vals.iter().enumerate().take(12) {
-                options_raccourcis[i] = v.clone();
-            }
-            if let Some(v) = vals.get(12) {
-                if !v.trim().is_empty() { options_raccourci_corps_a_corps = v.clone(); }
-            }
-            if let Some(v) = vals.get(13) {
-                if !v.trim().is_empty() { options_raccourci_fin_de_tour = v.clone(); }
-            }
-            if let Some(v) = vals.get(14) {
-                if !v.trim().is_empty() { options_raccourci_fiche_carac = v.clone(); }
-            }
-            if let Some(v) = vals.get(15) {
-                if !v.trim().is_empty() { options_raccourci_ouvrir_inventaire = v.clone(); }
+            if vals.len() >= 28 {
+                // Nouveau format : 12 + 12 + 4.
+                for (i, v) in vals.iter().enumerate().take(12) {
+                    options_raccourcis[i] = v.clone();
+                }
+                for (i, v) in vals.iter().enumerate().skip(12).take(12) {
+                    options_raccourcis2[i - 12] = v.clone();
+                }
+                if let Some(v) = vals.get(24) {
+                    if !v.trim().is_empty() { options_raccourci_corps_a_corps = v.clone(); }
+                }
+                if let Some(v) = vals.get(25) {
+                    if !v.trim().is_empty() { options_raccourci_fin_de_tour = v.clone(); }
+                }
+                if let Some(v) = vals.get(26) {
+                    if !v.trim().is_empty() { options_raccourci_fiche_carac = v.clone(); }
+                }
+                if let Some(v) = vals.get(27) {
+                    if !v.trim().is_empty() { options_raccourci_ouvrir_inventaire = v.clone(); }
+                }
+            } else {
+                // Ancien format : 12 + 4.
+                for (i, v) in vals.iter().enumerate().take(12) {
+                    options_raccourcis[i] = v.clone();
+                }
+                if let Some(v) = vals.get(12) {
+                    if !v.trim().is_empty() { options_raccourci_corps_a_corps = v.clone(); }
+                }
+                if let Some(v) = vals.get(13) {
+                    if !v.trim().is_empty() { options_raccourci_fin_de_tour = v.clone(); }
+                }
+                if let Some(v) = vals.get(14) {
+                    if !v.trim().is_empty() { options_raccourci_fiche_carac = v.clone(); }
+                }
+                if let Some(v) = vals.get(15) {
+                    if !v.trim().is_empty() { options_raccourci_ouvrir_inventaire = v.clone(); }
+                }
             }
         }
     }
@@ -3466,24 +3613,38 @@ fn main() {
     if options_raccourcis[9].trim().is_empty() { options_raccourcis[9] = "0".to_string(); }
     if options_raccourcis[10].trim().is_empty() { options_raccourcis[10] = ")".to_string(); }
     if options_raccourcis[11].trim().is_empty() { options_raccourcis[11] = "=".to_string(); }
+    // Valeurs par défaut pour la ligne 2 : 12 touches de la première ligne de lettres.
+    let defaut_ligne2 = ["A", "Z", "E", "R", "T", "Y", "U", "I", "O", "P", "^", "$"];
+    for i in 0..12usize {
+        if options_raccourcis2[i].trim().is_empty() {
+            options_raccourcis2[i] = defaut_ligne2[i].to_string();
+        }
+    }
     if options_raccourci_fin_de_tour.trim().is_empty() { options_raccourci_fin_de_tour = "Espace".to_string(); }
     if options_raccourci_fiche_carac.trim().is_empty() { options_raccourci_fiche_carac = "C".to_string(); }
     if options_raccourci_ouvrir_inventaire.trim().is_empty() { options_raccourci_ouvrir_inventaire = "I".to_string(); }
     // Chargement des emplacements de la barre de sorts.
     let mut barre_sorts: [Option<String>; 12] = [const { None }; 12];
+    let mut barre_sorts2: [Option<String>; 12] = [const { None }; 12];
     let mut barre_sorts_charge = false;
     if let Ok(contenu) = std::fs::read_to_string("barre_sorts.json") {
         if let Ok(vals) = serde_json::from_str::<Vec<Option<String>>>(&contenu) {
-            for (i, v) in vals.into_iter().enumerate().take(12) {
-                barre_sorts[i] = v;
+            if vals.len() >= 24 {
+                for i in 0..12usize { barre_sorts[i] = vals[i].clone(); }
+                for i in 0..12usize { barre_sorts2[i] = vals[12 + i].clone(); }
+            } else {
+                for (i, v) in vals.into_iter().enumerate().take(12) {
+                    barre_sorts[i] = v;
+                }
             }
             barre_sorts_charge = true;
         }
     }
     if !barre_sorts_charge {
         // Par défaut : remplir avec les premiers sorts du héros.
-        for (i, s) in heros.sorts.iter().take(12).enumerate() {
-            barre_sorts[i] = Some(s.clone());
+        for (i, s) in heros.sorts.iter().take(24).enumerate() {
+            if i < 12 { barre_sorts[i] = Some(s.clone()); }
+            else { barre_sorts2[i - 12] = Some(s.clone()); }
         }
     }
     if let Ok(contenu) = std::fs::read_to_string("preferences.json") {
@@ -3527,11 +3688,13 @@ fn main() {
         options_cat_general: [true; 4],
         options_cat_raccourcis: [true; 8],
         options_raccourcis,
+        options_raccourcis2,
         options_raccourci_corps_a_corps,
         options_raccourci_fin_de_tour,
         options_raccourci_fiche_carac,
         options_raccourci_ouvrir_inventaire,
         barre_sorts,
+        barre_sorts2,
         drag_sort: None,
         sort_dragging: false,
         drag_start: (0.0, 0.0),

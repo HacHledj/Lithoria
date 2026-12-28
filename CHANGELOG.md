@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.35] - 2026-12-28
+
+### Added
+
+- Deuxième ligne de la barre de sorts (12 emplacements supplémentaires), avec raccourcis par défaut sur la première ligne de lettres du clavier (A Z E R T Y U I O P ^ $).
+- Options > Raccourcis > Barre de raccourcis rapide : emplacements renommés 1.1 à 1.12 et ajout des emplacements 2.1 à 2.12 configurables.
+
 ## [0.17.34] - 2026-12-28
 
 ### Changed
