@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.9] - 2026-12-28
+
+### Changed
+
+- Le rang d'un sort est affiché sous le nom, en plus petit, sous la forme « Rang 1 » (au lieu de « Rang : 1 » sur une ligne séparée).
+- L'infobulle d'un sort reste dans la fenêtre de jeu (position contrainte aux bords).
+
 ## [0.10.8] - 2026-12-27
 
 ### Added

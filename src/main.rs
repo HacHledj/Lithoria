@@ -817,18 +817,24 @@ impl App {
     fn dessiner_infobulle_sort(moteur: &mut Moteur3D, cx: f32, cy: f32, cell: f32, so: &mon_jeu_dragon::sort::Sort) {
         let tw = 260.0_f32;
         let th = 230.0_f32;
-        let mut tx = cx + cell + 8.0;
-        let ty = cy;
         let sw = moteur.size.width as f32;
+        let sh = moteur.size.height as f32;
+        // Position initiale à droite de la case, puis contrainte pour rester dans la fenêtre.
+        let mut tx = cx + cell + 8.0;
         if tx + tw > sw { tx = cx - tw - 8.0; }
+        if tx < 0.0 { tx = 0.0; }
+        if tx + tw > sw { tx = (sw - tw).max(0.0); }
+        let mut ty = cy;
+        if ty < 0.0 { ty = 0.0; }
+        if ty + th > sh { ty = (sh - th).max(0.0); }
         moteur.ui_rect(tx, ty, tw, th, [0.08, 0.08, 0.14, 0.95]);
         moteur.ui_rect(tx, ty, tw, 2.0, [0.4, 0.6, 1.0, 1.0]);
         let mut ly = ty + 6.0;
         // Emplacement icone + nom.
         moteur.ui_rect(tx + 6.0, ly, 32.0, 32.0, [0.15, 0.15, 0.25, 1.0]);
-        moteur.ui_text(tx + 44.0, ly + 8.0, &so.nom, 13.0, [1.0, 0.84, 0.0, 1.0]);
+        moteur.ui_text(tx + 44.0, ly + 2.0, &so.nom, 13.0, [1.0, 0.84, 0.0, 1.0]);
+        moteur.ui_text(tx + 44.0, ly + 18.0, &format!("Rang {}", so.rang), 10.0, [0.9, 0.9, 0.9, 1.0]);
         ly += 40.0;
-        moteur.ui_text(tx + 6.0, ly, &format!("Rang : {}", so.rang), 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
         moteur.ui_text(tx + 6.0, ly, &format!("Coût : {} PA", so.cout_pa), 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
         moteur.ui_text(tx + 6.0, ly, &format!("Portée : {} à {}", so.portee_min, so.portee_max), 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
         let ligne = if so.lancable_en_ligne { "en ligne" } else { "pas en ligne" };
