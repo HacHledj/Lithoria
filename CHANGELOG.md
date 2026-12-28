@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.37] - 2026-12-28
+
+### Fixed
+
+- Les raccourcis clavier de la deuxième ligne de la barre de sorts (emplacements 2.1 à 2.12) sélectionnent désormais bien le sort associé en combat. Le bloc de gestion des raccourcis renvoyait sans traiter la ligne 2 (index >= 100) ; la sélection est unifiée pour les deux lignes.
+
 ## [0.17.36] - 2026-12-28
 
 ### Fixed

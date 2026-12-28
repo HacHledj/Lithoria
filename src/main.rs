@@ -1551,37 +1551,13 @@ impl ApplicationHandler for App {
                         }
 
                         if let Some(i) = slot_raccourci {
-                            if i < self.barre_sorts.len() {
-                                if let Some(nom) = self.barre_sorts[i].clone() {
-                                    if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == nom) {
-                                        if self.partie.sort_lancable(so) {
-                                            self.partie.sort = so.clone();
-                                            self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
-                                            self.sort_selectionne = true;
-                                            if self.anim_en_cours {
-                                                self.anim_en_cours = false;
-                                                self.progression_anim = 0.0;
-                                                self.chemin_anim.clear();
-                                                self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            self.mettre_a_jour_titre(); return;
-                        }
-
-                        // Raccourcis de la ligne 2 de la barre de sorts.
-                        let mut slot2: Option<usize> = None;
-                        if let Some(ref t) = touche {
-                            for (i, r) in self.options_raccourcis2.iter().enumerate() {
-                                if !r.trim().is_empty() && r.trim().eq_ignore_ascii_case(t) {
-                                    slot2 = Some(i); break;
-                                }
-                            }
-                        }
-                        if let Some(i) = slot2 {
-                            if let Some(nom) = self.barre_sorts2[i].clone() {
+                            // i < 12 : ligne 1 (barre_sorts) ; i >= 100 : ligne 2 (barre_sorts2).
+                            let nom_sort = if i < 12 {
+                                self.barre_sorts[i].clone()
+                            } else {
+                                self.barre_sorts2[i - 100].clone()
+                            };
+                            if let Some(nom) = nom_sort {
                                 if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == nom) {
                                     if self.partie.sort_lancable(so) {
                                         self.partie.sort = so.clone();
