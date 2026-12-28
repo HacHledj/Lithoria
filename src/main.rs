@@ -1304,16 +1304,24 @@ impl ApplicationHandler for App {
                     }
                 }
 
-                // Espace pour passer le tour, meme si un panneau est ouvert.
-                if self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.placement_termine && code == KeyCode::Space && self.partie.etat.est_tour_joueur() {
-                    if self.anim_en_cours {
-                        // On laisse le déplacement se terminer avant de passer le tour.
-                        self.fin_tour_demandee = true;
-                    } else {
-                        self.partie.terminer_tour_joueur();
-                        self.monstre_attente = 0.0;
+                // Espace : pendant la phase de placement, valide le placement
+                // (raccourci du bouton « Prêt ») ; sinon passe le tour.
+                if self.mode == Mode::Combat && !self.partie.combat_termine && code == KeyCode::Space {
+                    if !self.partie.placement_termine {
+                        self.partie.placement_termine = true;
+                        self.partie.set_message("Prêt ! Le combat commence.".to_string());
+                        self.mettre_a_jour_titre(); return;
                     }
-                    self.mettre_a_jour_titre(); return;
+                    if self.partie.etat.est_tour_joueur() {
+                        if self.anim_en_cours {
+                            // On laisse le déplacement se terminer avant de passer le tour.
+                            self.fin_tour_demandee = true;
+                        } else {
+                            self.partie.terminer_tour_joueur();
+                            self.monstre_attente = 0.0;
+                        }
+                        self.mettre_a_jour_titre(); return;
+                    }
                 }
 
                 if !panneau_ouvert {

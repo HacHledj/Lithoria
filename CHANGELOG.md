@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.14] - 2026-12-28
+
+### Changed
+
+- Pendant la phase de placement, la touche Espace valide le placement (raccourci du bouton « Prêt »), comme elle termine le tour en combat.
+- Pendant la phase de placement, les cases rouges (zone de placement du monstre) ne sont plus cliquables pour repositionner le héros ; elles restent réservées au monstre.
+
 ## [0.17.13] - 2026-12-28
 
 ### Changed

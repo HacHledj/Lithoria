@@ -230,6 +230,11 @@ impl Partie {
                 if p == self.pos_monstre {
                     continue;
                 }
+                // Les cases de la zone de placement du monstre (rouges) ne sont
+                // pas disponibles pour le héros.
+                if self.pos_monstre_depart.distance_chebyshev(&p) <= 2 && p != self.pos_heros {
+                    continue;
+                }
                 if self.pos_heros_depart.distance_chebyshev(&p) > 2 {
                     continue;
                 }
