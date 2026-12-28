@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.29] - 2026-12-28
+
+### Changed
+
+- Canal de chat privé renommé de « Rivé » à « Privé ».
+
 ## [0.17.28] - 2026-12-28
 
 ### Fixed
@@ -395,7 +401,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Canaux de chat (Global, Map, Combat, Rivé) avec boutons cochables dans le module Chat : les messages des canaux sélectionnés s'affichent dans l'ordre chronologique, les canaux non sélectionnés sont masqués et leurs messages réapparaissent à la re-sélection.
+- Canaux de chat (Global, Map, Combat, Privé) avec boutons cochables dans le module Chat : les messages des canaux sélectionnés s'affichent dans l'ordre chronologique, les canaux non sélectionnés sont masqués et leurs messages réapparaissent à la re-sélection.
 
 ## [0.7.0] - 2026-12-27
 

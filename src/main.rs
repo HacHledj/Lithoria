@@ -47,7 +47,7 @@ impl CanalChat {
             CanalChat::Global => "Global",
             CanalChat::Map => "Map",
             CanalChat::Combat => "Combat",
-            CanalChat::Prive => "Rivé",
+            CanalChat::Prive => "Privé",
         }
     }
     fn couleur(&self) -> [f32; 4] {
@@ -63,7 +63,7 @@ impl CanalChat {
             "Global" => Some(CanalChat::Global),
             "Map" => Some(CanalChat::Map),
             "Combat" => Some(CanalChat::Combat),
-            "Rivé" | "Prive" => Some(CanalChat::Prive),
+            "Privé" | "Prive" => Some(CanalChat::Prive),
             _ => None,
         }
     }
