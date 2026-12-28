@@ -429,6 +429,39 @@ impl Partie {
         }
     }
 
+    /// Attaque au corps à corps (coup de poing) du héros sur le monstre adjacent.
+    pub fn attaquer_corps_a_corps(&mut self, degats: u32) {
+        if !self.placement_termine {
+            self.set_message("Phase de placement : cliquez sur Prêt.".to_string());
+            return;
+        }
+        if !self.etat.est_tour_joueur() {
+            self.set_message("Attends ton tour !".to_string());
+            return;
+        }
+        if self.pv_monstre <= 0 {
+            self.set_message("Le monstre est déjà vaincu.".to_string());
+            return;
+        }
+        let distance = self.pos_heros.distance_chebyshev(&self.pos_monstre);
+        if distance != 1 {
+            self.set_message("Pas adjacent au monstre.".to_string());
+            return;
+        }
+        if self.etat.pa_restants < 1 {
+            self.set_message("Pas assez de PA.".to_string());
+            return;
+        }
+        self.etat.consommer_pa(1);
+        self.pv_monstre -= degats as i32;
+        self.set_message(format!("Coup de poing ! {} dégâts ({} PA restants)", degats, self.etat.pa_restants));
+        if self.pv_monstre <= 0 {
+            self.pv_monstre = 0;
+            self.set_message("MONSTRE VAINCU !".to_string());
+            self.combat_termine = true;
+        }
+    }
+
     /// Le joueur passe la main : le camp du monstre devient actif.
     /// Refusé pendant la phase de placement (le bouton « Prêt » doit d'abord
     /// terminer la phase de placement).

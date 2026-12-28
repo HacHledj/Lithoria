@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.12] - 2026-12-28
+
+### Added
+
+- Valeurs par défaut pour les emplacements 10, 11 et 12 de la barre rapide : touches 0, ) et =.
+- Attaque au corps à corps (coup de poing) déclenchée par la touche ² par défaut, avec champ éditable dans Options (catégorie « Barre de raccourcis rapide »).
+
 ## [0.17.11] - 2026-12-28
 
 ### Added

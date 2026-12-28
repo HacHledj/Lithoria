@@ -193,6 +193,7 @@ struct App {
     options_cat_raccourcis: [bool; 8],
     // Raccourcis des 12 emplacements de la barre rapide.
     options_raccourcis: [String; 12],
+    options_raccourci_corps_a_corps: String,
     // Index de l'emplacement en cours d'édition (fenêtre Options).
     options_raccourci_actif: Option<usize>,
     // Texte en cours de saisie pour l'emplacement actif.
@@ -324,7 +325,8 @@ impl App {
 
     /// Sauvegarde les raccourcis de la barre rapide.
     fn sauvegarder_raccourcis(&self) {
-        let vals: Vec<String> = self.options_raccourcis.to_vec();
+        let mut vals: Vec<String> = self.options_raccourcis.to_vec();
+        vals.push(self.options_raccourci_corps_a_corps.clone());
         if let Ok(contenu) = serde_json::to_string_pretty(&vals) {
             let _ = std::fs::write("raccourcis.json", contenu);
         }
@@ -1189,7 +1191,11 @@ impl ApplicationHandler for App {
                     }
                     if code == KeyCode::Enter {
                         if let Some(i) = self.options_raccourci_actif {
-                            self.options_raccourcis[i] = self.options_texte_raccourci.trim().to_string();
+                            if i < 12 {
+                                self.options_raccourcis[i] = self.options_texte_raccourci.trim().to_string();
+                            } else {
+                                self.options_raccourci_corps_a_corps = self.options_texte_raccourci.trim().to_string();
+                            }
                         }
                         self.options_raccourci_actif = None;
                         self.options_texte_raccourci.clear();
@@ -1423,6 +1429,16 @@ impl ApplicationHandler for App {
                                 }
                             }
                         }
+                        // Corps à corps.
+                        if let Some(ref t) = touche {
+                            if !self.options_raccourci_corps_a_corps.trim().is_empty()
+                                && self.options_raccourci_corps_a_corps.trim().eq_ignore_ascii_case(t) {
+                                let degats = 5 + self.heros.stats().caracteristiques.force / 2;
+                                self.partie.attaquer_corps_a_corps(degats);
+                                self.mettre_a_jour_titre(); return;
+                            }
+                        }
+
                         if let Some(i) = slot_raccourci {
                             if i < self.barre_sorts.len() {
                                 if let Some(nom) = self.barre_sorts[i].clone() {
@@ -1823,6 +1839,20 @@ impl ApplicationHandler for App {
                                     if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
                                         self.options_raccourci_actif = Some(i);
                                         self.options_texte_raccourci = self.options_raccourcis[i].clone();
+                                        self.options_raccourci_nouveau = true;
+                                        return;
+                                    }
+                                    cy += 28.0;
+                                }
+                                // Champ corps à corps.
+                                {
+                                    let fx = px + 200.0;
+                                    let fy = cy;
+                                    let fw = pw - 216.0;
+                                    let fh = 24.0;
+                                    if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
+                                        self.options_raccourci_actif = Some(12);
+                                        self.options_texte_raccourci = self.options_raccourci_corps_a_corps.clone();
                                         self.options_raccourci_nouveau = true;
                                         return;
                                     }
@@ -2915,7 +2945,7 @@ impl ApplicationHandler for App {
                                     self.options_cat_raccourcis[idx]
                                 };
                                 if ouvert && self.options_onglet == 1 && *c == "Barre de raccourcis rapide" {
-                                    cy += 12.0 * 28.0 + 6.0;
+                                    cy += 13.0 * 28.0 + 6.0;
                                 }
                             }
                             cy
@@ -2964,6 +2994,23 @@ impl ApplicationHandler for App {
                                             self.options_texte_raccourci.as_str()
                                         } else {
                                             self.options_raccourcis[i].as_str()
+                                        };
+                                        let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+                                        m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                    }
+                                    cy += 28.0;
+                                }
+                                // Champ corps à corps.
+                                {
+                                    let row_y = cy;
+                                    if row_y + 24.0 > content_top && row_y < content_bottom {
+                                        m.ui_text(px + 24.0, row_y + 4.0, "Corps à corps", 13.0, [0.9, 0.9, 0.95, 1.0]);
+                                        let field_color = if self.options_raccourci_actif == Some(12) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
+                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
+                                        let texte = if self.options_raccourci_actif == Some(12) {
+                                            self.options_texte_raccourci.as_str()
+                                        } else {
+                                            self.options_raccourci_corps_a_corps.as_str()
                                         };
                                         let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
@@ -3108,13 +3155,21 @@ fn main() {
     modules.afficher(Module::MicroMenu, true);
     // Chargement des raccourcis de la barre rapide.
     let mut options_raccourcis: [String; 12] = Default::default();
+    let mut options_raccourci_corps_a_corps: String = "²".to_string();
     if let Ok(contenu) = std::fs::read_to_string("raccourcis.json") {
         if let Ok(vals) = serde_json::from_str::<Vec<String>>(&contenu) {
-            for (i, v) in vals.into_iter().enumerate().take(12) {
-                options_raccourcis[i] = v;
+            for (i, v) in vals.iter().enumerate().take(12) {
+                options_raccourcis[i] = v.clone();
+            }
+            if let Some(v) = vals.get(12) {
+                if !v.trim().is_empty() { options_raccourci_corps_a_corps = v.clone(); }
             }
         }
     }
+    // Valeurs par défaut pour les slots 10, 11 et 12.
+    if options_raccourcis[9].trim().is_empty() { options_raccourcis[9] = "0".to_string(); }
+    if options_raccourcis[10].trim().is_empty() { options_raccourcis[10] = ")".to_string(); }
+    if options_raccourcis[11].trim().is_empty() { options_raccourcis[11] = "=".to_string(); }
     // Chargement des emplacements de la barre de sorts.
     let mut barre_sorts: [Option<String>; 12] = [const { None }; 12];
     let mut barre_sorts_charge = false;
@@ -3173,6 +3228,7 @@ fn main() {
         options_cat_general: [true; 4],
         options_cat_raccourcis: [true; 8],
         options_raccourcis,
+        options_raccourci_corps_a_corps,
         barre_sorts,
         drag_sort: None,
         sort_dragging: false,
