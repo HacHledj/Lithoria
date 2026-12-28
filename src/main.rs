@@ -403,6 +403,12 @@ impl App {
                 } else {
                     None
                 };
+                let chat_info = if module == Module::Emotes {
+                    let c = self.modules.get(Module::Chat);
+                    Some((c.position, c.taille))
+                } else {
+                    None
+                };
                 let etat = self.modules.get_mut(module);
                 match module {
                     Module::MicroMenu => etat.placer_a_droite(sw, sh),
@@ -410,6 +416,10 @@ impl App {
                     Module::BarreSortsObjets => {
                         let (vp, vt) = vie_info.unwrap();
                         etat.placer_a_droite_de(vp, vt, sw, sh);
+                    }
+                    Module::Emotes => {
+                        let (cp, ct) = chat_info.unwrap();
+                        etat.placer_a_droite_de(cp, ct, sw, sh);
                     }
                     Module::MiniCarte => etat.placer_en_bas_droite(sw, sh),
                     Module::Chat => etat.placer_en_bas_gauche(sw, sh),
@@ -1148,6 +1158,7 @@ impl ApplicationHandler for App {
                                 vie_taille = etat.taille;
                             }
                             Module::BarreSortsObjets => etat.placer_a_droite_de(vie_pos, vie_taille, sw, sh),
+                            Module::Emotes => {}
                             Module::MiniCarte => etat.placer_en_bas_droite(sw, sh),
                             Module::Chat => etat.placer_en_bas_gauche(sw, sh),
                             Module::SuiviQuetes => etat.placer_a_gauche_200(sw, sh),
@@ -1159,6 +1170,16 @@ impl ApplicationHandler for App {
                             }
                         }
                     }
+                }
+                if self.modules.get(Module::Emotes).visible
+                    && !self.modules.get(Module::Emotes).deplace
+                {
+                    let (sw, sh) = (sw, sh);
+                    let (chat_pos, chat_taille) = {
+                        let c = self.modules.get(Module::Chat);
+                        (c.position, c.taille)
+                    };
+                    self.modules.get_mut(Module::Emotes).placer_a_droite_de(chat_pos, chat_taille, sw, sh);
                 }
                 let etat = self.modules.get_mut(Module::OrdreCombattants);
                 if etat.visible && !etat.deplace {
@@ -2645,6 +2666,16 @@ impl ApplicationHandler for App {
                     {
                         let (sw, sh) = (m.size.width as f32, m.size.height as f32);
                         self.modules.get_mut(Module::Chat).placer_en_bas_gauche(sw, sh);
+                    }
+                    if self.modules.get(Module::Emotes).visible
+                        && !self.modules.get(Module::Emotes).positionnee
+                    {
+                        let (sw, sh) = (m.size.width as f32, m.size.height as f32);
+                        let (chat_pos, chat_taille) = {
+                            let c = self.modules.get(Module::Chat);
+                            (c.position, c.taille)
+                        };
+                        self.modules.get_mut(Module::Emotes).placer_a_droite_de(chat_pos, chat_taille, sw, sh);
                     }
                     if self.modules.get(Module::SuiviQuetes).visible
                         && !self.modules.get(Module::SuiviQuetes).positionnee

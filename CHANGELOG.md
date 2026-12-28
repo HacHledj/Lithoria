@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.30] - 2026-12-28
+
+### Changed
+
+- Position par défaut du module Emotes collée à droite de la fenêtre Chat (comme la barre de sorts à droite de Vie).
+
 ## [0.17.29] - 2026-12-28
 
 ### Changed
