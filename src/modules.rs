@@ -466,7 +466,11 @@ impl Bouton {
         } else {
             (14.0, 8.0)
         };
-        let ty = y + moteur.ui_decalage_vertical(taille, h);
+        let mut ty = y + moteur.ui_decalage_vertical(taille, h);
+        // Les trois points ont leur glyphe en bas de ligne : on remonte de 4 px pour les centrer.
+        if self.libelle == "..." {
+            ty -= 4.0;
+        }
         moteur.ui_text(x + decalage_x, ty, &self.libelle, taille, [1.0, 1.0, 1.0, 1.0]);
     }
 

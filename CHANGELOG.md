@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.16] - 2026-12-28
+
+### Fixed
+
+- Les trois points « ... » du bouton d'options sont remontés de 4 px pour être centrés dans la barre de titre.
+
 ## [0.10.15] - 2026-12-28
 
 ### Fixed
