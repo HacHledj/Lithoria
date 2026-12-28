@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.26] - 2026-12-28
+
+### Changed
+
+- Normalisation des marges à 6 px (haut, bas, gauche, droite) pour les modules Emotes, barre de raccourcis, Jauges d'expérience et MicroMenu.
+
 ## [0.17.25] - 2026-12-28
 
 ### Changed

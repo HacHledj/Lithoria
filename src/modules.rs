@@ -165,14 +165,14 @@ impl Module {
     /// Taille par défaut (largeur, hauteur) du module.
     pub fn taille_par_defaut(&self) -> (f32, f32) {
         match self {
-            Module::MicroMenu => (140.0, 40.0 + Module::MICRO_BOUTONS.len() as f32 * 32.0),
+            Module::MicroMenu => (138.0, 40.0 + Module::MICRO_BOUTONS.len() as f32 * 32.0),
             Module::JaugesExperiences => (160.0, 54.0),
             Module::SuiviQuetes => (280.0, 180.0),
             Module::MiniCarte => (220.0, 220.0),
-            Module::Emotes => (200.0, 162.0),
+            Module::Emotes => (204.0, 168.0),
             Module::Chat => (340.0, 170.0),
             Module::VieCaracteristiques => (126.0, 118.0),
-            Module::BarreSortsObjets => (412.0, 66.0),
+            Module::BarreSortsObjets => (416.0, 72.0),
             Module::Groupe => (220.0, 130.0),
             Module::Alterations => (240.0, 90.0),
             Module::FicheHeros => (520.0, 575.0),
@@ -300,8 +300,8 @@ impl ModuleHud {
                 )
             }
             Module::JaugesExperiences => (160.0, 54.0),
-            Module::BarreSortsObjets => (412.0, 66.0),
-            Module::Emotes => (200.0, 162.0),
+            Module::BarreSortsObjets => (416.0, 72.0),
+            Module::Emotes => (204.0, 168.0),
             _ => self.module.taille_par_defaut(),
         };
         (min_w, (min_h - delta_barre).max(7.0))
@@ -460,7 +460,7 @@ impl ModuleHud {
                     .iter()
                     .enumerate()
                     .map(|(i, (label, _))| {
-                        Bouton::nouveau(x + 8.0, y + 34.0 + i as f32 * 32.0, 124.0, 28.0, label)
+                        Bouton::nouveau(x + 6.0, y + self.hauteur_barre() + 6.0 + i as f32 * 32.0, 124.0, 28.0, label)
                     })
                     .collect()
             }
