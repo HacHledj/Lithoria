@@ -1750,7 +1750,7 @@ impl ApplicationHandler for App {
                     }
 
                     // Micro menu : boutons, meme si un panneau est ouvert.
-                    if !self.mode_editeur && self.mode == Mode::Exploration && matches!(button, winit::event::MouseButton::Left) {
+                    if !self.mode_editeur && matches!(button, winit::event::MouseButton::Left) {
                         let boutons = if self.modules.get(Module::MicroMenu).visible {
                             self.modules.get(Module::MicroMenu).boutons()
                         } else {
@@ -2124,7 +2124,7 @@ impl ApplicationHandler for App {
                     }
                     // Modules du HUD.
                     let micro_visible = self.modules.get(Module::MicroMenu).actif
-                        && !self.mode_editeur && self.mode == Mode::Exploration;
+                        && !self.mode_editeur;
                     self.modules.afficher(Module::MicroMenu, micro_visible);
                     // Repositionne le micro menu s'il n'a jamais été placé ou s'il est hors écran.
                     if micro_visible {
