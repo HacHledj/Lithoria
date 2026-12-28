@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-28
+
+### Changed
+
+- Position par défaut : l'espace entre le module Vie et la barre de sorts/objets est mis à 0.
+
 ## [0.13.0] - 2026-12-28
 
 ### Changed

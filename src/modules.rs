@@ -393,7 +393,7 @@ impl ModuleHud {
 
     /// Place le module juste à droite d'un autre module, en alignant les bas.
     pub fn placer_a_droite_de(&mut self, autre_position: (f32, f32), autre_taille: (f32, f32), largeur_fenetre: f32, hauteur_fenetre: f32) {
-        let x = autre_position.0 + autre_taille.0 + 10.0;
+        let x = autre_position.0 + autre_taille.0 + 0.0;
         let y = autre_position.1 + autre_taille.1 - self.taille.1;
         let max_x = (largeur_fenetre - self.taille.0).max(0.0);
         let max_y = (hauteur_fenetre - self.taille.1).max(0.0);
