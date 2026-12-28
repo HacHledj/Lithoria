@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.33] - 2026-12-28
+
+### Changed
+
+- Suppression de la ligne d'aide « Clic = déplacer | ... » en haut à gauche (seul « E = éditeur » conservé en attendant la refonte).
+- Suppression de la ligne « Tuile cyan = sortie vers une autre carte ».
+
 ## [0.17.32] - 2026-12-28
 
 ### Changed
