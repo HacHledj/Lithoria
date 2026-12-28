@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.11] - 2026-12-28
+
+### Added
+
+- Connexion des raccourcis configurés (Options) aux emplacements de la barre de sorts : la touche pressée sélectionne le sort du slot correspondant en combat ; les touches 1-9 sélectionnent aussi les slots de la barre de sorts.
+
 ## [0.17.10] - 2026-12-28
 
 ### Fixed

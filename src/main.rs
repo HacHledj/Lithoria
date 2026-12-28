@@ -1403,6 +1403,49 @@ impl ApplicationHandler for App {
 
                     // Combat
                     if self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.placement_termine {
+                        // Raccourcis configurés des emplacements de la barre rapide.
+                        let touche = if let Some(t) = text { t.chars().next().map(|c| c.to_string().to_uppercase()) } else { None };
+                        let touche = touche.or_else(|| match code {
+                            KeyCode::F1 => Some("F1".to_string()), KeyCode::F2 => Some("F2".to_string()),
+                            KeyCode::F3 => Some("F3".to_string()), KeyCode::F4 => Some("F4".to_string()),
+                            KeyCode::F5 => Some("F5".to_string()), KeyCode::F6 => Some("F6".to_string()),
+                            KeyCode::F7 => Some("F7".to_string()), KeyCode::F8 => Some("F8".to_string()),
+                            KeyCode::F9 => Some("F9".to_string()), KeyCode::F10 => Some("F10".to_string()),
+                            KeyCode::F11 => Some("F11".to_string()), KeyCode::F12 => Some("F12".to_string()),
+                            KeyCode::Space => Some("SPACE".to_string()),
+                            _ => None,
+                        });
+                        let mut slot_raccourci: Option<usize> = None;
+                        if let Some(ref t) = touche {
+                            for (i, r) in self.options_raccourcis.iter().enumerate() {
+                                if !r.trim().is_empty() && r.trim().eq_ignore_ascii_case(t) {
+                                    slot_raccourci = Some(i); break;
+                                }
+                            }
+                        }
+                        if let Some(i) = slot_raccourci {
+                            if i < self.barre_sorts.len() {
+                                if let Some(nom) = self.barre_sorts[i].clone() {
+                                    if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == nom) {
+                                        if self.sort_selectionne && self.partie.sort.nom == so.nom {
+                                            self.sort_selectionne = false;
+                                        } else if self.partie.sort_lancable(so) {
+                                            self.partie.sort = so.clone();
+                                            self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
+                                            self.sort_selectionne = true;
+                                            if self.anim_en_cours {
+                                                self.anim_en_cours = false;
+                                                self.progression_anim = 0.0;
+                                                self.chemin_anim.clear();
+                                                self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            self.mettre_a_jour_titre(); return;
+                        }
+
                         let i_sort = match code {
                             KeyCode::Digit1 => Some(0usize), KeyCode::Digit2 => Some(1), KeyCode::Digit3 => Some(2),
                             KeyCode::Digit4 => Some(3), KeyCode::Digit5 => Some(4), KeyCode::Digit6 => Some(5),
@@ -1410,19 +1453,23 @@ impl ApplicationHandler for App {
                             _ => None,
                         };
                         if let Some(i) = i_sort {
-                            if i < self.partie.sorts.len() {
-                                // Bascule : si le sort est déjà sélectionné, on le déselectionne.
-                                if self.sort_selectionne && self.partie.sort.nom == self.partie.sorts[i].nom {
-                                    self.sort_selectionne = false;
-                                } else if self.partie.sort_lancable(&self.partie.sorts[i]) {
-                                    self.partie.sort = self.partie.sorts[i].clone();
-                                    self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
-                                    self.sort_selectionne = true;
-                                    if self.anim_en_cours {
-                                        self.anim_en_cours = false;
-                                        self.progression_anim = 0.0;
-                                        self.chemin_anim.clear();
-                                        self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
+                            let nom_sort = self.barre_sorts.get(i).and_then(|x| x.clone())
+                                .or_else(|| self.partie.sorts.get(i).map(|s| s.nom.clone()));
+                            if let Some(nom) = nom_sort {
+                                if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == nom) {
+                                    // Bascule : si le sort est déjà sélectionné, on le déselectionne.
+                                    if self.sort_selectionne && self.partie.sort.nom == so.nom {
+                                        self.sort_selectionne = false;
+                                    } else if self.partie.sort_lancable(so) {
+                                        self.partie.sort = so.clone();
+                                        self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
+                                        self.sort_selectionne = true;
+                                        if self.anim_en_cours {
+                                            self.anim_en_cours = false;
+                                            self.progression_anim = 0.0;
+                                            self.chemin_anim.clear();
+                                            self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
+                                        }
                                     }
                                 }
                             }
