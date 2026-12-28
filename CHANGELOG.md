@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.7] - 2026-12-28
+
+### Added
+
+- Fenêtre Options : hauteur fixe avec défilement vertical (molette) et barre de défilement à droite ; catégories cliquables pour afficher/masquer leur contenu.
+- Barre de sorts : slots de 30×30 px, 12 emplacements dans la première ligne.
+
 ## [0.17.6] - 2026-12-28
 
 ### Added

@@ -162,6 +162,13 @@ struct App {
     options_ouvert: bool,
     // Onglet actif de la fenêtre Options (0 = Général, 1 = Raccourcis).
     options_onglet: usize,
+    // Défilement vertical du contenu de la fenêtre Options (pixels).
+    options_scroll: f32,
+    // Hauteur totale du contenu de la fenêtre Options (pour le scroll).
+    options_contenu_hauteur: f32,
+    // Catégories ouvertes (développées) par onglet.
+    options_cat_general: [bool; 4],
+    options_cat_raccourcis: [bool; 8],
     // Raccourcis des 12 emplacements de la barre rapide.
     options_raccourcis: [String; 12],
     // Index de l'emplacement en cours d'édition (fenêtre Options).
@@ -1460,6 +1467,23 @@ impl ApplicationHandler for App {
                     winit::event::MouseScrollDelta::LineDelta(_, y) => y * 120.0,
                     winit::event::MouseScrollDelta::PixelDelta(p) => p.y as f32,
                 };
+                // Défilement du contenu de la fenêtre Options si la souris est dessus.
+                if self.options_ouvert {
+                    let (sw, sh) = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32)).unwrap_or((1280.0, 720.0));
+                    let pw = 520.0f32;
+                    let ph = 760.0f32;
+                    let px = (sw - pw) / 2.0;
+                    let py = (sh - ph) / 2.0;
+                    let (mx, my) = self.mouse_pos;
+                    if mx >= px && mx <= px + pw && my >= py && my <= py + ph {
+                        self.options_scroll -= dy;
+                        let max_scroll = (self.options_contenu_hauteur - (ph - 32.0 - 104.0)).max(0.0);
+                        if self.options_scroll < 0.0 { self.options_scroll = 0.0; }
+                        if self.options_scroll > max_scroll { self.options_scroll = max_scroll; }
+                        self.mettre_a_jour_titre();
+                        return;
+                    }
+                }
                 self.zoomer_camera(dy);
                 if let Some(m) = self.moteur.as_mut() {
                     let px = self.hero_visuel.0;
@@ -1485,9 +1509,9 @@ impl ApplicationHandler for App {
                     let etat = self.modules.get(Module::BarreSortsObjets);
                     if etat.visible {
                         let (x0, y0) = etat.position;
-                        let cell = 48.0_f32; let gap = 6.0_f32;
+                        let cell = 30.0_f32; let gap = 4.0_f32;
                         let sorts = &self.heros.sorts;
-                        for (i, _s) in sorts.iter().take(6).enumerate() {
+                        for (i, _s) in sorts.iter().take(12).enumerate() {
                             let cx = x0 + 8.0 + i as f32 * (cell + gap);
                             let cy = y0 + 36.0;
                             let mx = self.mouse_pos.0; let my = self.mouse_pos.1;
@@ -1613,13 +1637,29 @@ impl ApplicationHandler for App {
                             return;
                         }
                     }
-                    // Champs des emplacements (onglet Raccourcis).
-                    if self.options_onglet == 1 {
-                        let cats_raccourcis = ["Générale", "Menus", "Infobulle", "Discussion", "Options", "Combat", "Barre de raccourcis rapide", "Divers"];
-                        let mut cy = tab_y + tab_h + 12.0;
-                        for c in cats_raccourcis {
+                    // Clic sur une catégorie : afficher/masquer.
+                    {
+                        let cats: &[&str] = if self.options_onglet == 0 {
+                            &["Jeu", "Interface", "Affichage", "Son"]
+                        } else {
+                            &["Générale", "Menus", "Infobulle", "Discussion", "Options", "Combat", "Barre de raccourcis rapide", "Divers"]
+                        };
+                        let content_top = tab_y + tab_h + 8.0;
+                        let scroll = self.options_scroll;
+                        let mut cy = content_top - scroll;
+                        for (idx, c) in cats.iter().enumerate() {
+                            let header_y = cy;
+                            if mx >= px + 16.0 && mx <= px + pw - 16.0 && my >= header_y && my <= header_y + 24.0 {
+                                if self.options_onglet == 0 {
+                                    self.options_cat_general[idx] = !self.options_cat_general[idx];
+                                } else {
+                                    self.options_cat_raccourcis[idx] = !self.options_cat_raccourcis[idx];
+                                }
+                                return;
+                            }
                             cy += 30.0;
-                            if c == "Barre de raccourcis rapide" {
+                            let ouvert = if self.options_onglet == 0 { self.options_cat_general[idx] } else { self.options_cat_raccourcis[idx] };
+                            if ouvert && self.options_onglet == 1 && *c == "Barre de raccourcis rapide" {
                                 for i in 0..12usize {
                                     let fx = px + 200.0;
                                     let fy = cy;
@@ -1981,9 +2021,9 @@ impl ApplicationHandler for App {
                         let etat_barre = self.modules.get(Module::BarreSortsObjets);
                         if etat_barre.visible {
                             let (x0, y0) = etat_barre.position;
-                            let cell = 48.0_f32;
-                            let gap = 6.0_f32;
-                            for (i, s) in self.heros.sorts.iter().take(6).enumerate() {
+                            let cell = 30.0_f32;
+                            let gap = 4.0_f32;
+                            for (i, s) in self.heros.sorts.iter().take(12).enumerate() {
                                 let cx = x0 + 8.0 + i as f32 * (cell + gap);
                                 let cy = y0 + 36.0;
                                 if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
@@ -2452,8 +2492,8 @@ impl ApplicationHandler for App {
                             Module::BarreSortsObjets => {
                                 let (x0, y0) = etat.position;
                                 let sorts = &self.heros.sorts;
-                                let cell = 48.0; let gap = 6.0;
-                                for (i, s) in sorts.iter().take(6).enumerate() {
+                                let cell = 30.0; let gap = 4.0;
+                                for (i, s) in sorts.iter().take(12).enumerate() {
                                     let cx = x0 + 8.0 + i as f32 * (cell + gap);
                                     let cy = y0 + 36.0;
                                     let lancable = self
@@ -2480,8 +2520,8 @@ impl ApplicationHandler for App {
                                     if idx < sorts.len() {
                                         let nom = &sorts[idx];
                                         if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == *nom) {
-                                            let cell = 48.0_f32;
-                                            let cx = x0 + 8.0 + idx as f32 * (cell + 6.0);
+                                            let cell = 30.0_f32;
+                                            let cx = x0 + 8.0 + idx as f32 * (cell + 4.0);
                                             let cy = y0 + 36.0;
                                             Self::dessiner_infobulle_sort(m, cx, cy, cell, so);
                                         }
@@ -2665,31 +2705,87 @@ impl ApplicationHandler for App {
                         let cats_general = ["Jeu", "Interface", "Affichage", "Son"];
                         let cats_raccourcis = ["Générale", "Menus", "Infobulle", "Discussion", "Options", "Combat", "Barre de raccourcis rapide", "Divers"];
                         let cats: &[&str] = if self.options_onglet == 0 { &cats_general } else { &cats_raccourcis };
-                        let mut cy = tab_y + tab_h + 12.0;
-                        for c in cats {
-                            m.ui_rect(px + 16.0, cy, pw - 32.0, 24.0, [0.18, 0.18, 0.26, 0.9]);
-                            let twc = m.ui_text_largeur(c, 13.0);
-                            m.ui_text(px + 24.0, cy + m.ui_decalage_vertical(13.0, 24.0), c, 13.0, [0.9, 0.9, 0.95, 1.0]);
-                            let _ = twc;
+                        // Zone de contenu défilable.
+                        let content_top = tab_y + tab_h + 8.0;
+                        let content_bottom = py + ph - 32.0 - 16.0 - 8.0;
+                        let visible_h = content_bottom - content_top;
+                        // Premier passage : calcul de la hauteur totale du contenu.
+                        let total_h = {
+                            let mut cy = 0.0f32;
+                            for (idx, c) in cats.iter().enumerate() {
+                                cy += 30.0; // en-tête de catégorie
+                                let ouvert = if self.options_onglet == 0 {
+                                    self.options_cat_general[idx]
+                                } else {
+                                    self.options_cat_raccourcis[idx]
+                                };
+                                if ouvert && self.options_onglet == 1 && *c == "Barre de raccourcis rapide" {
+                                    cy += 12.0 * 28.0 + 6.0;
+                                }
+                            }
+                            cy
+                        };
+                        self.options_contenu_hauteur = total_h;
+                        // Clamp du défilement.
+                        let max_scroll = (total_h - visible_h).max(0.0);
+                        if self.options_scroll < 0.0 { self.options_scroll = 0.0; }
+                        if self.options_scroll > max_scroll { self.options_scroll = max_scroll; }
+                        let scroll = self.options_scroll;
+                        // Second passage : dessin avec décalage de défilement.
+                        let mut cy = content_top - scroll;
+                        for (idx, c) in cats.iter().enumerate() {
+                            // En-tête de catégorie.
+                            let header_y = cy;
+                            if header_y + 24.0 > content_top && header_y < content_bottom {
+                                m.ui_rect(px + 16.0, header_y, pw - 32.0, 24.0, [0.18, 0.18, 0.26, 0.9]);
+                                let twc = m.ui_text_largeur(c, 13.0);
+                                m.ui_text(px + 24.0, header_y + m.ui_decalage_vertical(13.0, 24.0), c, 13.0, [0.9, 0.9, 0.95, 1.0]);
+                                let _ = twc;
+                                // Indicateur d'expansion.
+                                let ouvert = if self.options_onglet == 0 {
+                                    self.options_cat_general[idx]
+                                } else {
+                                    self.options_cat_raccourcis[idx]
+                                };
+                                let ind = if ouvert { "v" } else { ">" };
+                                m.ui_text(px + pw - 40.0, header_y + m.ui_decalage_vertical(13.0, 24.0), ind, 13.0, [0.9, 0.9, 0.95, 1.0]);
+                            }
                             cy += 30.0;
-                            // Champs des emplacements pour « Barre de raccourcis rapide ».
-                            if self.options_onglet == 1 && *c == "Barre de raccourcis rapide" {
+                            // Champs des emplacements si catégorie ouverte.
+                            let ouvert = if self.options_onglet == 0 {
+                                self.options_cat_general[idx]
+                            } else {
+                                self.options_cat_raccourcis[idx]
+                            };
+                            if ouvert && self.options_onglet == 1 && *c == "Barre de raccourcis rapide" {
                                 for i in 0..12usize {
-                                    let label = format!("Emplacement {}", i + 1);
-                                    m.ui_text(px + 24.0, cy + 4.0, &label, 13.0, [0.9, 0.9, 0.95, 1.0]);
-                                    let field_color = if self.options_raccourci_actif == Some(i) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
-                                    m.ui_rect(px + 200.0, cy, pw - 216.0, 24.0, field_color);
-                                    let texte = if self.options_raccourci_actif == Some(i) {
-                                        self.options_texte_raccourci.as_str()
-                                    } else {
-                                        self.options_raccourcis[i].as_str()
-                                    };
-                                    let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
-                                    m.ui_text(px + 208.0, cy + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                    let row_y = cy;
+                                    if row_y + 24.0 > content_top && row_y < content_bottom {
+                                        let label = format!("Emplacement {}", i + 1);
+                                        m.ui_text(px + 24.0, row_y + 4.0, &label, 13.0, [0.9, 0.9, 0.95, 1.0]);
+                                        let field_color = if self.options_raccourci_actif == Some(i) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
+                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
+                                        let texte = if self.options_raccourci_actif == Some(i) {
+                                            self.options_texte_raccourci.as_str()
+                                        } else {
+                                            self.options_raccourcis[i].as_str()
+                                        };
+                                        let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+                                        m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                    }
                                     cy += 28.0;
                                 }
                                 cy += 6.0;
                             }
+                        }
+                        // Barre de défilement.
+                        if total_h > visible_h {
+                            let track_x = px + pw - 14.0;
+                            m.ui_rect(track_x, content_top, 6.0, visible_h, [0.15, 0.15, 0.22, 0.9]);
+                            let ratio = visible_h / total_h;
+                            let bar_h = (visible_h * ratio).max(20.0);
+                            let bar_y = content_top + (scroll / max_scroll) * (visible_h - bar_h);
+                            m.ui_rect(track_x, bar_y, 6.0, bar_h, [0.45, 0.45, 0.6, 0.95]);
                         }
                         // Bouton Fermer.
                         let bw = 120.0f32;
@@ -2850,6 +2946,10 @@ fn main() {
         menu_principal_ouvert: false,
         options_ouvert: false,
         options_onglet: 0,
+        options_scroll: 0.0,
+        options_contenu_hauteur: 0.0,
+        options_cat_general: [true; 4],
+        options_cat_raccourcis: [true; 8],
         options_raccourcis,
         options_raccourci_actif: None,
         options_texte_raccourci: String::new(),
