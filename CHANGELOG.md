@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.20] - 2026-12-28
+
+### Changed
+
+- Barre de titre réduite : le contenu des modules suit la hauteur de la barre (plus d'espace vide) et la hauteur du module s'ajuste automatiquement.
+
 ## [0.17.19] - 2026-12-28
 
 ### Changed

@@ -378,7 +378,12 @@ impl App {
             }
             ActionMenu::BasculerBarreReduite => {
                 let m = self.modules.get_mut(module);
+                let old_hb = m.hauteur_barre();
                 m.barre_reduite = !m.barre_reduite;
+                let new_hb = m.hauteur_barre();
+                let delta = new_hb - old_hb;
+                let min_h = m.taille_minimale().1;
+                m.taille.1 = (m.taille.1 + delta).max(min_h);
             }
             ActionMenu::ReinitialiserTaille => {
                 let taille = module.taille_par_defaut();
@@ -869,7 +874,8 @@ impl App {
     fn dessiner_panneau_fiche(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, modif_carac: &[i32; 6], champ_carac: Option<usize>, texte_champ: &str, message_panneau: &str) {
         let (x0, y0) = module.position;
         let (largeur, hauteur) = module.taille;
-        let x = x0 + 24.0; let mut y = y0 + 42.0;
+        let etat = module;
+        let x = x0 + 24.0; let mut y = y0 + etat.hauteur_barre() + 12.0;
         let stats = heros.stats();
         moteur.ui_text(x, y, &format!("Nom : {}", heros.nom), 22.0, [1.0,1.0,1.0,1.0]); y += 32.0;
         moteur.ui_text(x, y, &format!("Classe : {}   |   Niveau {}", heros.classe, heros.niveau), 16.0, [1.0,1.0,1.0,1.0]); y += 32.0;
@@ -936,8 +942,9 @@ impl App {
 
     fn dessiner_panneau_sorts(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, message_panneau: &str) {
         let (x0, y0) = module.position;
+        let etat = module;
         let hauteur = module.taille.1;
-        let x = x0 + 24.0; let y = y0 + 42.0;
+        let x = x0 + 24.0; let y = y0 + etat.hauteur_barre() + 12.0;
         if heros.sorts.is_empty() {
             moteur.ui_text(x + 16.0, y + 40.0, "(aucun sort)", 18.0, [0.83,0.83,0.83,1.0]);
         } else {
@@ -1005,11 +1012,12 @@ impl App {
 
     fn dessiner_panneau_inventaire(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, message_panneau: &str) {
         let (x0, y0) = module.position;
+        let etat = module;
         let hauteur = module.taille.1;
 
         // Partie gauche : equipement porte.
         let left_x = x0 + 24.0;
-        moteur.ui_text(left_x, y0 + 42.0, "Équipement", 20.0, [1.0, 0.84, 0.0, 1.0]);
+        moteur.ui_text(left_x, y0 + etat.hauteur_barre() + 12.0, "Équipement", 20.0, [1.0, 0.84, 0.0, 1.0]);
         let slot_size = 45.0;
         for (empl, sx, sy) in App::positions_slots_equipement(x0, y0) {
             moteur.ui_rect(sx, sy, slot_size, slot_size, [0.12, 0.12, 0.22, 0.8]);
@@ -1023,7 +1031,7 @@ impl App {
 
         // Partie droite : sac en grille.
         let grid_x = x0 + 360.0;
-        moteur.ui_text(grid_x, y0 + 42.0, &format!("Sac ({} objet(s))", heros.inventaire.len()), 20.0, [1.0, 0.84, 0.0, 1.0]);
+        moteur.ui_text(grid_x, y0 + etat.hauteur_barre() + 12.0, &format!("Sac ({} objet(s))", heros.inventaire.len()), 20.0, [1.0, 0.84, 0.0, 1.0]);
         let cell = 45.0;
         let gap = 4.0;
         let cols = 5usize;
@@ -1645,7 +1653,7 @@ impl ApplicationHandler for App {
                                 let cell = 30.0_f32; let gap = 4.0_f32;
                                 for i in 0..12usize {
                                     let cx = x0 + 8.0 + i as f32 * (cell + gap);
-                                    let cy = y0 + 36.0;
+                                    let cy = y0 + etat_barre.hauteur_barre() + 6.0;
                                     if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
                                         cible = Some(i);
                                         break;
@@ -1725,7 +1733,7 @@ impl ApplicationHandler for App {
                         let cell = 30.0_f32; let gap = 4.0_f32;
                         for i in 0..12usize {
                             let cx = x0 + 8.0 + i as f32 * (cell + gap);
-                            let cy = y0 + 36.0;
+                            let cy = y0 + etat.hauteur_barre() + 6.0;
                             let mx = self.mouse_pos.0; let my = self.mouse_pos.1;
                             if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell && self.barre_sorts[i].is_some() {
                                 self.sort_survole = Some(i);
@@ -1743,7 +1751,7 @@ impl ApplicationHandler for App {
                         let col = i % cols;
                         let row = i / cols;
                         let cx = x0 + 24.0 + 16.0 + col as f32 * (entry_w + gap);
-                        let cy = y0 + 42.0 + 40.0 + row as f32 * (entry_h + gap);
+                        let cy = y0 + etat_panneau.hauteur_barre() + 12.0 + 40.0 + row as f32 * (entry_h + gap);
                         let mx = self.mouse_pos.0; let my = self.mouse_pos.1;
                         if mx >= cx && mx <= cx + entry_w && my >= cy && my <= cy + entry_h {
                             self.sort_survole_panneau = Some(i);
@@ -1990,7 +1998,7 @@ impl ApplicationHandler for App {
                     let btn_gap = 4.0f32;
                     let btn_h = 20.0f32;
                     let btn_w = (cw - 16.0 - btn_gap * (nb_canaux as f32 - 1.0)) / nb_canaux as f32;
-                    let by = cy0 + 36.0;
+                    let by = cy0 + etat.hauteur_barre() + 6.0;
                     let mut bx = cx0 + 8.0;
                     for i in 0..nb_canaux {
                         if mx >= bx && mx <= bx + btn_w && my >= by && my <= by + btn_h {
@@ -2144,7 +2152,7 @@ impl ApplicationHandler for App {
                         let (x0, y0) = etat.position;
                         let w = etat.taille.0;
                         let bx = x0 + 12.0;
-                        let by = y0 + 42.0;
+                        let by = y0 + etat.hauteur_barre() + 12.0;
                         let bw = (w - 24.0).max(40.0);
                         let bh = 32.0;
                         if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
@@ -2301,7 +2309,7 @@ impl ApplicationHandler for App {
                                 let col = i % cols;
                                 let row = i / cols;
                                 let cx = x0 + 24.0 + 16.0 + col as f32 * (entry_w + gap);
-                                let cy = y0 + 42.0 + 40.0 + row as f32 * (entry_h + gap);
+                                let cy = y0 + etat_panneau.hauteur_barre() + 12.0 + 40.0 + row as f32 * (entry_h + gap);
                                 if mx >= cx && mx <= cx + entry_w && my >= cy && my <= cy + entry_h {
                                     self.drag_sort = Some(DragSort { source: DragSource::Panneau, nom: s.clone(), mx, my, grab_x: mx - cx, grab_y: my - cy });
                                     self.sort_dragging = false;
@@ -2318,7 +2326,7 @@ impl ApplicationHandler for App {
                             for i in 0..12usize {
                                 if self.barre_sorts[i].is_none() { continue; }
                                 let cx = x0 + 8.0 + i as f32 * (cell + gap);
-                                let cy = y0 + 36.0;
+                                let cy = y0 + etat_barre.hauteur_barre() + 6.0;
                                 if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
                                     let nom = self.barre_sorts[i].clone().unwrap();
                                     self.drag_sort = Some(DragSort { source: DragSource::Barre(i), nom, mx, my, grab_x: mx - cx, grab_y: my - cy });
@@ -2339,7 +2347,7 @@ impl ApplicationHandler for App {
                             for i in 0..12usize {
                                 let s = match &self.barre_sorts[i] { Some(n) => n.clone(), None => continue };
                                 let cx = x0 + 8.0 + i as f32 * (cell + gap);
-                                let cy = y0 + 36.0;
+                                let cy = y0 + etat_barre.hauteur_barre() + 6.0;
                                 if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
                                     // Sort non lançable : grisé et non sélectionnable.
                                     let lancable = self
@@ -2680,7 +2688,7 @@ impl ApplicationHandler for App {
                             Module::JaugesExperiences => {
                                 let (x0, y0) = etat.position;
                                 let x = x0 + 12.0;
-                                let y = y0 + 42.0;
+                                let y = y0 + etat.hauteur_barre() + 12.0;
                                 let req = Heros::experience_requise(self.heros.niveau).max(1);
                                 let ratio = (self.heros.experience as f32 / req as f32).clamp(0.0, 1.0);
                                 let bar_w = etat.taille.0 - 72.0;
@@ -2704,7 +2712,7 @@ impl ApplicationHandler for App {
                                             let entry_w = 120.0_f32; let entry_h = 34.0_f32; let gap = 4.0_f32; let cols = 3usize;
                                             let col = idx % cols; let row = idx / cols;
                                             let cx = x0 + 24.0 + 16.0 + col as f32 * (entry_w + gap);
-                                            let cy = y0 + 42.0 + 40.0 + row as f32 * (entry_h + gap);
+                                            let cy = y0 + etat.hauteur_barre() + 12.0 + 40.0 + row as f32 * (entry_h + gap);
                                             Self::dessiner_infobulle_sort(m, cx, cy, 30.0_f32, so);
                                         }
                                     }
@@ -2713,7 +2721,7 @@ impl ApplicationHandler for App {
                             Module::Inventaire => App::dessiner_panneau_inventaire(m, etat, &self.heros, &self.message_panneau),
                             Module::SuiviQuetes => {
                                 let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 12.0, y0 + 42.0, "Aucune quête suivie.", 14.0, [0.83, 0.83, 0.83, 1.0]);
+                                m.ui_text(x0 + 12.0, y0 + etat.hauteur_barre() + 12.0, "Aucune quête suivie.", 14.0, [0.83, 0.83, 0.83, 1.0]);
                                 m.ui_text(x0 + 12.0, y0 + 62.0, "Ouvre le panneau Quêtes pour en choisir une.", 11.0, [0.6, 0.6, 0.6, 1.0]);
                             }
                             Module::MiniCarte => {
@@ -2727,7 +2735,7 @@ impl ApplicationHandler for App {
                                 for (i, e) in emotes.iter().enumerate() {
                                     let col = i % 3; let row = i / 3;
                                     let cx = x0 + 8.0 + col as f32 * (cell + gap);
-                                    let cy = y0 + 36.0 + row as f32 * (cell + gap);
+                                    let cy = y0 + etat.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
                                     m.ui_rect(cx, cy, cell, cell, [0.15, 0.15, 0.3, 0.9]);
                                     m.ui_text(cx + 6.0, cy + 22.0, e, 11.0, [1.0, 1.0, 1.0, 1.0]);
                                 }
@@ -2742,7 +2750,7 @@ impl ApplicationHandler for App {
                                 let btn_h = 20.0f32;
                                 let btn_w = (w - 16.0 - btn_gap * (nb_canaux as f32 - 1.0)) / nb_canaux as f32;
                                 let mut bx = x0 + 8.0;
-                                let by = y0 + 36.0;
+                                let by = y0 + etat.hauteur_barre() + 6.0;
                                 for (i, canal) in CANAUX_CHAT.iter().enumerate() {
                                     let actif = self.chat_canaux_actifs[i];
                                     let bg = if actif { [0.2, 0.4, 0.7, 0.95] } else { [0.18, 0.18, 0.24, 0.9] };
@@ -2806,7 +2814,7 @@ impl ApplicationHandler for App {
                                 let cell = 30.0; let gap = 4.0;
                                 for i in 0..12usize {
                                     let cx = x0 + 8.0 + i as f32 * (cell + gap);
-                                    let cy = y0 + 36.0;
+                                    let cy = y0 + etat.hauteur_barre() + 6.0;
                                     let nom = self.barre_sorts[i].clone();
                                     let bg = if let Some(s) = &nom {
                                         let lancable = self
@@ -2832,7 +2840,7 @@ impl ApplicationHandler for App {
                                         if let Some(nom) = &self.barre_sorts[idx] {
                                             if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == *nom) {
                                                 let cx = x0 + 8.0 + idx as f32 * (cell + gap);
-                                                let cy = y0 + 36.0;
+                                                let cy = y0 + etat.hauteur_barre() + 6.0;
                                                 Self::dessiner_infobulle_sort(m, cx, cy, cell, so);
                                             }
                                         }
@@ -2841,17 +2849,17 @@ impl ApplicationHandler for App {
                             }
                             Module::Groupe => {
                                 let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 12.0, y0 + 42.0, "Groupe : vous seul", 14.0, [1.0, 1.0, 1.0, 1.0]);
+                                m.ui_text(x0 + 12.0, y0 + etat.hauteur_barre() + 12.0, "Groupe : vous seul", 14.0, [1.0, 1.0, 1.0, 1.0]);
                                 m.ui_text(x0 + 12.0, y0 + 62.0, "Invitez des joueurs pour former un groupe.", 11.0, [0.6, 0.6, 0.6, 1.0]);
                             }
                             Module::Alterations => {
                                 let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 12.0, y0 + 42.0, "Aucune altération active.", 14.0, [0.83, 0.83, 0.83, 1.0]);
+                                m.ui_text(x0 + 12.0, y0 + etat.hauteur_barre() + 12.0, "Aucune altération active.", 14.0, [0.83, 0.83, 0.83, 1.0]);
                             }
                             Module::OrdreCombattants => {
                                 let (x0, y0) = etat.position;
                                 let x = x0 + 12.0;
-                                let mut y = y0 + 42.0;
+                                let mut y = y0 + etat.hauteur_barre() + 12.0;
                                 let tour = self.partie.etat.num_tour;
                                 if !self.partie.placement_termine {
                                     m.ui_text(x, y, "Phase de placement", 14.0, [1.0, 0.85, 0.3, 1.0]);
@@ -2883,7 +2891,7 @@ impl ApplicationHandler for App {
                                 let w = etat.taille.0;
                                 let label = if self.partie.placement_termine { "Fin de tour" } else { "Prêt" };
                                 let bx = x0 + 12.0;
-                                let by = y0 + 42.0;
+                                let by = y0 + etat.hauteur_barre() + 12.0;
                                 let bw = (w - 24.0).max(40.0);
                                 let bh = 32.0;
                                 m.ui_rect(bx, by, bw, bh, [0.2, 0.45, 0.25, 0.95]);
@@ -2892,42 +2900,42 @@ impl ApplicationHandler for App {
                             }
                             Module::Quetes => {
                                 let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 24.0, y0 + 42.0, "Quêtes en cours", 18.0, [1.0, 0.84, 0.0, 1.0]);
+                                m.ui_text(x0 + 24.0, y0 + etat.hauteur_barre() + 12.0, "Quêtes en cours", 18.0, [1.0, 0.84, 0.0, 1.0]);
                                 m.ui_text(x0 + 24.0, y0 + 70.0, "(aucune quête pour le moment)", 14.0, [0.6, 0.6, 0.6, 1.0]);
                             }
                             Module::Metiers => {
                                 let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 24.0, y0 + 42.0, "Métiers", 18.0, [1.0, 0.84, 0.0, 1.0]);
+                                m.ui_text(x0 + 24.0, y0 + etat.hauteur_barre() + 12.0, "Métiers", 18.0, [1.0, 0.84, 0.0, 1.0]);
                                 m.ui_text(x0 + 24.0, y0 + 70.0, "(aucun métier appris)", 14.0, [0.6, 0.6, 0.6, 1.0]);
                             }
                             Module::Succes => {
                                 let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 24.0, y0 + 42.0, "Succès", 18.0, [1.0, 0.84, 0.0, 1.0]);
+                                m.ui_text(x0 + 24.0, y0 + etat.hauteur_barre() + 12.0, "Succès", 18.0, [1.0, 0.84, 0.0, 1.0]);
                                 m.ui_text(x0 + 24.0, y0 + 70.0, "(aucun succès débloqué)", 14.0, [0.6, 0.6, 0.6, 1.0]);
                             }
                             Module::Encyclopedie => {
                                 let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 24.0, y0 + 42.0, "Encyclopédie", 18.0, [1.0, 0.84, 0.0, 1.0]);
+                                m.ui_text(x0 + 24.0, y0 + etat.hauteur_barre() + 12.0, "Encyclopédie", 18.0, [1.0, 0.84, 0.0, 1.0]);
                                 m.ui_text(x0 + 24.0, y0 + 70.0, "(contenu à venir)", 14.0, [0.6, 0.6, 0.6, 1.0]);
                             }
                             Module::Contacts => {
                                 let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 24.0, y0 + 42.0, "Contacts", 18.0, [1.0, 0.84, 0.0, 1.0]);
+                                m.ui_text(x0 + 24.0, y0 + etat.hauteur_barre() + 12.0, "Contacts", 18.0, [1.0, 0.84, 0.0, 1.0]);
                                 m.ui_text(x0 + 24.0, y0 + 70.0, "(aucun contact)", 14.0, [0.6, 0.6, 0.6, 1.0]);
                             }
                             Module::Guilde => {
                                 let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 24.0, y0 + 42.0, "Guilde", 18.0, [1.0, 0.84, 0.0, 1.0]);
+                                m.ui_text(x0 + 24.0, y0 + etat.hauteur_barre() + 12.0, "Guilde", 18.0, [1.0, 0.84, 0.0, 1.0]);
                                 m.ui_text(x0 + 24.0, y0 + 70.0, "(aucune guilde)", 14.0, [0.6, 0.6, 0.6, 1.0]);
                             }
                             Module::Boutique => {
                                 let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 24.0, y0 + 42.0, "Boutique", 18.0, [1.0, 0.84, 0.0, 1.0]);
+                                m.ui_text(x0 + 24.0, y0 + etat.hauteur_barre() + 12.0, "Boutique", 18.0, [1.0, 0.84, 0.0, 1.0]);
                                 m.ui_text(x0 + 24.0, y0 + 70.0, "(bientôt disponible)", 14.0, [0.6, 0.6, 0.6, 1.0]);
                             }
                             Module::Cosmetiques => {
                                 let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 24.0, y0 + 42.0, "Cosmétiques", 18.0, [1.0, 0.84, 0.0, 1.0]);
+                                m.ui_text(x0 + 24.0, y0 + etat.hauteur_barre() + 12.0, "Cosmétiques", 18.0, [1.0, 0.84, 0.0, 1.0]);
                                 m.ui_text(x0 + 24.0, y0 + 70.0, "(bientôt disponible)", 14.0, [0.6, 0.6, 0.6, 1.0]);
                             }
 
