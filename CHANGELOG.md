@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.14] - 2026-12-28
+
+### Changed
+
+- Le bouton « ... » rétrécit avec la barre de titre réduite ; les trois points gardent leur taille.
+
 ## [0.10.13] - 2026-12-28
 
 ### Changed

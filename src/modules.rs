@@ -406,8 +406,9 @@ impl ModuleHud {
         } else {
             x + w - 32.0
         };
-        // Le bouton garde sa taille même quand la barre de titre est réduite.
-        Bouton::nouveau(bx, y + 3.0, 24.0, 24.0, "...")
+        // Le bouton rétrécit avec la barre réduite ; seuls les points gardent leur taille.
+        let (by, bh) = if self.barre_reduite { (y, 7.0) } else { (y + 3.0, 24.0) };
+        Bouton::nouveau(bx, by, 24.0, bh, "...")
     }
 
     /// Options disponibles pour ce module.
@@ -457,7 +458,14 @@ impl Bouton {
     pub fn dessiner(&self, moteur: &mut Moteur3D) {
         let (x, y, w, h) = self.rect;
         moteur.ui_rect(x, y, w, h, [0.15, 0.15, 0.3, 0.9]);
-        let (taille, decalage_x) = if h < 10.0 { (6.0, 4.0) } else { (14.0, 8.0) };
+        // Le libellé « ... » garde toujours sa taille, même dans une barre réduite.
+        let (taille, decalage_x) = if self.libelle == "..." {
+            (14.0, 8.0)
+        } else if h < 10.0 {
+            (6.0, 4.0)
+        } else {
+            (14.0, 8.0)
+        };
         let ty = y + moteur.ui_decalage_vertical(taille, h);
         moteur.ui_text(x + decalage_x, ty, &self.libelle, taille, [1.0, 1.0, 1.0, 1.0]);
     }
@@ -1237,7 +1245,10 @@ mod tests {
         hud.fin_glissement();
         // Le bord gauche reste une poignée de redimensionnement.
         assert_eq!(hud.poignee_sous(x - 2.0, y + 20.0), Some(PoigneeRedimensionnement::Gauche));
-        // Le bouton d'options garde sa taille.
+        // Le bouton d'options rétrécit avec la barre réduite.
+        let b = hud.get(Module::VieCaracteristiques).bouton_options();
+        assert_eq!(b.rect.3, 7.0);
+        hud.get_mut(Module::VieCaracteristiques).barre_reduite = false;
         let b = hud.get(Module::VieCaracteristiques).bouton_options();
         assert_eq!(b.rect.3, 24.0);
     }
