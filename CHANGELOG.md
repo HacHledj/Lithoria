@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.21] - 2026-12-28
+
+### Changed
+
+- Ajustement des espaces vides : module Vie (haut), barre de raccourcis rapide (bas et droite), barre d'Expérience (bas) ; hauteur minimale du module Emotes pour éviter le débordement.
+
 ## [0.17.20] - 2026-12-28
 
 ### Changed

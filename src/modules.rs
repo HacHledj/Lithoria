@@ -166,13 +166,13 @@ impl Module {
     pub fn taille_par_defaut(&self) -> (f32, f32) {
         match self {
             Module::MicroMenu => (140.0, 40.0 + Module::MICRO_BOUTONS.len() as f32 * 32.0),
-            Module::JaugesExperiences => (300.0, 90.0),
+            Module::JaugesExperiences => (300.0, 54.0),
             Module::SuiviQuetes => (280.0, 180.0),
             Module::MiniCarte => (220.0, 220.0),
-            Module::Emotes => (220.0, 120.0),
+            Module::Emotes => (220.0, 162.0),
             Module::Chat => (340.0, 170.0),
-            Module::VieCaracteristiques => (126.0, 136.0),
-            Module::BarreSortsObjets => (430.0, 80.0),
+            Module::VieCaracteristiques => (126.0, 118.0),
+            Module::BarreSortsObjets => (420.0, 66.0),
             Module::Groupe => (220.0, 130.0),
             Module::Alterations => (240.0, 90.0),
             Module::FicheHeros => (520.0, 575.0),
@@ -291,6 +291,8 @@ impl ModuleHud {
                 )
             }
             Module::JaugesExperiences => (300.0, 54.0),
+            Module::BarreSortsObjets => (420.0, 66.0),
+            Module::Emotes => (220.0, 162.0),
             _ => self.module.taille_par_defaut(),
         }
     }
