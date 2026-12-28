@@ -1029,6 +1029,10 @@ impl ApplicationHandler for App {
                 if etat.visible && !etat.deplace {
                     etat.placer_en_haut_centre(sw, sh);
                 }
+                let etat = self.modules.get_mut(Module::FinDeTour);
+                if etat.visible && !etat.deplace {
+                    etat.placer_en_haut_centre(sw, sh);
+                }
             }
             WindowEvent::ModifiersChanged(m) => {
                 self.ctrl_down = m.state().control_key();
@@ -1682,6 +1686,34 @@ impl ApplicationHandler for App {
                     {
                         return;
                     }
+                    // Bouton du module « Fin de tour » (Prêt / Fin de tour).
+                    if self.mode == Mode::Combat && matches!(button, winit::event::MouseButton::Left)
+                        && self.modules.get(Module::FinDeTour).visible
+                    {
+                        let etat = self.modules.get(Module::FinDeTour);
+                        let (x0, y0) = etat.position;
+                        let w = etat.taille.0;
+                        let bx = x0 + 12.0;
+                        let by = y0 + 42.0;
+                        let bw = (w - 24.0).max(40.0);
+                        let bh = 32.0;
+                        if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
+                            if !self.partie.placement_termine {
+                                self.partie.placement_termine = true;
+                                self.partie.set_message("Prêt ! Le combat commence.".to_string());
+                            } else if !self.partie.combat_termine && self.partie.etat.est_tour_joueur() {
+                                if self.anim_en_cours {
+                                    self.fin_tour_demandee = true;
+                                } else {
+                                    self.partie.terminer_tour_joueur();
+                                    self.monstre_attente = 0.0;
+                                }
+                            }
+                            self.mettre_a_jour_titre();
+                            return;
+                        }
+                    }
+
                     // Micro menu : boutons, meme si un panneau est ouvert.
                     if !self.mode_editeur && self.mode == Mode::Exploration && matches!(button, winit::event::MouseButton::Left) {
                         let boutons = if self.modules.get(Module::MicroMenu).visible {
@@ -2022,18 +2054,20 @@ impl ApplicationHandler for App {
                             }
                         }
                     }
-                    // Module combat : visible uniquement pendant un combat.
-                    if self.mode == Mode::Combat {
-                        let m = self.modules.get_mut(Module::OrdreCombattants);
-                        if !m.actif {
-                            m.actif = true;
-                            m.visible = true;
-                            m.positionnee = false;
+                    // Modules de combat : visibles uniquement pendant un combat.
+                    for module_combat in [Module::OrdreCombattants, Module::FinDeTour] {
+                        if self.mode == Mode::Combat {
+                            let m = self.modules.get_mut(module_combat);
+                            if !m.actif {
+                                m.actif = true;
+                                m.visible = true;
+                                m.positionnee = false;
+                            }
+                        } else {
+                            let m = self.modules.get_mut(module_combat);
+                            m.actif = false;
+                            m.visible = false;
                         }
-                    } else {
-                        let m = self.modules.get_mut(Module::OrdreCombattants);
-                        m.actif = false;
-                        m.visible = false;
                     }
                     // Modules du HUD.
                     let micro_visible = self.modules.get(Module::MicroMenu).actif
@@ -2095,6 +2129,12 @@ impl ApplicationHandler for App {
                     {
                         let (sw, sh) = (m.size.width as f32, m.size.height as f32);
                         self.modules.get_mut(Module::OrdreCombattants).placer_en_haut_centre(sw, sh);
+                    }
+                    if self.modules.get(Module::FinDeTour).visible
+                        && !self.modules.get(Module::FinDeTour).positionnee
+                    {
+                        let (sw, sh) = (m.size.width as f32, m.size.height as f32);
+                        self.modules.get_mut(Module::FinDeTour).placer_en_haut_centre(sw, sh);
                     }
                     if let Some((x, y, w, h)) = apercu_drag {
                         m.ui_rect(x, y, w, h, [0.0, 0.0, 0.0, 0.35]);
@@ -2313,6 +2353,18 @@ impl ApplicationHandler for App {
                                 m.ui_text(x, y, "1. Joueur", 13.0, c_joueur);
                                 y += 18.0;
                                 m.ui_text(x, y, "2. Monstre", 13.0, c_monstre);
+                            }
+                            Module::FinDeTour => {
+                                let (x0, y0) = etat.position;
+                                let w = etat.taille.0;
+                                let label = if self.partie.placement_termine { "Fin de tour" } else { "Prêt" };
+                                let bx = x0 + 12.0;
+                                let by = y0 + 42.0;
+                                let bw = (w - 24.0).max(40.0);
+                                let bh = 32.0;
+                                m.ui_rect(bx, by, bw, bh, [0.2, 0.45, 0.25, 0.95]);
+                                let ty = by + m.ui_decalage_vertical(14.0, bh);
+                                m.ui_text(bx + 8.0, ty, label, 14.0, [1.0, 1.0, 1.0, 1.0]);
                             }
                             Module::Quetes => {
                                 let (x0, y0) = etat.position;

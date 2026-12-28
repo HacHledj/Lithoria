@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-28
+
+### Added
+
+- Module de combat « Fin de tour » : apparaît uniquement pendant un combat. Contient un bouton « Prêt » qui devient « Fin de tour » après la phase de placement ; le bouton termine le tour du joueur en combat.
+
 ## [0.14.0] - 2026-12-28
 
 ### Added

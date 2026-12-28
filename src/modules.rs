@@ -44,6 +44,7 @@ pub enum Module {
     Boutique,
     Cosmetiques,
     OrdreCombattants,
+    FinDeTour,
 }
 
 impl Module {
@@ -62,8 +63,9 @@ impl Module {
     ];
 
     /// Modules visibles uniquement en combat.
-    pub const COMBAT: [Module; 1] = [
+    pub const COMBAT: [Module; 2] = [
         Module::OrdreCombattants,
+        Module::FinDeTour,
     ];
 
     /// Panneaux du héros et fenêtres du micro menu.
@@ -139,6 +141,7 @@ impl Module {
             Module::Boutique => "BOUTIQUE",
             Module::Cosmetiques => "COSMÉTIQUES",
             Module::OrdreCombattants => "ORDRE DES COMBATTANTS",
+            Module::FinDeTour => "Fin de tour",
         }
     }
 
@@ -184,6 +187,7 @@ impl Module {
             Module::Boutique => (760.0, 600.0),
             Module::Cosmetiques => (720.0, 580.0),
             Module::OrdreCombattants => (220.0, 90.0),
+            Module::FinDeTour => (200.0, 110.0),
         }
     }
 }

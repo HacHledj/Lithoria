@@ -66,6 +66,8 @@ pub struct Partie {
     pub combat_termine: bool,
     /// Vrai quand le monstre a déjà joué son tour.
     pub monstre_a_joue: bool,
+    /// Vrai une fois la phase de placement terminée (bouton « Prêt »).
+    pub placement_termine: bool,
 }
 
 impl Partie {
@@ -131,6 +133,7 @@ impl Partie {
             message_seq: 0,
             combat_termine: false,
             monstre_a_joue: false,
+            placement_termine: false,
         }
     }
 
