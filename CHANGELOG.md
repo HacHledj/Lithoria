@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-28
+
+### Changed
+
+- Redimensionnement des modules : la taille minimale dépend maintenant du contenu de chaque module (par défaut ou contenu minimal), au lieu d'une valeur fixe de 120 px. Seule la Mini carte garde une taille minimale fixe de 10×10.
+
 ## [0.12.0] - 2026-12-28
 
 ### Added

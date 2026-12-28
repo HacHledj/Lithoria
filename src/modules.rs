@@ -267,6 +267,21 @@ impl ModuleHud {
         }
     }
 
+    /// Taille minimale du module selon son contenu (MiniCarte : 10×10).
+    pub fn taille_minimale(&self) -> (f32, f32) {
+        match self.module {
+            Module::MiniCarte => (10.0, 10.0),
+            Module::VieCaracteristiques => {
+                let e = self.taille_badges / 100.0;
+                (
+                    (99.0 * e + 4.0).max(10.0),
+                    (30.0 + 84.0 * e + 4.0).max(10.0),
+                )
+            }
+            _ => self.module.taille_par_defaut(),
+        }
+    }
+
     /// Rectangle du module : (x, y, largeur, hauteur).
     pub fn rect(&self) -> (f32, f32, f32, f32) {
         (self.position.0, self.position.1, self.taille.0, self.taille.1)
@@ -879,7 +894,7 @@ impl ModulesHud {
         let Some((module, poignee, (ix, iy, iw, ih))) = self.redimensionnement.clone() else {
             return;
         };
-        let min_taille = 120.0;
+        let (min_w, min_h) = self.get(module).taille_minimale();
         let mut x = ix;
         let mut y = iy;
         let mut w = iw;
@@ -888,52 +903,52 @@ impl ModulesHud {
         let bottom0 = iy + ih;
         match poignee {
             PoigneeRedimensionnement::Droite => {
-                w = (mx - x).max(min_taille).min((largeur_fenetre - x).max(min_taille));
+                w = (mx - x).max(min_w).min((largeur_fenetre - x).max(min_w));
             }
             PoigneeRedimensionnement::Gauche => {
-                let new_x = mx.min(right0 - min_taille);
+                let new_x = mx.min(right0 - min_w);
                 x = new_x.max(0.0);
-                w = (right0 - x).max(min_taille);
+                w = (right0 - x).max(min_w);
             }
             PoigneeRedimensionnement::Bas => {
-                h = (my - y).max(min_taille).min((hauteur_fenetre - y).max(min_taille));
+                h = (my - y).max(min_h).min((hauteur_fenetre - y).max(min_h));
             }
             PoigneeRedimensionnement::Haut => {
-                let new_y = my.min(bottom0 - min_taille);
+                let new_y = my.min(bottom0 - min_h);
                 y = new_y.max(0.0);
-                h = (bottom0 - y).max(min_taille);
+                h = (bottom0 - y).max(min_h);
             }
             PoigneeRedimensionnement::BasDroite => {
-                w = (mx - x).max(min_taille).min((largeur_fenetre - x).max(min_taille));
-                h = (my - y).max(min_taille).min((hauteur_fenetre - y).max(min_taille));
+                w = (mx - x).max(min_w).min((largeur_fenetre - x).max(min_w));
+                h = (my - y).max(min_h).min((hauteur_fenetre - y).max(min_h));
             }
             PoigneeRedimensionnement::BasGauche => {
-                let new_x = mx.min(right0 - min_taille);
+                let new_x = mx.min(right0 - min_w);
                 x = new_x.max(0.0);
-                w = (right0 - x).max(min_taille);
-                h = (my - y).max(min_taille).min((hauteur_fenetre - y).max(min_taille));
+                w = (right0 - x).max(min_w);
+                h = (my - y).max(min_h).min((hauteur_fenetre - y).max(min_h));
             }
             PoigneeRedimensionnement::HautDroite => {
-                w = (mx - x).max(min_taille).min((largeur_fenetre - x).max(min_taille));
-                let new_y = my.min(bottom0 - min_taille);
+                w = (mx - x).max(min_w).min((largeur_fenetre - x).max(min_w));
+                let new_y = my.min(bottom0 - min_h);
                 y = new_y.max(0.0);
-                h = (bottom0 - y).max(min_taille);
+                h = (bottom0 - y).max(min_h);
             }
             PoigneeRedimensionnement::HautGauche => {
-                let new_x = mx.min(right0 - min_taille);
+                let new_x = mx.min(right0 - min_w);
                 x = new_x.max(0.0);
-                w = (right0 - x).max(min_taille);
-                let new_y = my.min(bottom0 - min_taille);
+                w = (right0 - x).max(min_w);
+                let new_y = my.min(bottom0 - min_h);
                 y = new_y.max(0.0);
-                h = (bottom0 - y).max(min_taille);
+                h = (bottom0 - y).max(min_h);
             }
         }
         // Bornes fenêtre.
         if x + w > largeur_fenetre {
-            w = (largeur_fenetre - x).max(min_taille);
+            w = (largeur_fenetre - x).max(min_w);
         }
         if y + h > hauteur_fenetre {
-            h = (hauteur_fenetre - y).max(min_taille);
+            h = (hauteur_fenetre - y).max(min_h);
         }
         if x < 0.0 { x = 0.0; }
         if y < 0.0 { y = 0.0; }
