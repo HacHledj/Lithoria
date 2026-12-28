@@ -1377,9 +1377,9 @@ impl ApplicationHandler for App {
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.mouse_pos = (position.x as f32, position.y as f32);
-                // Détection du sort survolé (infobulle) dans la barre de sorts.
+                // Détection du sort survolé (infobulle) dans la barre de sorts (combat et exploration).
                 self.sort_survole = None;
-                if self.mode == Mode::Combat && !self.partie.combat_termine {
+                {
                     let etat = self.modules.get(Module::BarreSortsObjets);
                     if etat.visible {
                         let (x0, y0) = etat.position;
@@ -1994,9 +1994,16 @@ impl ApplicationHandler for App {
                     let micro_visible = self.modules.get(Module::MicroMenu).actif
                         && !self.mode_editeur && self.mode == Mode::Exploration;
                     self.modules.afficher(Module::MicroMenu, micro_visible);
-                    if micro_visible && !self.modules.get(Module::MicroMenu).positionnee {
+                    // Repositionne le micro menu s'il n'a jamais été placé ou s'il est hors écran.
+                    if micro_visible {
+                        let mm = self.modules.get(Module::MicroMenu);
                         let (sw, sh) = (m.size.width as f32, m.size.height as f32);
-                        self.modules.get_mut(Module::MicroMenu).placer_a_droite(sw, sh);
+                        let hors_ecran = mm.position.0 < 0.0 || mm.position.1 < 0.0
+                            || mm.position.0 + mm.taille.0 > sw || mm.position.1 + mm.taille.1 > sh;
+                        if !mm.positionnee || hors_ecran {
+                            self.modules.get_mut(Module::MicroMenu).positionnee = false;
+                            self.modules.get_mut(Module::MicroMenu).placer_a_droite(sw, sh);
+                        }
                     }
                     if self.modules.get(Module::VieCaracteristiques).visible
                         && !self.modules.get(Module::VieCaracteristiques).positionnee

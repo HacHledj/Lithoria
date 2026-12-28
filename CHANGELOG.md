@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.10] - 2026-12-28
+
+### Changed
+
+- Infobulle de sort active aussi hors combat (barre de sorts).
+- Le micro menu est repositionné automatiquement s'il se retrouve hors écran.
+
 ## [0.10.9] - 2026-12-28
 
 ### Changed
