@@ -230,7 +230,7 @@ impl Heros {
             .find(|c| c.nom == nom)
             .unwrap_or_else(classe_par_defaut);
         Heros {
-            nom: "Héro".to_string(),
+            nom: "Héros".to_string(),
             classe: classe.nom,
             niveau: 1,
             experience: 0,
@@ -387,12 +387,12 @@ impl Heros {
     pub fn charger(chemin: &str) -> Result<Heros, String> {
         let json = fs::read_to_string(chemin).map_err(|e| format!("Erreur de lecture : {}", e))?;
         let mut heros: Heros = serde_json::from_str(&json).map_err(|e| format!("Erreur de désérialisation : {}", e))?;
-        // Migration orthographique : ancienne valeur « Héros » -> « Héro ».
-        if heros.nom == "Héros" {
-            heros.nom = "Héro".to_string();
+        // Migration orthographique : ancienne valeur « Héro » -> « Héros ».
+        if heros.nom == "Héro" {
+            heros.nom = "Héros".to_string();
         }
-        if heros.classe == "Héros" {
-            heros.classe = "Héro".to_string();
+        if heros.classe == "Héro" {
+            heros.classe = "Héros".to_string();
         }
         Ok(heros)
     }

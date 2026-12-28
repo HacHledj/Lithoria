@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.41] - 2026-12-28
+
+### Added
+
+- Classe « Dev » dans `data/classes.json`, possédant tous les sorts créés (Boule de Feu, Blizzard).
+- Le héros de départ utilise la classe « Dev » si aucune sauvegarde n'existe.
+
+### Changed
+
+- Rétablissement de l'orthographe « Héros » (au lieu de « Héro ») dans les données, le code et la migration des sauvegardes.
+
 ## [0.17.40] - 2026-12-28
 
 ### Added
@@ -446,13 +457,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Titre de la fiche personnage « FICHE DU HÉRO » et migration des sauvegardes existantes (« Héros » -> « Héro ») pour le nom et la classe.
+- Titre de la fiche personnage « FICHE DU HÉROS » (orthographe corrigée).
 
 ## [0.10.0] - 2026-12-27
 
 ### Changed
 
-- Remplacement du nom de classe « Héros » par « Héro » (correction orthographique).
+- Conservation du nom de classe « Héros » (orthographe correcte).
 
 ### Added
 

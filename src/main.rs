@@ -3604,7 +3604,7 @@ fn main() {
     let carte = App::nouvelle_carte(&cartes_dispo, index_carte);
     let carte_chemin = if cartes_dispo.is_empty() { String::new() } else { cartes_dispo[0].clone() };
     let monstre_pos = Some(carte.position_spawn_monstre());
-    let heros = Heros::charger_ou_creer(CHEMIN_SAUVEGARDE);
+    let heros = Heros::charger(CHEMIN_SAUVEGARDE).unwrap_or_else(|_| Heros::avec_classe("Dev"));
     let objets = charger_objets();
     let partie = Partie::nouvelle();
     let mut modules = ModulesHud::nouveau();

@@ -1,6 +1,6 @@
 [
   {
-    "nom": "Héro",
+    "nom": "Héros",
     "pv_max": 100,
     "pa": 12,
     "pm": 6,
@@ -13,5 +13,20 @@
     "niveau": 20,
     "po": 1,
     "sorts": ["Boule de Feu"]
+  },
+  {
+    "nom": "Dev",
+    "pv_max": 100,
+    "pa": 12,
+    "pm": 6,
+    "force": 0,
+    "agilite": 0,
+    "intelligence": 0,
+    "chance": 0,
+    "vitalite": 0,
+    "sagesse": 0,
+    "niveau": 20,
+    "po": 1,
+    "sorts": ["Boule de Feu", "Blizzard"]
   }
 ]
