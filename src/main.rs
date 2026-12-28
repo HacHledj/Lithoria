@@ -3288,6 +3288,12 @@ fn main() {
             }
         }
     }
+    // Valeurs par défaut pour les slots 1 à 9.
+    for i in 0..9usize {
+        if options_raccourcis[i].trim().is_empty() {
+            options_raccourcis[i] = (i + 1).to_string();
+        }
+    }
     // Valeurs par défaut pour les slots 10, 11 et 12.
     if options_raccourcis[9].trim().is_empty() { options_raccourcis[9] = "0".to_string(); }
     if options_raccourcis[10].trim().is_empty() { options_raccourcis[10] = ")".to_string(); }

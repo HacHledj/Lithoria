@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.18] - 2026-12-28
+
+### Changed
+
+- Valeurs par défaut des touches de raccourci pour les emplacements 1 à 9 dans les Options (1 à 9).
+
 ## [0.17.17] - 2026-12-28
 
 ### Changed
