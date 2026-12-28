@@ -490,7 +490,7 @@ impl Moteur3D {
 
     /// Rend une frame : grille + joueur + monstre + cubes extra + cases
     /// surbrillées (déplacement atteignable) + interface.
-    pub fn rendre_frame(&mut self, cases: &[(i32, i32, TypeCase)], joueur: (f32, f32), monstre: Option<(f32, f32)>, extra: &[(f32, f32, [f32; 3])], surbrillance: &[(i32, i32)], couleur_surbrillance: [f32; 3], surbrillance2: &[(i32, i32)], couleur_surbrillance2: [f32; 3], sorties: &[(i32, i32)]) {
+    pub fn rendre_frame(&mut self, cases: &[(i32, i32, TypeCase)], joueur: (f32, f32), monstre: Option<(f32, f32)>, extra: &[(f32, f32, [f32; 3])], surbrillance: &[(i32, i32)], couleur_surbrillance: [f32; 3], surbrillance2: &[(i32, i32)], couleur_surbrillance2: [f32; 3], survol: &[(i32, i32)], couleur_survol: [f32; 3], sorties: &[(i32, i32)]) {
         self.cube_uniform_cursor = 0;
         let output = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t) => t,
@@ -525,6 +525,11 @@ impl Moteur3D {
         }
         for (sx, sz) in surbrillance2 {
             self.dessiner_cube(&mut encoder, &texture_view, vp, Vec3::new(*sx as f32, 0.12, *sz as f32), Vec3::new(0.82, 0.06, 0.82), couleur_surbrillance2);
+        }
+        // Case survolée par la souris (destination PM / cible de sort) : tuile
+        // légèrement surélevée pour se distinguer des autres cases.
+        for (sx, sz) in survol {
+            self.dessiner_cube(&mut encoder, &texture_view, vp, Vec3::new(*sx as f32, 0.14, *sz as f32), Vec3::new(0.82, 0.06, 0.82), couleur_survol);
         }
         // Sorties de carte : tuile plate cyan.
         for (sx, sz) in sorties {

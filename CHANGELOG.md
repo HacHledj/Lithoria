@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.4] - 2026-12-28
+
+### Added
+
+- Surbrillance de la case survolée par la souris en combat : vert pour les cases accessibles en PM, orange pour la case cible d'un sort sélectionné, bleu en phase de placement.
+
+### Removed
+
+- Possibilité d'annuler un combat : la touche Échap ne permet plus de quitter la phase de placement ; un combat engagé doit être mené jusqu'à son terme.
+
 ## [0.17.3] - 2026-12-28
 
 ### Changed
