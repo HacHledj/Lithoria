@@ -3075,11 +3075,19 @@ fn main() {
     }
     // Chargement des emplacements de la barre de sorts.
     let mut barre_sorts: [Option<String>; 12] = [const { None }; 12];
+    let mut barre_sorts_charge = false;
     if let Ok(contenu) = std::fs::read_to_string("barre_sorts.json") {
         if let Ok(vals) = serde_json::from_str::<Vec<Option<String>>>(&contenu) {
             for (i, v) in vals.into_iter().enumerate().take(12) {
                 barre_sorts[i] = v;
             }
+            barre_sorts_charge = true;
+        }
+    }
+    if !barre_sorts_charge {
+        // Par défaut : remplir avec les premiers sorts du héros.
+        for (i, s) in heros.sorts.iter().take(12).enumerate() {
+            barre_sorts[i] = Some(s.clone());
         }
     }
     if let Ok(contenu) = std::fs::read_to_string("preferences.json") {

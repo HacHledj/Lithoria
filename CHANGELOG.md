@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.9] - 2026-12-28
+
+### Fixed
+
+- Remplissage par défaut de la barre de sorts avec les premiers sorts du héros si aucun fichier `barre_sorts.json` n'existe.
+
 ## [0.17.8] - 2026-12-28
 
 ### Added
