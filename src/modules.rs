@@ -770,11 +770,13 @@ impl ModulesHud {
         }
         let on_left = (mx - x).abs() <= m;
         let on_right = (mx - (x + w)).abs() <= m;
-        let on_top = (my - y).abs() <= m;
+        // Bord haut : uniquement au-dessus du module. La bande intérieure
+        // appartient à la barre de titre (glissement), sinon un liseré sous
+        // la barre réduite (7 px) restait en mode redimensionnement.
+        let on_top = my <= y && y - my <= m;
         let on_bottom = (my - (y + h)).abs() <= m;
-        // Barre de titre réduite : l'intérieur de la barre reste une zone de
-        // glissement. Le redimensionnement ne s'active que sur les bords.
-        if module.barre_reduite && my >= y && my <= y + module.hauteur_barre()
+        // L'intérieur de la barre de titre reste une zone de glissement.
+        if my >= y && my <= y + module.hauteur_barre()
             && mx > x + m && mx < x + w - m
         {
             return None;
@@ -1243,6 +1245,18 @@ mod tests {
         assert!(hud.commencer_redimensionnement(cx, cy).is_none());
         assert!(hud.commencer_glissement(cx, cy));
         hud.fin_glissement();
+        // Le liseré juste sous la barre réduite (y+7 à y+8) ne redimensionne pas.
+        assert_eq!(hud.poignee_sous(cx, y + 7.5), None);
+        assert_eq!(hud.poignee_sous(cx, y + 7.0), None);
+        assert!(hud.commencer_redimensionnement(cx, y + 7.5).is_none());
+        // Le bord haut extérieur reste une poignée.
+        assert_eq!(hud.poignee_sous(x - 2.0, y - 2.0), Some(PoigneeRedimensionnement::HautGauche));
+        assert_eq!(hud.poignee_sous(cx, y - 2.0), Some(PoigneeRedimensionnement::Haut));
+        // Barre de titre normale : le haut de la barre glisse, ne redimensionne pas.
+        hud.get_mut(Module::VieCaracteristiques).barre_reduite = false;
+        assert_eq!(hud.poignee_sous(cx, y + 4.0), None);
+        assert_eq!(hud.poignee_sous(cx, y - 2.0), Some(PoigneeRedimensionnement::Haut));
+        hud.get_mut(Module::VieCaracteristiques).barre_reduite = true;
         // Le bord gauche reste une poignée de redimensionnement.
         assert_eq!(hud.poignee_sous(x - 2.0, y + 20.0), Some(PoigneeRedimensionnement::Gauche));
         // Le bouton d'options rétrécit avec la barre réduite.
