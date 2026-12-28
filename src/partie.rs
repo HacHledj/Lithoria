@@ -66,6 +66,10 @@ pub struct Partie {
     pub combat_termine: bool,
     /// Vrai quand le monstre a déjà joué son tour.
     pub monstre_a_joue: bool,
+    /// Position de départ du héros lors de l'entrée en combat (phase de placement).
+    pub pos_heros_depart: Position,
+    /// Position de départ du monstre lors de l'entrée en combat (phase de placement).
+    pub pos_monstre_depart: Position,
     /// Vrai une fois la phase de placement terminée (bouton « Prêt »).
     pub placement_termine: bool,
 }
@@ -117,6 +121,8 @@ impl Partie {
             etat_monstre,
             pos_heros: Position::nouveau(0, 0),
             pos_monstre: Position::nouveau(3, 3),
+            pos_heros_depart: Position::nouveau(0, 0),
+            pos_monstre_depart: Position::nouveau(3, 3),
             pv_heros: stats.pv_max,
             pv_monstre: monstre.pv_max,
             resistance_monstre: monstre.resistance,
@@ -208,6 +214,86 @@ impl Partie {
             return Vec::new();
         }
         cases_atteignables_avec_obstacles(carte, &self.pos_heros, self.etat.pm_restants, &Contexte::Combat, &[self.pos_monstre])
+    }
+
+    /// Cases où le héros peut se placer pendant la phase de placement : cellules
+    /// pratiques à distance de Chebyshev <= 2 de sa position de départ, hors
+    /// monstre.
+    pub fn cases_de_placement_heros(&self, carte: &Grille) -> Vec<Position> {
+        if self.placement_termine {
+            return Vec::new();
+        }
+        let mut cases = Vec::new();
+        for y in 0..carte.hauteur as i32 {
+            for x in 0..carte.largeur as i32 {
+                let p = Position::nouveau(x, y);
+                if p == self.pos_monstre {
+                    continue;
+                }
+                if self.pos_heros_depart.distance_chebyshev(&p) > 2 {
+                    continue;
+                }
+                if let Some(t) = carte.case(&p) {
+                    if t.est_praticable_dans(&Contexte::Combat) {
+                        cases.push(p);
+                    }
+                }
+            }
+        }
+        cases
+    }
+
+    /// Place le héros sur `cible` pendant la phase de placement, sans coût en
+    /// PM. Retourne vrai si le placement a été accepté.
+    pub fn placer_heros(&mut self, carte: &Grille, cible: &Position) -> bool {
+        if self.placement_termine {
+            return false;
+        }
+        if !self.cases_de_placement_heros(carte).contains(cible) {
+            return false;
+        }
+        self.pos_heros = *cible;
+        self.chemin.clear();
+        true
+    }
+
+    /// Place le monstre sur une case de sa zone de placement (première case
+    /// disponible), simulant le placement par l'IA. Sans effet si la phase est
+    /// terminée.
+    pub fn placer_monstre_placement(&mut self, carte: &Grille) {
+        if self.placement_termine {
+            return;
+        }
+        if let Some(c) = self.cases_de_placement_monstre(carte).into_iter().next() {
+            self.pos_monstre = c;
+        }
+    }
+
+    /// Cases de placement du monstre pendant la phase de placement : cellules
+    /// pratiques à distance de Chebyshev <= 2 de sa position de départ, hors
+    /// héros.
+    pub fn cases_de_placement_monstre(&self, carte: &Grille) -> Vec<Position> {
+        if self.placement_termine {
+            return Vec::new();
+        }
+        let mut cases = Vec::new();
+        for y in 0..carte.hauteur as i32 {
+            for x in 0..carte.largeur as i32 {
+                let p = Position::nouveau(x, y);
+                if p == self.pos_heros {
+                    continue;
+                }
+                if self.pos_monstre_depart.distance_chebyshev(&p) > 2 {
+                    continue;
+                }
+                if let Some(t) = carte.case(&p) {
+                    if t.est_praticable_dans(&Contexte::Combat) {
+                        cases.push(p);
+                    }
+                }
+            }
+        }
+        cases
     }
 
     /// Cases valides pour lancer le sort courant (portée + cases praticables).
@@ -415,6 +501,8 @@ impl Partie {
         *self = Self::avec_heros(heros);
         self.pos_heros = pos_heros;
         self.pos_monstre = pos_monstre;
+        self.pos_heros_depart = pos_heros;
+        self.pos_monstre_depart = pos_monstre;
     }
 }
 

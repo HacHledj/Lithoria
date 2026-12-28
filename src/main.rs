@@ -162,6 +162,9 @@ struct App {
     options_ouvert: bool,
     // Glissement en cours du curseur « Taille badges » du module Vie.
     curseur_taille_badges_actif: bool,
+    // Compte à rebours de la phase de placement (en secondes).
+    placement_timer: f32,
+    placement_timer_actif: bool,
 }
 
 impl App {
@@ -260,7 +263,11 @@ impl App {
             } else if self.panneau_ouvert() {
                 format!("Lithoria 3D | {}", self.message_panneau)
             } else if self.mode == Mode::Combat {
-                format!("Lithoria 3D | {}", self.partie.message)
+                if !self.partie.placement_termine && self.placement_timer_actif {
+                    format!("Lithoria 3D | Placement: {:.0}s | {}", self.placement_timer, self.partie.message)
+                } else {
+                    format!("Lithoria 3D | {}", self.partie.message)
+                }
             } else {
                 format!("Lithoria 3D | {}", self.message_jeu)
             };
@@ -396,6 +403,19 @@ impl App {
             }
             self.chat_dernier_seq = self.partie.message_seq;
         }
+        // Compte à rebours de la phase de placement.
+        if self.mode == Mode::Combat && !self.partie.combat_termine && !self.partie.placement_termine && self.placement_timer_actif {
+            self.placement_timer -= dt;
+            if self.placement_timer <= 0.0 {
+                self.placement_timer = 0.0;
+                self.partie.placement_termine = true;
+                self.partie.set_message("Temps écoulé : le combat commence.".to_string());
+            }
+        }
+        // Réinitialise le timer à l'entrée d'un nouveau combat.
+        if self.mode != Mode::Combat {
+            self.placement_timer = 30.0;
+        }
         // Garde la sauvegarde du joueur à jour pendant son tour, pour que le
         // module Vie (et tout débuff) reflète les PA/PM consommés.
         if self.mode == Mode::Combat && self.partie.etat.est_tour_joueur() {
@@ -478,6 +498,8 @@ impl App {
                         if let Some(mp) = self.monstre_pos {
                             if self.pos_joueur.distance_chebyshev(&mp) <= 1 {
                                 self.partie.demarrer_combat(&self.heros, self.pos_joueur, mp);
+                                self.partie.placer_monstre_placement(&self.carte);
+                                self.placement_timer = 30.0;
                                 self.mode = Mode::Combat;
                                 self.anim_en_cours = false;
                                 self.progression_anim = 0.0;
@@ -1107,6 +1129,17 @@ impl ApplicationHandler for App {
                         if let Some(c) = self.client.as_mut() { c.quitter(); }
                         self.client = None; self.mode = Mode::Exploration; self.message_jeu = "Multijoueur quitté.".to_string(); self.mettre_a_jour_titre(); return;
                     }
+                    if self.mode == Mode::Combat && !self.partie.combat_termine && !self.partie.placement_termine {
+                        // Annule la phase de placement : retour à l'exploration.
+                        self.pos_joueur = self.partie.pos_heros;
+                        self.monstre_pos = Some(self.partie.pos_monstre);
+                        self.hero_visuel = (self.pos_joueur.x as f32, self.pos_joueur.y as f32);
+                        self.monstre_visuel = (self.partie.pos_monstre.x as f32, self.partie.pos_monstre.y as f32);
+                        self.mode = Mode::Exploration;
+                        self.message_jeu = "Combat annulé.".to_string();
+                        self.mettre_a_jour_titre();
+                        return;
+                    }
                 }
                 if code == KeyCode::ControlLeft || code == KeyCode::ControlRight { /* handled */ }
 
@@ -1265,6 +1298,8 @@ impl ApplicationHandler for App {
                                     if let Some(mp) = self.monstre_pos {
                                         if self.pos_joueur.distance_chebyshev(&mp) <= 1 {
                                             self.partie.demarrer_combat(&self.heros, self.pos_joueur, mp);
+                                            self.partie.placer_monstre_placement(&self.carte);
+                                            self.placement_timer = 30.0;
                                             self.mode = Mode::Combat;
                                             self.monstre_attente = 0.0; self.combat_retourne = false;
                                             self.message_jeu = "Combat !".to_string();
@@ -1712,6 +1747,23 @@ impl ApplicationHandler for App {
                             self.mettre_a_jour_titre();
                             return;
                         }
+                        // Bouton « Annuler » pendant la phase de placement.
+                        if !self.partie.placement_termine {
+                            let cbx = bx;
+                            let cby = by + bh + 6.0;
+                            let cbw = bw;
+                            let cbh = 28.0;
+                            if mx >= cbx && mx <= cbx + cbw && my >= cby && my <= cby + cbh {
+                                self.pos_joueur = self.partie.pos_heros;
+                                self.monstre_pos = Some(self.partie.pos_monstre);
+                                self.hero_visuel = (self.pos_joueur.x as f32, self.pos_joueur.y as f32);
+                                self.monstre_visuel = (self.partie.pos_monstre.x as f32, self.partie.pos_monstre.y as f32);
+                                self.mode = Mode::Exploration;
+                                self.message_jeu = "Combat annulé.".to_string();
+                                self.mettre_a_jour_titre();
+                                return;
+                            }
+                        }
                     }
 
                     // Micro menu : boutons, meme si un panneau est ouvert.
@@ -1915,6 +1967,16 @@ impl ApplicationHandler for App {
                                                 self.message_jeu = format!("Déplacement vers ({}, {}).", pos.x, pos.y);
                                             }
                                         }
+                                    }
+                                }
+                            } else if self.mode == Mode::Combat && !self.partie.combat_termine && !self.partie.placement_termine {
+                                // Phase de placement : repositionnement du héros sans coût.
+                                if matches!(button, winit::event::MouseButton::Left) {
+                                    if self.partie.placer_heros(&self.carte, &pos) {
+                                        self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
+                                        self.partie.set_message("Position de départ mise à jour.".to_string());
+                                    } else {
+                                        self.partie.set_message("Case de placement invalide.".to_string());
                                     }
                                 }
                             } else if self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.placement_termine {
@@ -2345,8 +2407,13 @@ impl ApplicationHandler for App {
                                 let x = x0 + 12.0;
                                 let mut y = y0 + 42.0;
                                 let tour = self.partie.etat.num_tour;
-                                m.ui_text(x, y, &format!("Tour {}", tour), 14.0, [1.0, 1.0, 1.0, 1.0]);
-                                y += 22.0;
+                                if !self.partie.placement_termine {
+                                    m.ui_text(x, y, "Phase de placement", 14.0, [1.0, 0.85, 0.3, 1.0]);
+                                    y += 22.0;
+                                } else {
+                                    m.ui_text(x, y, &format!("Tour {}", tour), 14.0, [1.0, 1.0, 1.0, 1.0]);
+                                    y += 22.0;
+                                }
                                 let joueur_actif = self.partie.etat.est_tour_joueur();
                                 let c_joueur = if joueur_actif { [1.0, 1.0, 1.0, 1.0] } else { [0.55, 0.55, 0.55, 1.0] };
                                 let c_monstre = if joueur_actif { [0.55, 0.55, 0.55, 1.0] } else { [1.0, 1.0, 1.0, 1.0] };
@@ -2365,6 +2432,15 @@ impl ApplicationHandler for App {
                                 m.ui_rect(bx, by, bw, bh, [0.2, 0.45, 0.25, 0.95]);
                                 let ty = by + m.ui_decalage_vertical(14.0, bh);
                                 m.ui_text(bx + 8.0, ty, label, 14.0, [1.0, 1.0, 1.0, 1.0]);
+                                if !self.partie.placement_termine {
+                                    let cbx = bx;
+                                    let cby = by + bh + 6.0;
+                                    let cbw = bw;
+                                    let cbh = 28.0;
+                                    m.ui_rect(cbx, cby, cbw, cbh, [0.45, 0.18, 0.18, 0.95]);
+                                    let cty = cby + m.ui_decalage_vertical(14.0, cbh);
+                                    m.ui_text(cbx + 8.0, cty, "Annuler", 14.0, [1.0, 1.0, 1.0, 1.0]);
+                                }
                             }
                             Module::Quetes => {
                                 let (x0, y0) = etat.position;
@@ -2521,7 +2597,18 @@ impl ApplicationHandler for App {
                     // Surbrillance des cases atteignables en combat.
                     let mut surbrillance: Vec<(i32, i32)> = Vec::new();
                     let mut couleur_surbrillance = [0.30, 0.62, 0.16];
-                    if self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.placement_termine && self.partie.etat.est_tour_joueur() {
+                    let mut surbrillance2: Vec<(i32, i32)> = Vec::new();
+                    let mut couleur_surbrillance2 = [0.90, 0.20, 0.20];
+                    if self.mode == Mode::Combat && !self.partie.combat_termine && !self.partie.placement_termine {
+                        for p in self.partie.cases_de_placement_heros(&self.carte) {
+                            surbrillance.push((p.x, (h - 1) - p.y));
+                        }
+                        couleur_surbrillance = [0.20, 0.40, 0.90];
+                        for p in self.partie.cases_de_placement_monstre(&self.carte) {
+                            surbrillance2.push((p.x, (h - 1) - p.y));
+                        }
+                        couleur_surbrillance2 = [0.90, 0.20, 0.20];
+                    } else if self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.placement_termine && self.partie.etat.est_tour_joueur() {
                         if self.sort_selectionne {
                             for p in self.partie.cases_de_sort(&self.carte) {
                                 surbrillance.push((p.x, (h - 1) - p.y));
@@ -2536,7 +2623,7 @@ impl ApplicationHandler for App {
                     }
                     // Sorties de la carte courante.
                     let sorties: Vec<(i32, i32)> = self.carte.sorties.iter().map(|s| (s.x, (h - 1) - s.y)).collect();
-                    m.rendre_frame(&cases, joueur_render, monstre_render, &extra, &surbrillance, couleur_surbrillance, &sorties);
+                    m.rendre_frame(&cases, joueur_render, monstre_render, &extra, &surbrillance, couleur_surbrillance, &surbrillance2, couleur_surbrillance2, &sorties);
                 }
 
                 if let Some(w) = self.window.as_ref() { w.request_redraw(); }
@@ -2594,6 +2681,8 @@ fn main() {
         menu_principal_ouvert: false,
         options_ouvert: false,
         curseur_taille_badges_actif: false,
+        placement_timer: 30.0,
+        placement_timer_actif: true,
     };
     event_loop.run_app(&mut app).unwrap();
 }

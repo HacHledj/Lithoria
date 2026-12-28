@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-28
+
+### Added
+
+- Repositionnement du héros pendant la phase de placement (clic sur une case de la zone de départ, sans coût en PM).
+- Zones de placement visibles : bleu pour le héros, rouge pour le monstre.
+- Placement du monstre par l'IA dans sa zone de départ (aperçu avant « Prêt »).
+- Annulation de la phase de placement (bouton « Annuler » ou Échap) : retour à l'exploration.
+- Affichage de l'ordre des combattants pendant la phase de placement.
+- Compte à rebours optionnel de la phase de placement (30 s par défaut).
+
 ## [0.16.0] - 2026-12-28
 
 ### Added

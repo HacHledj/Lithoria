@@ -490,7 +490,7 @@ impl Moteur3D {
 
     /// Rend une frame : grille + joueur + monstre + cubes extra + cases
     /// surbrillées (déplacement atteignable) + interface.
-    pub fn rendre_frame(&mut self, cases: &[(i32, i32, TypeCase)], joueur: (f32, f32), monstre: Option<(f32, f32)>, extra: &[(f32, f32, [f32; 3])], surbrillance: &[(i32, i32)], couleur_surbrillance: [f32; 3], sorties: &[(i32, i32)]) {
+    pub fn rendre_frame(&mut self, cases: &[(i32, i32, TypeCase)], joueur: (f32, f32), monstre: Option<(f32, f32)>, extra: &[(f32, f32, [f32; 3])], surbrillance: &[(i32, i32)], couleur_surbrillance: [f32; 3], surbrillance2: &[(i32, i32)], couleur_surbrillance2: [f32; 3], sorties: &[(i32, i32)]) {
         self.cube_uniform_cursor = 0;
         let output = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t) => t,
@@ -522,6 +522,9 @@ impl Moteur3D {
         // Surbrillance des cases atteignables (combat) : tuile plate colorée.
         for (sx, sz) in surbrillance {
             self.dessiner_cube(&mut encoder, &texture_view, vp, Vec3::new(*sx as f32, 0.12, *sz as f32), Vec3::new(0.82, 0.06, 0.82), couleur_surbrillance);
+        }
+        for (sx, sz) in surbrillance2 {
+            self.dessiner_cube(&mut encoder, &texture_view, vp, Vec3::new(*sx as f32, 0.12, *sz as f32), Vec3::new(0.82, 0.06, 0.82), couleur_surbrillance2);
         }
         // Sorties de carte : tuile plate cyan.
         for (sx, sz) in sorties {
