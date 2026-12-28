@@ -2704,20 +2704,21 @@ impl ApplicationHandler for App {
                             }
                             Module::JaugesExperiences => {
                                 let (x0, y0) = etat.position;
-                                let x = x0 + 12.0;
-                                let y = y0 + etat.hauteur_barre() + 12.0;
                                 let req = Heros::experience_requise(self.heros.niveau).max(1);
                                 let ratio = (self.heros.experience as f32 / req as f32).clamp(0.0, 1.0);
-                                let bar_w = etat.taille.0 - 72.0;
+                                let texte_niv = format!("NIV. {}", self.heros.niveau);
+                                let niv_w = m.ui_text_largeur(&texte_niv, 12.0);
+                                let x = x0 + 8.0;
+                                let y = y0 + etat.hauteur_barre() + 12.0;
+                                let bar_w = (etat.taille.0 - 8.0 - 6.0 - niv_w - 8.0).max(40.0);
                                 let bar_h = 12.0;
                                 m.ui_rect(x, y, bar_w, bar_h, [0.15, 0.15, 0.2, 0.95]);
                                 m.ui_rect(x, y, bar_w * ratio, bar_h, [0.7059, 0.3373, 0.9216, 0.95]);
                                 let texte_exp = format!("{} / {}", self.heros.experience, req);
                                 let decalage = m.ui_decalage_vertical(11.0, bar_h);
                                 m.ui_text_centre(x + bar_w / 2.0, y + decalage, &texte_exp, 11.0, [1.0, 1.0, 1.0, 0.95]);
-                                let texte_niv = format!("NIV. {}", self.heros.niveau);
                                 m.ui_text(x + bar_w + 6.0, y + m.ui_decalage_vertical(12.0, bar_h), &texte_niv, 12.0, [1.0, 1.0, 1.0, 1.0]);
-                                etat.enregistrer_min_contenu(300.0, 24.0);
+                                etat.enregistrer_min_contenu(8.0 + 40.0 + 6.0 + niv_w + 8.0, 24.0);
                             }
                             Module::Sorts => {
                                 App::dessiner_panneau_sorts(m, etat, &self.heros, &self.message_panneau);
@@ -2757,7 +2758,7 @@ impl ApplicationHandler for App {
                                     m.ui_rect(cx, cy, cell, cell, [0.15, 0.15, 0.3, 0.9]);
                                     m.ui_text(cx + 6.0, cy + 22.0, e, 11.0, [1.0, 1.0, 1.0, 1.0]);
                                 }
-                                etat.enregistrer_min_contenu(220.0, 132.0);
+                                etat.enregistrer_min_contenu(200.0, 132.0);
                             }
                             Module::Chat => {
                                 let (x0, y0) = etat.position;
@@ -2853,7 +2854,7 @@ impl ApplicationHandler for App {
                                 if self.heros.sorts.is_empty() {
                                     m.ui_text(x0 + 12.0, y0 + 44.0, "(aucun sort)", 12.0, [0.6, 0.6, 0.6, 1.0]);
                                 }
-                                etat.enregistrer_min_contenu(420.0, 36.0);
+                                etat.enregistrer_min_contenu(412.0, 36.0);
                                 // Infobulle au survol d'un sort.
                                 if let Some(idx) = self.sort_survole {
                                     if idx < 12 {
