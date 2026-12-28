@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.31] - 2026-12-28
+
+### Fixed
+
+- Le module Emotes conserve sa position déplacée par l'utilisateur (ne se recolle plus à droite du Chat après déplacement ou réouverture) ; le double-clic sur sa barre de titre le replace bien à droite du Chat.
+
 ## [0.17.30] - 2026-12-28
 
 ### Changed

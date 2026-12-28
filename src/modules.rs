@@ -762,6 +762,7 @@ impl ModulesHud {
             self.modules[i].position = (x, y);
             if (x, y) != ancien {
                 self.modules[i].deplace = true;
+                self.modules[i].positionnee = true;
             }
             if magnetisme {
                 // Candidats d'aimantation : bords de la fenêtre et bords/centres des autres modules.

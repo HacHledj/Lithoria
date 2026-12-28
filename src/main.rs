@@ -2142,6 +2142,12 @@ impl ApplicationHandler for App {
                                     } else {
                                         None
                                     };
+                                    let chat_info = if module == Module::Emotes {
+                                        let c = self.modules.get(Module::Chat);
+                                        Some((c.position, c.taille))
+                                    } else {
+                                        None
+                                    };
                                     let etat = self.modules.get_mut(module);
                                     match module {
                                         Module::MicroMenu => etat.placer_a_droite(sw, sh),
@@ -2149,6 +2155,10 @@ impl ApplicationHandler for App {
                                         Module::BarreSortsObjets => {
                                             let (vp, vt) = vie_info.unwrap();
                                             etat.placer_a_droite_de(vp, vt, sw, sh);
+                                        }
+                                        Module::Emotes => {
+                                            let (cp, ct) = chat_info.unwrap();
+                                            etat.placer_a_droite_de(cp, ct, sw, sh);
                                         }
                                         Module::MiniCarte => etat.placer_en_bas_droite(sw, sh),
                                         Module::Chat => etat.placer_en_bas_gauche(sw, sh),
@@ -2668,6 +2678,7 @@ impl ApplicationHandler for App {
                         self.modules.get_mut(Module::Chat).placer_en_bas_gauche(sw, sh);
                     }
                     if self.modules.get(Module::Emotes).visible
+                        && !self.modules.get(Module::Emotes).deplace
                         && !self.modules.get(Module::Emotes).positionnee
                     {
                         let (sw, sh) = (m.size.width as f32, m.size.height as f32);
