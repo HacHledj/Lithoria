@@ -142,7 +142,6 @@ struct App {
     chat_notif: [u32; 4],
     mode: Mode,
     monstre_attente: f32,
-    retour_attente: f32,
     combat_retourne: bool,
     // Multijoueur.
     client: Option<ClientReseau>,
@@ -248,7 +247,6 @@ impl App {
         self.monstre_anim_en_cours = false;
         self.monstre_nouvelle_pos = None;
         self.monstre_attente = 0.0;
-        self.retour_attente = 0.0;
         self.combat_retourne = false;
         self.message_jeu = "Tu as été vaincu... Retour au point de départ.".to_string();
     }
@@ -444,9 +442,8 @@ impl App {
                 }
             }
         }
-        if self.mode == Mode::Combat && self.partie.combat_termine && !self.combat_retourne {
-            self.retour_attente += dt;
-            if self.retour_attente >= 2.0 { self.combat_retourne = true; }
+        if self.mode == Mode::Combat && self.partie.combat_termine {
+            self.combat_retourne = true;
         }
         const VITESSE: f32 = 4.0;
         match self.mode {
@@ -1255,7 +1252,7 @@ impl ApplicationHandler for App {
                                         if self.pos_joueur.distance_chebyshev(&mp) <= 1 {
                                             self.partie.demarrer_combat(&self.heros, self.pos_joueur, mp);
                                             self.mode = Mode::Combat;
-                                            self.monstre_attente = 0.0; self.retour_attente = 0.0; self.combat_retourne = false;
+                                            self.monstre_attente = 0.0; self.combat_retourne = false;
                                             self.message_jeu = "Combat !".to_string();
                                         }
                                     }
@@ -1966,7 +1963,7 @@ impl ApplicationHandler for App {
                     } else {
                         self.retour_spawn_apres_mort();
                     }
-                    self.combat_retourne = false; self.retour_attente = 0.0;
+                    self.combat_retourne = false;
                 }
 
                 // Queue UI
@@ -2458,7 +2455,7 @@ fn main() {
         chat_notif: [0; 4],
         sort_selectionne: false,
         mode: Mode::Exploration,
-        monstre_attente: 0.0, retour_attente: 0.0, combat_retourne: false,
+        monstre_attente: 0.0, combat_retourne: false,
         client: None,
         dernier_instant: None, mouse_pos: (0.0, 0.0), zoom_camera: 1.0,
         dernier_clic_titre: None,

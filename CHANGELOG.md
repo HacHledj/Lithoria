@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.13] - 2026-12-28
+
+### Changed
+
+- Fin de combat : retour immédiat en exploration (suppression de l'attente automatique de 2 secondes).
+- Le bouton « ... » du module garde sa taille quand la barre de titre est réduite.
+
+### Fixed
+
+- Barre de titre réduite : le clic et le curseur de redimensionnement ne bloquent plus le déplacement du module ; le redimensionnement ne s'active que sur les bords.
+
 ## [0.10.12] - 2026-12-28
 
 ### Changed

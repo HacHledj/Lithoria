@@ -406,8 +406,8 @@ impl ModuleHud {
         } else {
             x + w - 32.0
         };
-        let (by, bh) = if self.barre_reduite { (y, 7.0) } else { (y + 3.0, 24.0) };
-        Bouton::nouveau(bx, by, 24.0, bh, "...")
+        // Le bouton garde sa taille même quand la barre de titre est réduite.
+        Bouton::nouveau(bx, y + 3.0, 24.0, 24.0, "...")
     }
 
     /// Options disponibles pour ce module.
@@ -764,6 +764,13 @@ impl ModulesHud {
         let on_right = (mx - (x + w)).abs() <= m;
         let on_top = (my - y).abs() <= m;
         let on_bottom = (my - (y + h)).abs() <= m;
+        // Barre de titre réduite : l'intérieur de la barre reste une zone de
+        // glissement. Le redimensionnement ne s'active que sur les bords.
+        if module.barre_reduite && my >= y && my <= y + module.hauteur_barre()
+            && mx > x + m && mx < x + w - m
+        {
+            return None;
+        }
         if on_top && on_left {
             Some(PoigneeRedimensionnement::HautGauche)
         } else if on_top && on_right {
@@ -1211,5 +1218,27 @@ mod tests {
         }
         // Le micro menu n'a pas de croix de fermeture.
         assert!(hud.get(Module::MicroMenu).bouton_fermer().is_none());
+    }
+
+    #[test]
+    fn barre_reduite_glisse_au_lieu_de_redimensionner() {
+        let mut hud = ModulesHud::nouveau();
+        hud.afficher(Module::MicroMenu, false);
+        hud.afficher(Module::MiniCarte, false);
+        hud.afficher(Module::Chat, false);
+        let (x, y, w, _) = hud.get(Module::VieCaracteristiques).rect();
+        hud.get_mut(Module::VieCaracteristiques).barre_reduite = true;
+        let cx = x + w / 2.0;
+        let cy = y + 3.0;
+        // Le milieu de la barre réduite sert au glissement.
+        assert_eq!(hud.poignee_sous(cx, cy), None);
+        assert!(hud.commencer_redimensionnement(cx, cy).is_none());
+        assert!(hud.commencer_glissement(cx, cy));
+        hud.fin_glissement();
+        // Le bord gauche reste une poignée de redimensionnement.
+        assert_eq!(hud.poignee_sous(x - 2.0, y + 20.0), Some(PoigneeRedimensionnement::Gauche));
+        // Le bouton d'options garde sa taille.
+        let b = hud.get(Module::VieCaracteristiques).bouton_options();
+        assert_eq!(b.rect.3, 24.0);
     }
 }
