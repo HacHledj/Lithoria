@@ -1899,6 +1899,23 @@ impl ApplicationHandler for App {
                             }
                             cy += 30.0;
                             let ouvert = if self.options_onglet == 0 { self.options_cat_general[idx] } else { self.options_cat_raccourcis[idx] };
+                            if ouvert && self.options_onglet == 1 && *c == "Combat" {
+                                // Champ Fin de tour.
+                                {
+                                    let fx = px + 200.0;
+                                    let fy = cy;
+                                    let fw = pw - 216.0;
+                                    let fh = 24.0;
+                                    if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
+                                        self.options_raccourci_actif = Some(13);
+                                        self.options_texte_raccourci = self.options_raccourci_fin_de_tour.clone();
+                                        self.options_raccourci_nouveau = true;
+                                        return;
+                                    }
+                                    cy += 28.0;
+                                }
+                                cy += 6.0;
+                            }
                             if ouvert && self.options_onglet == 1 && *c == "Barre de raccourcis rapide" {
                                 for i in 0..12usize {
                                     let fx = px + 200.0;
@@ -1922,20 +1939,6 @@ impl ApplicationHandler for App {
                                     if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
                                         self.options_raccourci_actif = Some(12);
                                         self.options_texte_raccourci = self.options_raccourci_corps_a_corps.clone();
-                                        self.options_raccourci_nouveau = true;
-                                        return;
-                                    }
-                                    cy += 28.0;
-                                }
-                                // Champ Fin de tour.
-                                {
-                                    let fx = px + 200.0;
-                                    let fy = cy;
-                                    let fw = pw - 216.0;
-                                    let fh = 24.0;
-                                    if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
-                                        self.options_raccourci_actif = Some(13);
-                                        self.options_texte_raccourci = self.options_raccourci_fin_de_tour.clone();
                                         self.options_raccourci_nouveau = true;
                                         return;
                                     }
@@ -3025,8 +3028,11 @@ impl ApplicationHandler for App {
                                 } else {
                                     self.options_cat_raccourcis[idx]
                                 };
+                                if ouvert && self.options_onglet == 1 && *c == "Combat" {
+                                    cy += 1.0 * 28.0 + 6.0;
+                                }
                                 if ouvert && self.options_onglet == 1 && *c == "Barre de raccourcis rapide" {
-                                    cy += 14.0 * 28.0 + 6.0;
+                                    cy += 13.0 * 28.0 + 6.0;
                                 }
                             }
                             cy
@@ -3063,6 +3069,26 @@ impl ApplicationHandler for App {
                             } else {
                                 self.options_cat_raccourcis[idx]
                             };
+                            if ouvert && self.options_onglet == 1 && *c == "Combat" {
+                                // Champ Fin de tour.
+                                {
+                                    let row_y = cy;
+                                    if row_y + 24.0 > content_top && row_y < content_bottom {
+                                        m.ui_text(px + 24.0, row_y + 4.0, "Fin de tour", 13.0, [0.9, 0.9, 0.95, 1.0]);
+                                        let field_color = if self.options_raccourci_actif == Some(13) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
+                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
+                                        let texte = if self.options_raccourci_actif == Some(13) {
+                                            self.options_texte_raccourci.as_str()
+                                        } else {
+                                            self.options_raccourci_fin_de_tour.as_str()
+                                        };
+                                        let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+                                        m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                    }
+                                    cy += 28.0;
+                                }
+                                cy += 6.0;
+                            }
                             if ouvert && self.options_onglet == 1 && *c == "Barre de raccourcis rapide" {
                                 for i in 0..12usize {
                                     let row_y = cy;
@@ -3092,23 +3118,6 @@ impl ApplicationHandler for App {
                                             self.options_texte_raccourci.as_str()
                                         } else {
                                             self.options_raccourci_corps_a_corps.as_str()
-                                        };
-                                        let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
-                                        m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
-                                    }
-                                    cy += 28.0;
-                                }
-                                // Champ Fin de tour.
-                                {
-                                    let row_y = cy;
-                                    if row_y + 24.0 > content_top && row_y < content_bottom {
-                                        m.ui_text(px + 24.0, row_y + 4.0, "Fin de tour", 13.0, [0.9, 0.9, 0.95, 1.0]);
-                                        let field_color = if self.options_raccourci_actif == Some(13) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
-                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
-                                        let texte = if self.options_raccourci_actif == Some(13) {
-                                            self.options_texte_raccourci.as_str()
-                                        } else {
-                                            self.options_raccourci_fin_de_tour.as_str()
                                         };
                                         let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
