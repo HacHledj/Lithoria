@@ -589,6 +589,7 @@ impl App {
                         if let Some(mp) = self.monstre_pos {
                             if self.pos_joueur.distance_chebyshev(&mp) <= 1 {
                                 self.partie.demarrer_combat(&self.heros, self.pos_joueur, mp);
+                                self.partie.placer_heros_aleatoire(&self.carte);
                                 self.partie.placer_monstre_placement(&self.carte);
                                 self.placement_timer = 30.0;
                                 self.mode = Mode::Combat;
@@ -1435,6 +1436,7 @@ impl ApplicationHandler for App {
                                     if let Some(mp) = self.monstre_pos {
                                         if self.pos_joueur.distance_chebyshev(&mp) <= 1 {
                                             self.partie.demarrer_combat(&self.heros, self.pos_joueur, mp);
+                                            self.partie.placer_heros_aleatoire(&self.carte);
                                             self.partie.placer_monstre_placement(&self.carte);
                                             self.placement_timer = 30.0;
                                             self.mode = Mode::Combat;

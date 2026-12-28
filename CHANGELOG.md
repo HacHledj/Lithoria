@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.19] - 2026-12-28
+
+### Changed
+
+- Phase de placement : le héros et le monstre sont placés sur une case aléatoire disponible de leur zone respective au début de la phase.
+
 ## [0.17.18] - 2026-12-28
 
 ### Changed

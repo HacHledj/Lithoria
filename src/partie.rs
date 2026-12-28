@@ -262,16 +262,33 @@ impl Partie {
         true
     }
 
-    /// Place le monstre sur une case de sa zone de placement (première case
-    /// disponible), simulant le placement par l'IA. Sans effet si la phase est
-    /// terminée.
+    /// Place le héros sur une case aléatoire de sa zone de placement au début
+    /// de la phase de placement. Sans effet si la phase est terminée.
+    pub fn placer_heros_aleatoire(&mut self, carte: &Grille) {
+        if self.placement_termine {
+            return;
+        }
+        let cases = self.cases_de_placement_heros(carte);
+        if cases.is_empty() {
+            return;
+        }
+        let idx = indice_aleatoire(cases.len());
+        self.pos_heros = cases[idx];
+        self.chemin.clear();
+    }
+
+    /// Place le monstre sur une case aléatoire de sa zone de placement,
+    /// simulant le placement par l'IA. Sans effet si la phase est terminée.
     pub fn placer_monstre_placement(&mut self, carte: &Grille) {
         if self.placement_termine {
             return;
         }
-        if let Some(c) = self.cases_de_placement_monstre(carte).into_iter().next() {
-            self.pos_monstre = c;
+        let cases = self.cases_de_placement_monstre(carte);
+        if cases.is_empty() {
+            return;
         }
+        let idx = indice_aleatoire(cases.len());
+        self.pos_monstre = cases[idx];
     }
 
     /// Cases de placement du monstre pendant la phase de placement : cellules
@@ -542,6 +559,22 @@ impl Partie {
         self.pos_heros_depart = pos_heros;
         self.pos_monstre_depart = pos_monstre;
     }
+}
+
+/// Tire un indice pseudo-aléatoire dans [0, n) à partir de l'horloge système.
+fn indice_aleatoire(n: usize) -> usize {
+    if n == 0 {
+        return 0;
+    }
+    let seed = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as usize)
+        .unwrap_or(0);
+    let mut x = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+    x ^= x >> 33;
+    x = x.wrapping_mul(0xff51afd7ed558ccd);
+    x ^= x >> 33;
+    x % n
 }
 
 // ============================================================
