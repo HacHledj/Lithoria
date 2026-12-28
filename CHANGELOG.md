@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-12-28
+
+### Changed
+
+- Module Expérience : taille minimale réduite à 300×54 pour supprimer l'espace vide sous la jauge d'XP.
+
 ## [0.13.1] - 2026-12-28
 
 ### Changed

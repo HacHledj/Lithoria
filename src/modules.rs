@@ -278,6 +278,7 @@ impl ModuleHud {
                     (30.0 + 84.0 * e + 4.0).max(10.0),
                 )
             }
+            Module::JaugesExperiences => (300.0, 54.0),
             _ => self.module.taille_par_defaut(),
         }
     }
