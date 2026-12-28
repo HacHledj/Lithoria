@@ -1,7 +1,7 @@
 //! Lithoria — système de sorts : zones d'effet et calcul de dégâts.
 //!
 //! Ce module implémente les règles de combat du GDD :
-//! - Les 4 formes de zone d'effet (Mono, Croix, Carre, Ligne).
+//! - Les 5 formes de zone d'effet (Mono, Croix, Carre, Ligne, Disque).
 //! - La formule de dégâts entière (base + caractéristique + niveau,
 //!   réduite par la résistance, amplifiée en cas de critique).
 //!
@@ -28,6 +28,7 @@ pub enum FormeZone {
     Croix,
     Carre,
     Ligne,
+    Disque,
 }
 
 /// Un sort du jeu.
@@ -85,6 +86,28 @@ impl Sort {
             effets_critiques: "Dégâts x1,5.".to_string(),
         }
     }
+
+    /// Sort de zone : Blizzard (disque de rayon 3).
+    pub fn blizzard() -> Self {
+        Sort {
+            nom: "Blizzard".to_string(),
+            cout_pa: 4,
+            portee_min: 0,
+            portee_max: 6,
+            forme: FormeZone::Disque,
+            taille_zone: 3,
+            degats_base: 8,
+            caracteristique: Caracteristique::Intelligence,
+            icone: String::new(),
+            rang: 1,
+            lancable_en_ligne: false,
+            ligne_de_vue: true,
+            chance_critique: 5,
+            description: "Invoque une tempête de glace sur une zone circulaire.".to_string(),
+            effets: "Dégâts de zone en disque de 3 cases.".to_string(),
+            effets_critiques: "Dégâts x1,5.".to_string(),
+        }
+    }
 }
 
 /// Retourne TOUTES les cases touchées par la zone d'effet centrée sur
@@ -133,6 +156,16 @@ pub fn cases_dans_zone(
             // Hypothèse : ligne horizontale (orientation à ajouter plus tard).
             for dx in -t..=t {
                 ajouter(Position::nouveau(centre.x + dx, centre.y), &mut cases);
+            }
+        }
+        FormeZone::Disque => {
+            // Cercle de rayon t : cases dont la distance euclidienne au centre est <= t.
+            for dx in -t..=t {
+                for dy in -t..=t {
+                    if dx * dx + dy * dy <= t * t {
+                        ajouter(Position::nouveau(centre.x + dx, centre.y + dy), &mut cases);
+                    }
+                }
             }
         }
     }
@@ -220,6 +253,19 @@ mod tests {
         assert_eq!(z.len(), 9);
         assert!(z.contains(&Position::nouveau(1, 1)));
         assert!(z.contains(&Position::nouveau(3, 3)));
+    }
+
+    #[test]
+    fn disque_taille_2_a_13_cases() {
+        let g = grille_5x5();
+        let z = cases_dans_zone(&Position::nouveau(2, 2), &FormeZone::Disque, 2, &g);
+        assert_eq!(z.len(), 13);
+        assert!(z.contains(&Position::nouveau(0, 2)));
+        assert!(z.contains(&Position::nouveau(4, 2)));
+        assert!(z.contains(&Position::nouveau(2, 0)));
+        assert!(z.contains(&Position::nouveau(2, 4)));
+        // Un coin à distance euclidienne > 2 ne doit pas être inclus.
+        assert!(!z.contains(&Position::nouveau(0, 0)));
     }
 
     #[test]

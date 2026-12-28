@@ -16,5 +16,23 @@
     "description": "Lance une boule de feu sur la cible.",
     "effets": "Dégâts de zone en croix de 1 case.",
     "effets_critiques": "Dégâts x1,5."
+  },
+  {
+    "nom": "Blizzard",
+    "cout_pa": 4,
+    "portee_min": 0,
+    "portee_max": 6,
+    "forme": "Disque",
+    "taille_zone": 3,
+    "degats_base": 8,
+    "caracteristique": "Intelligence",
+    "icone": "",
+    "rang": 1,
+    "lancable_en_ligne": false,
+    "ligne_de_vue": true,
+    "chance_critique": 5,
+    "description": "Invoque une tempête de glace sur une zone circulaire.",
+    "effets": "Dégâts de zone en disque de 3 cases.",
+    "effets_critiques": "Dégâts x1,5."
   }
 ]

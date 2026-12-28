@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.40] - 2026-12-28
+
+### Added
+
+- Nouvelle forme de zone d'effet « Disque » (cases à distance euclidienne <= rayon).
+- Sort « Blizzard » : tempête de glace en disque de rayon 3, portée 0 à 6, coût 4 PA, dégâts base 8 (Intelligence).
+
 ## [0.17.39] - 2026-12-28
 
 ### Changed
