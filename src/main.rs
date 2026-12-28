@@ -460,6 +460,11 @@ impl App {
             }
             self.chat_dernier_seq = self.partie.message_seq;
         }
+        // Si le sort sélectionné n'est plus lançable (grisé), on le désélectionne.
+        if self.sort_selectionne && !self.partie.sort_lancable(&self.partie.sort) {
+            self.sort_selectionne = false;
+            self.mettre_a_jour_titre();
+        }
         // Compte à rebours de la phase de placement.
         if self.mode == Mode::Combat && !self.partie.combat_termine && !self.partie.placement_termine && self.placement_timer_actif {
             self.placement_timer -= dt;
@@ -1443,9 +1448,7 @@ impl ApplicationHandler for App {
                             if i < self.barre_sorts.len() {
                                 if let Some(nom) = self.barre_sorts[i].clone() {
                                     if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == nom) {
-                                        if self.sort_selectionne && self.partie.sort.nom == so.nom {
-                                            self.sort_selectionne = false;
-                                        } else if self.partie.sort_lancable(so) {
+                                        if self.partie.sort_lancable(so) {
                                             self.partie.sort = so.clone();
                                             self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
                                             self.sort_selectionne = true;
@@ -1473,10 +1476,7 @@ impl ApplicationHandler for App {
                                 .or_else(|| self.partie.sorts.get(i).map(|s| s.nom.clone()));
                             if let Some(nom) = nom_sort {
                                 if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == nom) {
-                                    // Bascule : si le sort est déjà sélectionné, on le déselectionne.
-                                    if self.sort_selectionne && self.partie.sort.nom == so.nom {
-                                        self.sort_selectionne = false;
-                                    } else if self.partie.sort_lancable(so) {
+                                    if self.partie.sort_lancable(so) {
                                         self.partie.sort = so.clone();
                                         self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
                                         self.sort_selectionne = true;
@@ -1746,6 +1746,36 @@ impl ApplicationHandler for App {
             }
             WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => {
                 let (mx, my) = self.mouse_pos;
+                // Désélection du sort si le clic n'est pas sur une case valide de lancement.
+                if matches!(button, winit::event::MouseButton::Left) && self.sort_selectionne {
+                    let mut case_valide = false;
+                    let sur_panneau = self.modules.sous(mx, my).is_some()
+                        || self.options_ouvert
+                        || self.menu_principal_ouvert;
+                    if !sur_panneau && self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.placement_termine && self.partie.etat.est_tour_joueur() && self.partie.sort_lancable(&self.partie.sort) {
+                        if let Some(m) = self.moteur.as_ref() {
+                            if let Some(pos_brut) = Self::case_sous_souris(m, mx, my) {
+                                let pos = Position::nouveau(pos_brut.x, self.carte.hauteur as i32 - 1 - pos_brut.y);
+                                if self.carte.est_dans(&pos) {
+                                    let valides = self.partie.cases_de_sort(&self.carte);
+                                    case_valide = valides.contains(&pos);
+                                }
+                            }
+                        }
+                    }
+                    if self.options_ouvert {
+                        let (sw, sh) = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32)).unwrap_or((1280.0, 720.0));
+                        let pw = 520.0f32; let ph = 760.0f32;
+                        let px = (sw - pw) / 2.0; let py = (sh - ph) / 2.0;
+                        if mx >= px && mx <= px + pw && my >= py && my <= py + ph {
+                            case_valide = false;
+                        }
+                    }
+                    if !case_valide {
+                        self.sort_selectionne = false;
+                        self.mettre_a_jour_titre();
+                    }
+                }
                 // Menu principal : gestion des clics (avant tout le reste).
                 if matches!(button, winit::event::MouseButton::Left) {
                     let (sw, sh) = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32)).unwrap_or((1280.0, 720.0));
@@ -2265,21 +2295,16 @@ impl ApplicationHandler for App {
                                         self.mettre_a_jour_titre();
                                         return;
                                     }
-                                    // Bascule la sélection du sort.
-                                    if self.sort_selectionne && self.partie.sort.nom == s {
-                                        self.sort_selectionne = false;
-                                    } else {
-                                        if let Some(sort) = self.partie.sorts.iter().find(|x| x.nom == s) {
-                                            self.partie.sort = sort.clone();
-                                            self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
-                                        }
-                                        self.sort_selectionne = true;
-                                        if self.anim_en_cours {
-                                            self.anim_en_cours = false;
-                                            self.progression_anim = 0.0;
-                                            self.chemin_anim.clear();
-                                            self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
-                                        }
+                                    if let Some(sort) = self.partie.sorts.iter().find(|x| x.nom == s) {
+                                        self.partie.sort = sort.clone();
+                                        self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
+                                    }
+                                    self.sort_selectionne = true;
+                                    if self.anim_en_cours {
+                                        self.anim_en_cours = false;
+                                        self.progression_anim = 0.0;
+                                        self.chemin_anim.clear();
+                                        self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
                                     }
                                     self.mettre_a_jour_titre();
                                     return;
@@ -2345,9 +2370,12 @@ impl ApplicationHandler for App {
                                                 self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
                                             }
                                             self.partie.lancer_sort(&self.carte, &pos);
+                                            // On garde la sélection pour permettre le spam du sort.
+                                        } else {
+                                            // Clic sur une case non valide : déselectionne le sort.
+                                            self.sort_selectionne = false;
                                         }
-                                        // Tout clic (valide ou non) déselectionne le sort.
-                                        self.sort_selectionne = false;
+                                        self.mettre_a_jour_titre();
                                     } else if !self.carte.est_dans(&pos) {
                                         self.partie.set_message("Clic hors de la carte !".to_string());
                                     } else {

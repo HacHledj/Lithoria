@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.13] - 2026-12-28
+
+### Changed
+
+- Sélection des sorts : la pression sur un raccourci ne bascule plus entre sélectionner et désélectionner ; le sort se sélectionne seulement, pour permettre le spam. La désélection se fait par un clic en dehors de la zone valide de lancement (y compris dans un panneau, la fenêtre Options ou hors de la carte).
+
+### Fixed
+
+- Un sort grisé (non lançable) est désormais désélectionné automatiquement.
+
 ## [0.17.12] - 2026-12-28
 
 ### Added
