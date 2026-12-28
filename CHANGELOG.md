@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.8] - 2026-12-28
+
+### Added
+
+- Panneau Sorts : sorts en 30×30 px, nom écrit à gauche.
+- Glisser-déposer des sorts du panneau Sorts vers la barre de sorts (choix de l'emplacement) ; réorganisation par échange entre slots ; suppression en déposant hors des slots.
+
 ## [0.17.7] - 2026-12-28
 
 ### Added

@@ -79,6 +79,22 @@ struct MessageChat {
     seq: u64,
 }
 
+#[derive(Clone, Copy)]
+enum DragSource {
+    Panneau(usize),
+    Barre(usize),
+}
+
+#[derive(Clone)]
+struct DragSort {
+    source: DragSource,
+    nom: String,
+    mx: f32,
+    my: f32,
+    grab_x: f32,
+    grab_y: f32,
+}
+
 struct App {
     moteur: Option<Moteur3D>,
     window: Option<Arc<Window>>,
@@ -154,6 +170,12 @@ struct App {
     sort_survole: Option<usize>,
     // Index du sort survolé dans le panneau Sorts (infobulle).
     sort_survole_panneau: Option<usize>,
+    // Emplacements de la barre de sorts (12 slots, None = vide).
+    barre_sorts: [Option<String>; 12],
+    // Glisser-déposer d'un sort en cours.
+    drag_sort: Option<DragSort>,
+    sort_dragging: bool,
+    drag_start: (f32, f32),
     // Dernier clic sur une barre de titre (pour le double-clic).
     dernier_clic_titre: Option<(Instant, Module)>,
     // Menu principal (voile noir + menu central).
@@ -305,6 +327,14 @@ impl App {
         let vals: Vec<String> = self.options_raccourcis.to_vec();
         if let Ok(contenu) = serde_json::to_string_pretty(&vals) {
             let _ = std::fs::write("raccourcis.json", contenu);
+        }
+    }
+
+    /// Sauvegarde les emplacements de la barre de sorts.
+    fn sauvegarder_barre_sorts(&self) {
+        let vals: Vec<Option<String>> = self.barre_sorts.to_vec();
+        if let Ok(contenu) = serde_json::to_string_pretty(&vals) {
+            let _ = std::fs::write("barre_sorts.json", contenu);
         }
     }
 
@@ -874,8 +904,8 @@ impl App {
         if heros.sorts.is_empty() {
             moteur.ui_text(x + 16.0, y + 40.0, "(aucun sort)", 18.0, [0.83,0.83,0.83,1.0]);
         } else {
-            let cell = 80.0;
-            let gap = 10.0;
+            let cell = 30.0;
+            let gap = 4.0;
             let cols = 8usize;
             for (i, sort) in heros.sorts.iter().enumerate() {
                 let col = i % cols;
@@ -883,8 +913,8 @@ impl App {
                 let cx = x + 16.0 + col as f32 * (cell + gap);
                 let cy = y + 40.0 + row as f32 * (cell + gap);
                 moteur.ui_rect(cx, cy, cell, cell, [0.12, 0.12, 0.22, 0.8]);
-                moteur.ui_text(cx + 4.0, cy + 4.0, &format!("{}", i + 1), 12.0, [1.0, 0.84, 0.0, 1.0]);
-                moteur.ui_text(cx + 4.0, cy + 24.0, sort, 10.0, [1.0, 1.0, 1.0, 1.0]);
+                moteur.ui_text(cx + 2.0, cy + 2.0, &format!("{}", i + 1), 9.0, [1.0, 0.84, 0.0, 1.0]);
+                moteur.ui_text(cx + 2.0, cy + 14.0, sort, 8.0, [1.0, 1.0, 1.0, 1.0]);
             }
         }
         if !message_panneau.is_empty() {
@@ -1495,6 +1525,74 @@ impl ApplicationHandler for App {
             }
             WindowEvent::MouseInput { state: ElementState::Released, button, .. } => {
                 if matches!(button, winit::event::MouseButton::Left) {
+                    // Fin du glisser-déposer d'un sort.
+                    if let Some(d) = self.drag_sort.take() {
+                        let (mx, my) = self.mouse_pos;
+                        let dragging = self.sort_dragging;
+                        self.sort_dragging = false;
+                        if dragging {
+                            // Déterminer la case de la barre sous la souris.
+                            let mut cible: Option<usize> = None;
+                            let etat_barre = self.modules.get(Module::BarreSortsObjets);
+                            if etat_barre.visible {
+                                let (x0, y0) = etat_barre.position;
+                                let cell = 30.0_f32; let gap = 4.0_f32;
+                                for i in 0..12usize {
+                                    let cx = x0 + 8.0 + i as f32 * (cell + gap);
+                                    let cy = y0 + 36.0;
+                                    if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
+                                        cible = Some(i);
+                                        break;
+                                    }
+                                }
+                            }
+                            match cible {
+                                Some(i) => {
+                                    match d.source {
+                                        DragSource::Panneau(_) => {
+                                            self.barre_sorts[i] = Some(d.nom.clone());
+                                        }
+                                        DragSource::Barre(j) => {
+                                            if i != j {
+                                                let tmp = self.barre_sorts[i].clone();
+                                                self.barre_sorts[i] = Some(d.nom.clone());
+                                                self.barre_sorts[j] = tmp;
+                                            }
+                                        }
+                                    }
+                                }
+                                None => {
+                                    // Retirer si la source est la barre.
+                                    if let DragSource::Barre(j) = d.source {
+                                        self.barre_sorts[j] = None;
+                                    }
+                                }
+                            }
+                            self.sauvegarder_barre_sorts();
+                            self.mettre_a_jour_titre();
+                        } else {
+                            // Pas de déplacement : clic simple. Sélection de sort en combat si barre.
+                            if self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.placement_termine {
+                                if let DragSource::Barre(i) = d.source {
+                                    if let Some(nom) = self.barre_sorts[i].clone() {
+                                        let lancable = self.partie.sorts.iter().find(|x| x.nom == nom).map(|so| self.partie.sort_lancable(so)).unwrap_or(false);
+                                        if lancable {
+                                            if self.sort_selectionne && self.partie.sort.nom == nom {
+                                                self.sort_selectionne = false;
+                                            } else {
+                                                if let Some(sort) = self.partie.sorts.iter().find(|x| x.nom == nom) {
+                                                    self.partie.sort = sort.clone();
+                                                    self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
+                                                }
+                                                self.sort_selectionne = true;
+                                            }
+                                            self.mettre_a_jour_titre();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     self.modules.fin_glissement();
                     self.modules.fin_redimensionnement();
                     self.curseur_taille_badges_actif = false;
@@ -1503,6 +1601,15 @@ impl ApplicationHandler for App {
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.mouse_pos = (position.x as f32, position.y as f32);
+                // Mise à jour du glisser-déposer de sort.
+                if let Some(d) = self.drag_sort.as_mut() {
+                    let (mx, my) = self.mouse_pos;
+                    if (mx - self.drag_start.0).abs() > 4.0 || (my - self.drag_start.1).abs() > 4.0 {
+                        self.sort_dragging = true;
+                    }
+                    d.mx = mx;
+                    d.my = my;
+                }
                 // Détection du sort survolé (infobulle) dans la barre de sorts (combat et exploration).
                 self.sort_survole = None;
                 {
@@ -1510,12 +1617,11 @@ impl ApplicationHandler for App {
                     if etat.visible {
                         let (x0, y0) = etat.position;
                         let cell = 30.0_f32; let gap = 4.0_f32;
-                        let sorts = &self.heros.sorts;
-                        for (i, _s) in sorts.iter().take(12).enumerate() {
+                        for i in 0..12usize {
                             let cx = x0 + 8.0 + i as f32 * (cell + gap);
                             let cy = y0 + 36.0;
                             let mx = self.mouse_pos.0; let my = self.mouse_pos.1;
-                            if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
+                            if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell && self.barre_sorts[i].is_some() {
                                 self.sort_survole = Some(i);
                             }
                         }
@@ -1526,7 +1632,7 @@ impl ApplicationHandler for App {
                 let etat_panneau = self.modules.get(Module::Sorts);
                 if etat_panneau.visible {
                     let (x0, y0) = etat_panneau.position;
-                    let cell = 80.0_f32; let gap = 10.0_f32; let cols = 8usize;
+                    let cell = 30.0_f32; let gap = 4.0_f32; let cols = 8usize;
                     for (i, _s) in self.heros.sorts.iter().enumerate() {
                         let col = i % cols;
                         let row = i / cols;
@@ -2016,6 +2122,46 @@ impl ApplicationHandler for App {
                             }
                         }
                     }
+                    // Glisser-déposer : démarrer un drag si clic sur un sort du panneau Sorts ou de la barre.
+                    {
+                        let mx = self.mouse_pos.0; let my = self.mouse_pos.1;
+                        // Panneau Sorts.
+                        let etat_panneau = self.modules.get(Module::Sorts);
+                        if etat_panneau.visible {
+                            let (x0, y0) = etat_panneau.position;
+                            let cell = 30.0_f32; let gap = 4.0_f32; let cols = 8usize;
+                            for (i, s) in self.heros.sorts.iter().enumerate() {
+                                let col = i % cols;
+                                let row = i / cols;
+                                let cx = x0 + 16.0 + col as f32 * (cell + gap);
+                                let cy = y0 + 40.0 + row as f32 * (cell + gap);
+                                if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
+                                    self.drag_sort = Some(DragSort { source: DragSource::Panneau(i), nom: s.clone(), mx, my, grab_x: mx - cx, grab_y: my - cy });
+                                    self.sort_dragging = false;
+                                    self.drag_start = (mx, my);
+                                    return;
+                                }
+                            }
+                        }
+                        // Barre de sorts.
+                        let etat_barre = self.modules.get(Module::BarreSortsObjets);
+                        if etat_barre.visible {
+                            let (x0, y0) = etat_barre.position;
+                            let cell = 30.0_f32; let gap = 4.0_f32;
+                            for i in 0..12usize {
+                                if self.barre_sorts[i].is_none() { continue; }
+                                let cx = x0 + 8.0 + i as f32 * (cell + gap);
+                                let cy = y0 + 36.0;
+                                if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
+                                    let nom = self.barre_sorts[i].clone().unwrap();
+                                    self.drag_sort = Some(DragSort { source: DragSource::Barre(i), nom, mx, my, grab_x: mx - cx, grab_y: my - cy });
+                                    self.sort_dragging = false;
+                                    self.drag_start = (mx, my);
+                                    return;
+                                }
+                            }
+                        }
+                    }
                     // Clic sur une case de la barre de sorts : sélectionne/déselectionne le sort.
                     if matches!(button, winit::event::MouseButton::Left) && self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.placement_termine {
                         let etat_barre = self.modules.get(Module::BarreSortsObjets);
@@ -2023,7 +2169,8 @@ impl ApplicationHandler for App {
                             let (x0, y0) = etat_barre.position;
                             let cell = 30.0_f32;
                             let gap = 4.0_f32;
-                            for (i, s) in self.heros.sorts.iter().take(12).enumerate() {
+                            for i in 0..12usize {
+                                let s = match &self.barre_sorts[i] { Some(n) => n.clone(), None => continue };
                                 let cx = x0 + 8.0 + i as f32 * (cell + gap);
                                 let cy = y0 + 36.0;
                                 if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
@@ -2032,7 +2179,7 @@ impl ApplicationHandler for App {
                                         .partie
                                         .sorts
                                         .iter()
-                                        .find(|x| x.nom == *s)
+                                        .find(|x| x.nom == s)
                                         .map(|so| self.partie.sort_lancable(so))
                                         .unwrap_or(false);
                                     if !lancable {
@@ -2040,10 +2187,10 @@ impl ApplicationHandler for App {
                                         return;
                                     }
                                     // Bascule la sélection du sort.
-                                    if self.sort_selectionne && self.partie.sort.nom == *s {
+                                    if self.sort_selectionne && self.partie.sort.nom == s {
                                         self.sort_selectionne = false;
                                     } else {
-                                        if let Some(sort) = self.partie.sorts.iter().find(|x| x.nom == *s) {
+                                        if let Some(sort) = self.partie.sorts.iter().find(|x| x.nom == s) {
                                             self.partie.sort = sort.clone();
                                             self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
                                         }
@@ -2491,39 +2638,45 @@ impl ApplicationHandler for App {
                             }
                             Module::BarreSortsObjets => {
                                 let (x0, y0) = etat.position;
-                                let sorts = &self.heros.sorts;
                                 let cell = 30.0; let gap = 4.0;
-                                for (i, s) in sorts.iter().take(12).enumerate() {
+                                for i in 0..12usize {
                                     let cx = x0 + 8.0 + i as f32 * (cell + gap);
                                     let cy = y0 + 36.0;
-                                    let lancable = self
-                                        .partie
-                                        .sorts
-                                        .iter()
-                                        .find(|x| x.nom == *s)
-                                        .map(|so| self.partie.sort_lancable(so))
-                                        .unwrap_or(false);
-                                    let (bg, tc) = if lancable {
-                                        ([0.12, 0.12, 0.22, 0.9], [1.0, 1.0, 1.0, 1.0])
+                                    let nom = self.barre_sorts[i].clone();
+                                    let (bg, tc) = if let Some(s) = &nom {
+                                        let lancable = self
+                                            .partie
+                                            .sorts
+                                            .iter()
+                                            .find(|x| x.nom == *s)
+                                            .map(|so| self.partie.sort_lancable(so))
+                                            .unwrap_or(false);
+                                        if lancable {
+                                            ([0.12, 0.12, 0.22, 0.9], [1.0, 1.0, 1.0, 1.0])
+                                        } else {
+                                            ([0.06, 0.06, 0.10, 0.9], [0.4, 0.4, 0.45, 1.0])
+                                        }
                                     } else {
-                                        ([0.06, 0.06, 0.10, 0.9], [0.4, 0.4, 0.45, 1.0])
+                                        ([0.04, 0.04, 0.08, 0.9], [0.4, 0.4, 0.45, 1.0])
                                     };
                                     m.ui_rect(cx, cy, cell, cell, bg);
-                                    m.ui_text(cx + 4.0, cy + 4.0, &format!("{}", i + 1), 10.0, [1.0, 0.84, 0.0, 1.0]);
-                                    m.ui_text(cx + 4.0, cy + 24.0, s, 9.0, tc);
+                                    m.ui_text(cx + 2.0, cy + 2.0, &format!("{}", i + 1), 9.0, [1.0, 0.84, 0.0, 1.0]);
+                                    if let Some(s) = &nom {
+                                        m.ui_text(cx + 2.0, cy + 14.0, s, 8.0, tc);
+                                    }
                                 }
-                                if sorts.is_empty() {
+                                if self.heros.sorts.is_empty() {
                                     m.ui_text(x0 + 12.0, y0 + 44.0, "(aucun sort)", 12.0, [0.6, 0.6, 0.6, 1.0]);
                                 }
                                 // Infobulle au survol d'un sort.
                                 if let Some(idx) = self.sort_survole {
-                                    if idx < sorts.len() {
-                                        let nom = &sorts[idx];
-                                        if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == *nom) {
-                                            let cell = 30.0_f32;
-                                            let cx = x0 + 8.0 + idx as f32 * (cell + 4.0);
-                                            let cy = y0 + 36.0;
-                                            Self::dessiner_infobulle_sort(m, cx, cy, cell, so);
+                                    if idx < 12 {
+                                        if let Some(nom) = &self.barre_sorts[idx] {
+                                            if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == *nom) {
+                                                let cx = x0 + 8.0 + idx as f32 * (cell + gap);
+                                                let cy = y0 + 36.0;
+                                                Self::dessiner_infobulle_sort(m, cx, cy, cell, so);
+                                            }
                                         }
                                     }
                                 }
@@ -2797,6 +2950,16 @@ impl ApplicationHandler for App {
                         m.ui_text(bx + (bw - twf) / 2.0, by + m.ui_decalage_vertical(14.0, bh), "Fermer", 14.0, [1.0, 1.0, 1.0, 1.0]);
                     }
                 }
+                // Glisser-déposer d'un sort : affichage flottant.
+                if let Some(m) = self.moteur.as_mut() {
+                    if let Some(d) = &self.drag_sort {
+                        let cell = 30.0f32;
+                        let fx = d.mx - d.grab_x;
+                        let fy = d.my - d.grab_y;
+                        m.ui_rect(fx, fy, cell, cell, [0.15, 0.15, 0.3, 0.95]);
+                        m.ui_text(fx + 2.0, fy + 14.0, &d.nom, 8.0, [1.0, 1.0, 1.0, 1.0]);
+                    }
+                }
 
                 // Rendu
                 if let Some(m) = self.moteur.as_mut() {
@@ -2910,6 +3073,15 @@ fn main() {
             }
         }
     }
+    // Chargement des emplacements de la barre de sorts.
+    let mut barre_sorts: [Option<String>; 12] = [const { None }; 12];
+    if let Ok(contenu) = std::fs::read_to_string("barre_sorts.json") {
+        if let Ok(vals) = serde_json::from_str::<Vec<Option<String>>>(&contenu) {
+            for (i, v) in vals.into_iter().enumerate().take(12) {
+                barre_sorts[i] = v;
+            }
+        }
+    }
     if let Ok(contenu) = std::fs::read_to_string("preferences.json") {
         if let Ok(prefs) = serde_json::from_str::<PreferencesHud>(&contenu) {
             modules.appliquer_preferences(&prefs);
@@ -2951,6 +3123,10 @@ fn main() {
         options_cat_general: [true; 4],
         options_cat_raccourcis: [true; 8],
         options_raccourcis,
+        barre_sorts,
+        drag_sort: None,
+        sort_dragging: false,
+        drag_start: (0.0, 0.0),
         options_raccourci_actif: None,
         options_texte_raccourci: String::new(),
         options_raccourci_nouveau: false,
