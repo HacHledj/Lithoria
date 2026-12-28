@@ -153,7 +153,7 @@ impl Module {
             Module::MiniCarte => (220.0, 220.0),
             Module::Emotes => (220.0, 120.0),
             Module::Chat => (340.0, 170.0),
-            Module::VieCaracteristiques => (100.0, 100.0),
+            Module::VieCaracteristiques => (126.0, 136.0),
             Module::BarreSortsObjets => (380.0, 80.0),
             Module::Groupe => (220.0, 130.0),
             Module::Alterations => (240.0, 90.0),
@@ -190,6 +190,8 @@ pub enum PoigneeRedimensionnement {
 pub enum ActionMenu {
     BasculerVerrou,
     BasculerBarreReduite,
+    GrandsBadges,
+    PetitsBadges,
     ReinitialiserPosition,
     ReinitialiserTaille,
     Fermer,
@@ -210,6 +212,8 @@ pub struct ModuleHud {
     pub verrouille: bool,
     /// Vrai si la barre de titre est réduite à 7 px.
     pub barre_reduite: bool,
+    /// Vrai si les badges du module Vie sont agrandis.
+    pub grands_badges: bool,
 }
 
 // État de redimensionnement conservé dans ModulesHud (pas dans ModuleHud).
@@ -230,6 +234,26 @@ impl ModuleHud {
             deplace: false,
             verrouille: false,
             barre_reduite: false,
+            grands_badges: module == Module::VieCaracteristiques,
+        }
+    }
+
+    /// Active ou désactive les grands badges du module Vie. En mode grands
+    /// badges, le module est agrandi s'il est trop petit pour les contenir.
+    pub fn appliquer_grands_badges(&mut self, actif: bool) {
+        self.grands_badges = actif;
+        if actif && self.module == Module::VieCaracteristiques {
+            let (w_min, h_min) = Module::VieCaracteristiques.taille_par_defaut();
+            let (w, h) = self.taille;
+            if w < w_min || h < h_min {
+                let nw = w.max(w_min);
+                let nh = h.max(h_min);
+                self.position = (
+                    (self.position.0 + (w - nw) / 2.0).max(0.0),
+                    (self.position.1 + h - nh).max(0.0),
+                );
+                self.taille = (nw, nh);
+            }
         }
     }
 
@@ -424,6 +448,10 @@ impl ModuleHud {
         } else {
             items.push((ActionMenu::BasculerBarreReduite, "Réduire la barre de titre"));
         }
+        if self.module == Module::VieCaracteristiques {
+            items.push((ActionMenu::GrandsBadges, "Grands badges"));
+            items.push((ActionMenu::PetitsBadges, "Petits badges"));
+        }
         items.push((ActionMenu::ReinitialiserPosition, "Réinitialiser la position"));
         items.push((ActionMenu::ReinitialiserTaille, "Réinitialiser la taille"));
         if self.module.est_panneau() {
@@ -490,6 +518,10 @@ pub fn largeur_bouton_fixe(libelle: &str) -> f32 {
     16.0 + libelle.chars().count() as f32 * 7.0
 }
 
+fn grands_badges_par_defaut() -> bool {
+    true
+}
+
 /// Ensemble des modules du HUD, avec le glissement en cours.
 /// État sauvegardé d'un module.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -505,6 +537,8 @@ pub struct ModulePrefs {
     pub verrouille: bool,
     #[serde(default)]
     pub barre_reduite: bool,
+    #[serde(default = "grands_badges_par_defaut")]
+    pub grands_badges: bool,
 }
 
 /// Préférences complètes du HUD.
@@ -927,6 +961,7 @@ impl ModulesHud {
                 deplace: m.deplace,
                 verrouille: m.verrouille,
                 barre_reduite: m.barre_reduite,
+                grands_badges: m.grands_badges,
             }).collect(),
         }
     }
@@ -943,6 +978,9 @@ impl ModulesHud {
                 m.deplace = saved.deplace;
                 m.verrouille = saved.verrouille;
                 m.barre_reduite = saved.barre_reduite;
+                if saved.module == Module::VieCaracteristiques {
+                    m.appliquer_grands_badges(saved.grands_badges);
+                }
             }
         }
     }
@@ -1232,6 +1270,40 @@ mod tests {
         }
         // Le micro menu n'a pas de croix de fermeture.
         assert!(hud.get(Module::MicroMenu).bouton_fermer().is_none());
+    }
+
+    #[test]
+    fn options_grands_et_petits_badges_pour_le_module_vie() {
+        let mut hud = ModulesHud::nouveau();
+        let labels: Vec<&str> = hud
+            .get(Module::VieCaracteristiques)
+            .options_menu()
+            .into_iter()
+            .map(|(_, l)| l)
+            .collect();
+        assert!(labels.contains(&"Grands badges"));
+        assert!(labels.contains(&"Petits badges"));
+        let autres: Vec<&str> = hud
+            .get(Module::MiniCarte)
+            .options_menu()
+            .into_iter()
+            .map(|(_, l)| l)
+            .collect();
+        assert!(!autres.contains(&"Grands badges"));
+        assert!(!autres.contains(&"Petits badges"));
+        // Un petit module Vie est agrandi pour contenir les grands badges.
+        let m = hud.get_mut(Module::VieCaracteristiques);
+        m.taille = (100.0, 100.0);
+        m.position = (900.0, 700.0);
+        m.appliquer_grands_badges(true);
+        assert!(m.grands_badges);
+        assert!(m.taille.0 >= 126.0 && m.taille.1 >= 136.0);
+        assert_eq!(m.position.1 + m.taille.1, 800.0);
+        // Retour aux petits badges sans changer la taille.
+        let taille = m.taille;
+        m.appliquer_grands_badges(false);
+        assert!(!m.grands_badges);
+        assert_eq!(m.taille, taille);
     }
 
     #[test]

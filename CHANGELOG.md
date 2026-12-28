@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-28
+
+### Added
+
+- Module Vie : options « Grands badges » et « Petits badges » dans son menu d'options (taille des badges, PV et cœur multipliée par 1,2 en grands badges ; le module est agrandi si nécessaire).
+
+### Changed
+
+- Module Vie : le contenu (cœur et badges PA/PM/PO/PI) est justifié en bas au lieu d'être centré verticalement, ce qui réduit la marge avec le bord de la fenêtre.
+
 ## [0.10.17] - 2026-12-28
 
 ### Changed
