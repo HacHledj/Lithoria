@@ -43,6 +43,7 @@ pub enum Module {
     Guilde,
     Boutique,
     Cosmetiques,
+    OrdreCombattants,
 }
 
 impl Module {
@@ -58,6 +59,11 @@ impl Module {
         Module::BarreSortsObjets,
         Module::Groupe,
         Module::Alterations,
+    ];
+
+    /// Modules visibles uniquement en combat.
+    pub const COMBAT: [Module; 1] = [
+        Module::OrdreCombattants,
     ];
 
     /// Panneaux du héros et fenêtres du micro menu.
@@ -132,6 +138,7 @@ impl Module {
             Module::Guilde => "GUILDE",
             Module::Boutique => "BOUTIQUE",
             Module::Cosmetiques => "COSMÉTIQUES",
+            Module::OrdreCombattants => "ORDRE DES COMBATTANTS",
         }
     }
 
@@ -176,6 +183,7 @@ impl Module {
             Module::Guilde => (680.0, 540.0),
             Module::Boutique => (760.0, 600.0),
             Module::Cosmetiques => (720.0, 580.0),
+            Module::OrdreCombattants => (220.0, 90.0),
         }
     }
 }
@@ -588,6 +596,7 @@ impl ModulesHud {
             modules: Module::TOUS
                 .iter()
                 .chain(Module::PANNEAUX.iter())
+                .chain(Module::COMBAT.iter())
                 .map(|m| ModuleHud::nouveau(*m))
                 .collect(),
             glissage: None,

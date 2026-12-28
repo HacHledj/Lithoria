@@ -1025,6 +1025,10 @@ impl ApplicationHandler for App {
                         }
                     }
                 }
+                let etat = self.modules.get_mut(Module::OrdreCombattants);
+                if etat.visible && !etat.deplace {
+                    etat.placer_en_haut_centre(sw, sh);
+                }
             }
             WindowEvent::ModifiersChanged(m) => {
                 self.ctrl_down = m.state().control_key();
@@ -2018,6 +2022,19 @@ impl ApplicationHandler for App {
                             }
                         }
                     }
+                    // Module combat : visible uniquement pendant un combat.
+                    if self.mode == Mode::Combat {
+                        let m = self.modules.get_mut(Module::OrdreCombattants);
+                        if !m.actif {
+                            m.actif = true;
+                            m.visible = true;
+                            m.positionnee = false;
+                        }
+                    } else {
+                        let m = self.modules.get_mut(Module::OrdreCombattants);
+                        m.actif = false;
+                        m.visible = false;
+                    }
                     // Modules du HUD.
                     let micro_visible = self.modules.get(Module::MicroMenu).actif
                         && !self.mode_editeur && self.mode == Mode::Exploration;
@@ -2072,6 +2089,12 @@ impl ApplicationHandler for App {
                     {
                         let (sw, sh) = (m.size.width as f32, m.size.height as f32);
                         self.modules.get_mut(Module::Alterations).placer_en_haut_centre(sw, sh);
+                    }
+                    if self.modules.get(Module::OrdreCombattants).visible
+                        && !self.modules.get(Module::OrdreCombattants).positionnee
+                    {
+                        let (sw, sh) = (m.size.width as f32, m.size.height as f32);
+                        self.modules.get_mut(Module::OrdreCombattants).placer_en_haut_centre(sw, sh);
                     }
                     if let Some((x, y, w, h)) = apercu_drag {
                         m.ui_rect(x, y, w, h, [0.0, 0.0, 0.0, 0.35]);
@@ -2276,6 +2299,20 @@ impl ApplicationHandler for App {
                             Module::Alterations => {
                                 let (x0, y0) = etat.position;
                                 m.ui_text(x0 + 12.0, y0 + 42.0, "Aucune altération active.", 14.0, [0.83, 0.83, 0.83, 1.0]);
+                            }
+                            Module::OrdreCombattants => {
+                                let (x0, y0) = etat.position;
+                                let x = x0 + 12.0;
+                                let mut y = y0 + 42.0;
+                                let tour = self.partie.etat.num_tour;
+                                m.ui_text(x, y, &format!("Tour {}", tour), 14.0, [1.0, 1.0, 1.0, 1.0]);
+                                y += 22.0;
+                                let joueur_actif = self.partie.etat.est_tour_joueur();
+                                let c_joueur = if joueur_actif { [1.0, 1.0, 1.0, 1.0] } else { [0.55, 0.55, 0.55, 1.0] };
+                                let c_monstre = if joueur_actif { [0.55, 0.55, 0.55, 1.0] } else { [1.0, 1.0, 1.0, 1.0] };
+                                m.ui_text(x, y, "1. Joueur", 13.0, c_joueur);
+                                y += 18.0;
+                                m.ui_text(x, y, "2. Monstre", 13.0, c_monstre);
                             }
                             Module::Quetes => {
                                 let (x0, y0) = etat.position;

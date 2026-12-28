@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-28
+
+### Added
+
+- Module « ORDRE DES COMBATTANTS » : apparaît uniquement pendant un combat, en haut de l'écran. Affiche le tour et l'ordre des combattants (Joueur, Monstre), avec mise en évidence du camp actif.
+
 ## [0.13.2] - 2026-12-28
 
 ### Changed
