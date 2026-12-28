@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.38] - 2026-12-28
+
+### Added
+
+- README refondu (présentation, histoire du projet, aperçu, ambition MMORPG, modèle économique, état alpha, contrôles, contribuer, contact) en français et en anglais (`README.en.md`), avec GIF et badges.
+- Fichier `THIRD_PARTY_LICENSES.md` listant les dépendances Rust et leurs licences (généré via `cargo license`).
+
+### Changed
+
+- Licence du code : passage de la licence custom « Lithoria » à la licence MIT standard ; les assets (graphismes, sons, données, skins) restent la propriété de l'auteur (tous droits réservés).
+- Police DejaVu Sans sous licence Bitstream Vera (inchangé).
+
 ## [0.17.37] - 2026-12-28
 
 ### Fixed
