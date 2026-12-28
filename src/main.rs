@@ -1026,11 +1026,82 @@ impl App {
     }
 
     /// Dessine une infobulle pour un sort, à droite de la case (cx,cy) de taille cell.
+    /// Largeur fixe ; hauteur adaptée au contenu (retour à la ligne automatique).
     fn dessiner_infobulle_sort(moteur: &mut Moteur3D, cx: f32, cy: f32, cell: f32, so: &mon_jeu_dragon::sort::Sort) {
         let tw = 260.0_f32;
-        let th = 230.0_f32;
+        let margin = 6.0_f32;
+        let usable = tw - 2.0 * margin;
         let sw = moteur.size.width as f32;
         let sh = moteur.size.height as f32;
+
+        // Découpe un texte en lignes selon la largeur disponible.
+        let wrap = |moteur: &mut Moteur3D, text: &str, size: f32, max_w: f32| -> Vec<String> {
+            let mut out: Vec<String> = Vec::new();
+            for para in text.split('\n') {
+                let mut current = String::new();
+                for word in para.split_whitespace() {
+                    let test = if current.is_empty() {
+                        word.to_string()
+                    } else {
+                        format!("{} {}", current, word)
+                    };
+                    if moteur.ui_text_largeur(&test, size) <= max_w {
+                        current = test;
+                    } else {
+                        if !current.is_empty() { out.push(current); }
+                        current = word.to_string();
+                    }
+                }
+                if !current.is_empty() {
+                    out.push(current);
+                } else if para.trim().is_empty() {
+                    out.push(String::new());
+                }
+            }
+            if out.is_empty() { out.push(String::new()); }
+            out
+        };
+
+        // Préparation des blocs de texte.
+        let nom_lines = wrap(moteur, &so.nom, 13.0, usable);
+        let rang_txt = format!("Rang {}", so.rang);
+        let cout_txt = format!("Coût : {} PA", so.cout_pa);
+        let portee_txt = format!("Portée : {} à {}", so.portee_min, so.portee_max);
+        let vue = if so.ligne_de_vue { "avec ligne de vue" } else { "sans ligne de vue" };
+        let lancable_txt = format!("Lançable {}", vue);
+        let critique_txt = format!("Critique : {} %", so.chance_critique);
+        let desc_lines = if so.description.is_empty() {
+            Vec::new()
+        } else {
+            wrap(moteur, &so.description, 10.0, usable)
+        };
+        let effet_txt = if so.effets.is_empty() {
+            format!("Dégâts de base {}, zone {:?} taille {}", so.degats_base, so.forme, so.taille_zone)
+        } else {
+            so.effets.clone()
+        };
+        let effet_lines = wrap(moteur, &effet_txt, 10.0, usable);
+        let crit_effect_txt = if so.effets_critiques.is_empty() { "-".to_string() } else { so.effets_critiques.clone() };
+        let crit_effect_lines = wrap(moteur, &crit_effect_txt, 10.0, usable);
+
+        // Calcul de la hauteur totale.
+        let nom_h = nom_lines.len() as f32 * 13.0 * 1.2;
+        let rang_h = 10.0 * 1.2;
+        let icon_block = 32.0_f32.max(nom_h) + rang_h + 4.0;
+        let mut th = margin;
+        th += icon_block + 4.0;
+        for _ in 0..4 { th += 11.0 * 1.2; }
+        if !desc_lines.is_empty() {
+            th += desc_lines.len() as f32 * 10.0 * 1.2;
+            th += 2.0;
+        }
+        th += 10.0 * 1.2 + 1.0;
+        th += effet_lines.len() as f32 * 10.0 * 1.2;
+        th += 2.0;
+        th += 10.0 * 1.2 + 1.0;
+        th += crit_effect_lines.len() as f32 * 10.0 * 1.2;
+        th += margin;
+
         // Position initiale à droite de la case, puis contrainte pour rester dans la fenêtre.
         let mut tx = cx + cell + 8.0;
         if tx + tw > sw { tx = cx - tw - 8.0; }
@@ -1039,32 +1110,45 @@ impl App {
         let mut ty = cy;
         if ty < 0.0 { ty = 0.0; }
         if ty + th > sh { ty = (sh - th).max(0.0); }
+
         moteur.ui_rect(tx, ty, tw, th, [0.08, 0.08, 0.14, 0.95]);
         moteur.ui_rect(tx, ty, tw, 2.0, [0.4, 0.6, 1.0, 1.0]);
-        let mut ly = ty + 6.0;
-        // Emplacement icone + nom.
-        moteur.ui_rect(tx + 6.0, ly, 32.0, 32.0, [0.15, 0.15, 0.25, 1.0]);
-        moteur.ui_text(tx + 44.0, ly + 2.0, &so.nom, 13.0, [1.0, 0.84, 0.0, 1.0]);
-        moteur.ui_text(tx + 44.0, ly + 18.0, &format!("Rang {}", so.rang), 10.0, [0.9, 0.9, 0.9, 1.0]);
-        ly += 40.0;
-        moteur.ui_text(tx + 6.0, ly, &format!("Coût : {} PA", so.cout_pa), 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
-        moteur.ui_text(tx + 6.0, ly, &format!("Portée : {} à {}", so.portee_min, so.portee_max), 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
-        let vue = if so.ligne_de_vue { "avec ligne de vue" } else { "sans ligne de vue" };
-        moteur.ui_text(tx + 6.0, ly, &format!("Lançable {}", vue), 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
-        moteur.ui_text(tx + 6.0, ly, &format!("Critique : {} %", so.chance_critique), 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
-        if !so.description.is_empty() {
-            moteur.ui_text(tx + 6.0, ly, &so.description, 10.0, [0.7, 0.85, 1.0, 1.0]); ly += 14.0;
+        let mut ly = ty + margin;
+        // Icône + nom + rang.
+        moteur.ui_rect(tx + margin, ly, 32.0, 32.0, [0.15, 0.15, 0.25, 1.0]);
+        let mut name_y = ly + 2.0;
+        for line in &nom_lines {
+            moteur.ui_text(tx + 44.0, name_y, line, 13.0, [1.0, 0.84, 0.0, 1.0]);
+            name_y += 13.0 * 1.2;
         }
-        moteur.ui_text(tx + 6.0, ly, "EFFET :", 10.0, [1.0, 0.6, 0.3, 1.0]); ly += 13.0;
-        let effet_txt = if so.effets.is_empty() {
-            format!("Dégâts de base {}, zone {:?} taille {}", so.degats_base, so.forme, so.taille_zone)
-        } else {
-            so.effets.clone()
-        };
-        moteur.ui_text(tx + 6.0, ly, &effet_txt, 10.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
-        moteur.ui_text(tx + 6.0, ly, "EFFETS CRITIQUES :", 10.0, [1.0, 0.6, 0.3, 1.0]); ly += 13.0;
-        let crit_txt = if so.effets_critiques.is_empty() { "-".to_string() } else { so.effets_critiques.clone() };
-        moteur.ui_text(tx + 6.0, ly, &crit_txt, 10.0, [0.9, 0.9, 0.9, 1.0]);
+        moteur.ui_text(tx + 44.0, name_y + 2.0, &rang_txt, 10.0, [0.9, 0.9, 0.9, 1.0]);
+        ly += icon_block + 4.0;
+        // Lignes simples.
+        moteur.ui_text(tx + margin, ly, &cout_txt, 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 11.0 * 1.2;
+        moteur.ui_text(tx + margin, ly, &portee_txt, 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 11.0 * 1.2;
+        moteur.ui_text(tx + margin, ly, &lancable_txt, 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 11.0 * 1.2;
+        moteur.ui_text(tx + margin, ly, &critique_txt, 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 11.0 * 1.2;
+        // Description.
+        if !desc_lines.is_empty() {
+            for line in &desc_lines {
+                moteur.ui_text(tx + margin, ly, line, 10.0, [0.7, 0.85, 1.0, 1.0]);
+                ly += 10.0 * 1.2;
+            }
+            ly += 2.0;
+        }
+        // Effet.
+        moteur.ui_text(tx + margin, ly, "EFFET :", 10.0, [1.0, 0.6, 0.3, 1.0]); ly += 10.0 * 1.2 + 1.0;
+        for line in &effet_lines {
+            moteur.ui_text(tx + margin, ly, line, 10.0, [0.9, 0.9, 0.9, 1.0]);
+            ly += 10.0 * 1.2;
+        }
+        ly += 2.0;
+        // Effets critiques.
+        moteur.ui_text(tx + margin, ly, "EFFETS CRITIQUES :", 10.0, [1.0, 0.6, 0.3, 1.0]); ly += 10.0 * 1.2 + 1.0;
+        for line in &crit_effect_lines {
+            moteur.ui_text(tx + margin, ly, line, 10.0, [0.9, 0.9, 0.9, 1.0]);
+            ly += 10.0 * 1.2;
+        }
     }
 
     fn dessiner_panneau_inventaire(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, message_panneau: &str) {

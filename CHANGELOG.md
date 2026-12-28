@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.39] - 2026-12-28
+
+### Changed
+
+- L'infobulle d'un sort a désormais une hauteur adaptée à son contenu (retour à la ligne automatique des textes longs), pour une largeur fixe de 260 px.
+
 ## [0.17.38] - 2026-12-28
 
 ### Added
