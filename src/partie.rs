@@ -197,11 +197,16 @@ impl Partie {
     /// Vrai si le sort donne est selectionnable/lancable maintenant
     /// (tour du joueur, combat non termine, PA suffisants).
     pub fn sort_lancable(&self, sort: &crate::sort::Sort) -> bool {
-        self.etat.est_tour_joueur() && !self.combat_termine && self.etat.peut_lancer(sort)
+        self.etat.est_tour_joueur() && self.placement_termine && !self.combat_termine && self.etat.peut_lancer(sort)
     }
 
     /// Cases atteignables par le héros avec ses PM restants (zone bleue).
+    /// Pendant la phase de placement, aucune case n'est atteignable : le combat
+    /// n'a pas encore commencé.
     pub fn cases_de_deplacement(&self, carte: &Grille) -> Vec<Position> {
+        if !self.placement_termine {
+            return Vec::new();
+        }
         cases_atteignables_avec_obstacles(carte, &self.pos_heros, self.etat.pm_restants, &Contexte::Combat, &[self.pos_monstre])
     }
 
@@ -229,7 +234,7 @@ impl Partie {
     /// Recalcule le chemin vers `cible`. Retourne vrai si le héros doit marcher.
     /// Refusé hors du tour du joueur.
     pub fn demander_deplacement(&mut self, carte: &Grille, cible: &Position) -> bool {
-        if !self.etat.est_tour_joueur() {
+        if !self.placement_termine || !self.etat.est_tour_joueur() {
             self.chemin.clear();
             return false;
         }
@@ -252,7 +257,7 @@ impl Partie {
     /// Retourne faux (sans rien changer) si le pas est interdit, hors tour du
     /// joueur ou trop cher.
     pub fn avancer_sur(&mut self, carte: &Grille, depuis: &Position, vers: &Position) -> bool {
-        if !self.etat.est_tour_joueur() {
+        if !self.placement_termine || !self.etat.est_tour_joueur() {
             return false;
         }
         if *vers == self.pos_monstre {
@@ -273,6 +278,11 @@ impl Partie {
     /// Lance le sort du héros sur `vise`. Applique toutes les règles :
     /// carte, PA, portée, zone, dégâts, mort du monstre.
     pub fn lancer_sort(&mut self, carte: &Grille, vise: &Position) {
+        if !self.placement_termine {
+            self.set_message("Phase de placement : cliquez sur Prêt.".to_string());
+            self.zone_sort.clear();
+            return;
+        }
         if !self.etat.est_tour_joueur() {
             self.set_message("Attends ton tour !".to_string());
             self.zone_sort.clear();
@@ -334,7 +344,12 @@ impl Partie {
     }
 
     /// Le joueur passe la main : le camp du monstre devient actif.
+    /// Refusé pendant la phase de placement (le bouton « Prêt » doit d'abord
+    /// terminer la phase de placement).
     pub fn terminer_tour_joueur(&mut self) {
+        if !self.placement_termine {
+            return;
+        }
         // Sauvegarde l'état du joueur, puis bascule sur l'état du monstre (régénéré).
         self.etat_joueur = self.etat.clone();
         self.etat = self.etat_monstre.clone();
@@ -427,6 +442,7 @@ mod tests {
     fn avancer_sur_consomme_les_pm() {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
+        p.placement_termine = true;
         let pm_avant = p.etat.pm_restants;
         assert!(p.avancer_sur(&carte, &Position::nouveau(0, 0), &Position::nouveau(1, 0)));
         assert_eq!(p.pos_heros, Position::nouveau(1, 0));
@@ -437,6 +453,7 @@ mod tests {
     fn avancer_sur_refuse_sans_pm() {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
+        p.placement_termine = true;
         p.etat.pm_restants = 1;
         // Une diagonale coûte 2 PM : refusée après paiement.
         assert!(!p.avancer_sur(&carte, &Position::nouveau(0, 0), &Position::nouveau(1, 1)));
@@ -448,6 +465,7 @@ mod tests {
     fn sort_hors_carte_ne_coute_rien() {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
+        p.placement_termine = true;
         let pa_avant = p.etat.pa_restants;
         p.lancer_sort(&carte, &Position::nouveau(9, 9));
         assert_eq!(p.message, "Clic hors de la carte !");
@@ -458,6 +476,7 @@ mod tests {
     fn sort_sans_pa_refuse() {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
+        p.placement_termine = true;
         p.etat.pa_restants = 2; // le sort coûte 3 PA
         p.lancer_sort(&carte, &Position::nouveau(3, 3));
         assert_eq!(p.message, "Pas assez de PA pour ce sort !");
@@ -467,6 +486,7 @@ mod tests {
     fn sort_hors_portee_refuse_sans_payer() {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
+        p.placement_termine = true;
         p.po_bonus = 0;
         let pa_avant = p.etat.pa_restants;
         p.lancer_sort(&carte, &Position::nouveau(5, 5)); // distance 5, max 4
@@ -478,6 +498,7 @@ mod tests {
     fn bonus_po_augmente_la_portee_max() {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
+        p.placement_termine = true;
         p.po_bonus = 1;
         p.pos_monstre = Position::nouveau(3, 2);
         // Distance 5 (Manhattan) : hors portée sans bonus, atteignable avec +1 PO.
@@ -490,6 +511,7 @@ mod tests {
     #[test]
     fn texte_portee_avec_et_sans_bonus() {
         let mut p = Partie::nouvelle();
+        p.placement_termine = true;
         p.po_bonus = 0;
         assert_eq!(p.texte_portee(), "1 à 4 PO");
         p.po_bonus = 2;
@@ -500,6 +522,7 @@ mod tests {
     fn sort_sur_le_monstre_inflige_des_degats() {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
+        p.placement_termine = true;
         p.pos_monstre = Position::nouveau(2, 2);
         p.lancer_sort(&carte, &Position::nouveau(2, 2));
         // 5 + 3 + 0 = 8 bruts, 25 % de résistance -> 6.
@@ -512,6 +535,7 @@ mod tests {
     fn sort_hors_zone_consomme_les_pa_quand_meme() {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
+        p.placement_termine = true;
         p.lancer_sort(&carte, &Position::nouveau(1, 1)); // loin du monstre
         assert_eq!(p.message, "Sort lancé, mais le monstre n'est pas dans la zone.");
         assert_eq!(p.pv_monstre, p.pv_monstre_max);
@@ -522,6 +546,7 @@ mod tests {
     fn monstre_tue_termine_le_combat() {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
+        p.placement_termine = true;
         p.pv_monstre = 1;
         p.pos_monstre = Position::nouveau(2, 2);
         p.lancer_sort(&carte, &Position::nouveau(2, 2));
@@ -534,6 +559,7 @@ mod tests {
     fn tour_monstre_adjacent_blesse_le_heros() {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
+        p.placement_termine = true;
         p.pos_monstre = Position::nouveau(1, 0);
         p.terminer_tour_joueur();
         p.jouer_tour_monstre(&carte);
@@ -545,6 +571,7 @@ mod tests {
     fn mort_du_heros_termine_le_combat() {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
+        p.placement_termine = true;
         p.pos_monstre = Position::nouveau(1, 0);
         p.pv_heros = 5;
         p.terminer_tour_joueur();
@@ -558,6 +585,7 @@ mod tests {
     fn deplacement_refuse_pendant_le_tour_du_monstre() {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
+        p.placement_termine = true;
         p.terminer_tour_joueur();
         let pm_avant = p.etat.pm_restants;
         assert!(!p.demander_deplacement(&carte, &Position::nouveau(1, 0)));
@@ -571,6 +599,7 @@ mod tests {
     fn sort_refuse_pendant_le_tour_du_monstre() {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
+        p.placement_termine = true;
         p.terminer_tour_joueur();
         let pa_avant = p.etat.pa_restants;
         let pv_avant = p.pv_monstre;
@@ -583,6 +612,7 @@ mod tests {
     #[test]
     fn fin_tour_monstre_rend_la_main() {
         let mut p = Partie::nouvelle();
+        p.placement_termine = true;
         p.terminer_tour_joueur();
         p.fin_tour_monstre();
         assert!(p.etat.est_tour_joueur());
@@ -593,6 +623,7 @@ mod tests {
     #[test]
     fn recommencer_remet_tout_a_zero() {
         let mut p = Partie::nouvelle();
+        p.placement_termine = true;
         p.pv_heros = 3;
         p.pv_monstre = 2;
         p.combat_termine = true;
@@ -607,6 +638,7 @@ mod tests {
     #[test]
     fn reinitialiser_apres_defaite_remet_les_pv_au_max() {
         let mut p = Partie::nouvelle();
+        p.placement_termine = true;
         p.pv_heros = 0;
         p.pv_monstre = 4;
         p.combat_termine = true;

@@ -401,7 +401,7 @@ impl App {
         if self.mode == Mode::Combat && self.partie.etat.est_tour_joueur() {
             self.partie.etat_joueur = self.partie.etat.clone();
         }
-        if self.mode == Mode::Combat && !self.partie.combat_termine {
+        if self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.placement_termine {
             if !self.partie.etat.est_tour_joueur() {
                 if !self.partie.monstre_a_joue {
                     // Calcule le tour du monstre sans téléporter : on anime
@@ -1174,7 +1174,7 @@ impl ApplicationHandler for App {
                 }
 
                 // Espace pour passer le tour, meme si un panneau est ouvert.
-                if self.mode == Mode::Combat && !self.partie.combat_termine && code == KeyCode::Space && self.partie.etat.est_tour_joueur() {
+                if self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.placement_termine && code == KeyCode::Space && self.partie.etat.est_tour_joueur() {
                     if self.anim_en_cours {
                         // On laisse le déplacement se terminer avant de passer le tour.
                         self.fin_tour_demandee = true;
@@ -1280,7 +1280,7 @@ impl ApplicationHandler for App {
                     }
 
                     // Combat
-                    if self.mode == Mode::Combat && !self.partie.combat_termine {
+                    if self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.placement_termine {
                         let i_sort = match code {
                             KeyCode::Digit1 => Some(0usize), KeyCode::Digit2 => Some(1), KeyCode::Digit3 => Some(2),
                             KeyCode::Digit4 => Some(3), KeyCode::Digit5 => Some(4), KeyCode::Digit6 => Some(5),
@@ -1840,7 +1840,7 @@ impl ApplicationHandler for App {
                         }
                     }
                     // Clic sur une case de la barre de sorts : sélectionne/déselectionne le sort.
-                    if matches!(button, winit::event::MouseButton::Left) && self.mode == Mode::Combat && !self.partie.combat_termine {
+                    if matches!(button, winit::event::MouseButton::Left) && self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.placement_termine {
                         let etat_barre = self.modules.get(Module::BarreSortsObjets);
                         if etat_barre.visible {
                             let (x0, y0) = etat_barre.position;
@@ -1917,7 +1917,7 @@ impl ApplicationHandler for App {
                                         }
                                     }
                                 }
-                            } else if self.mode == Mode::Combat && !self.partie.combat_termine {
+                            } else if self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.placement_termine {
                                 if !self.partie.etat.est_tour_joueur() {
                                     self.partie.set_message("Attends ton tour !".to_string());
                                 } else if matches!(button, winit::event::MouseButton::Left) {
@@ -2521,7 +2521,7 @@ impl ApplicationHandler for App {
                     // Surbrillance des cases atteignables en combat.
                     let mut surbrillance: Vec<(i32, i32)> = Vec::new();
                     let mut couleur_surbrillance = [0.30, 0.62, 0.16];
-                    if self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.etat.est_tour_joueur() {
+                    if self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.placement_termine && self.partie.etat.est_tour_joueur() {
                         if self.sort_selectionne {
                             for p in self.partie.cases_de_sort(&self.carte) {
                                 surbrillance.push((p.x, (h - 1) - p.y));

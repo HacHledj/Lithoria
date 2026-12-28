@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-28
+
+### Added
+
+- Phase de placement : pendant la phase de placement (avant « Prêt »), les actions de combat (déplacement, sorts, fin de tour, tour du monstre) sont désactivées ; seul le bouton « Prêt » termine la phase et démarre le combat.
+
 ## [0.15.0] - 2026-12-28
 
 ### Added
