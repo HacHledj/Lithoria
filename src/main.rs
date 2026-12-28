@@ -2633,9 +2633,7 @@ impl ApplicationHandler for App {
                 if let Some(m) = self.moteur.as_mut() {
                     // HUD exploration
                     if !self.mode_editeur && self.mode == Mode::Exploration {
-                        m.ui_text(20.0, 40.0, "MODE EXPLORATION", 24.0, [0.0,1.0,0.0,1.0]);
-                        m.ui_text(20.0, 70.0, &self.message_jeu, 20.0, [0.83,0.83,0.83,1.0]);
-                        m.ui_text(20.0, 100.0, "E = éditeur", 16.0, [0.83,0.83,0.83,1.0]);
+                        m.ui_text(20.0, 40.0, "E = éditeur", 16.0, [0.83,0.83,0.83,1.0]);
                     }
                     if self.mode_editeur {
                         m.ui_text(20.0, 40.0, "MODE ÉDITEUR", 28.0, [1.0,0.84,0.0,1.0]);
