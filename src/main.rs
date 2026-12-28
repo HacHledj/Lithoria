@@ -1644,11 +1644,6 @@ impl ApplicationHandler for App {
                             }
                             self.mettre_a_jour_titre(); return;
                         }
-                        if code == KeyCode::KeyA && self.partie.etat.est_tour_joueur() {
-                            let cible = self.partie.pos_monstre;
-                            self.partie.lancer_sort(&self.carte, &cible);
-                            self.mettre_a_jour_titre(); return;
-                        }
                         if code == KeyCode::Space && self.partie.etat.est_tour_joueur() {
                             if self.anim_en_cours {
                                 // On laisse le déplacement se terminer avant de passer le tour.

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.36] - 2026-12-28
+
+### Fixed
+
+- Suppression du raccourci clavier codé en dur (touche physique A, qui correspond à Q sur AZERTY) qui lançait directement le sort sélectionné sur le monstre. Un sort ne se lance désormais que par clic sur une case valide ; les touches ne font que sélectionner un sort.
+
 ## [0.17.35] - 2026-12-28
 
 ### Added
