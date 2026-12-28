@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.32] - 2026-12-28
+
+### Changed
+
+- Options > Raccourcis > Menus : ajout des raccourcis configurables « Ouvrir Inventaire » (défaut I) et « Fiche Caractéristiques » (défaut C).
+- Suppression complète des raccourcis codés en dur « N » (changement de carte) et « M » (connexion multijoueur).
+
 ## [0.17.31] - 2026-12-28
 
 ### Fixed

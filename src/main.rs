@@ -12,7 +12,6 @@ use mon_jeu_dragon::ia::calculer_tour_ia;
 use mon_jeu_dragon::partie::{Partie, DELAI_TOUR_MONSTRE};
 use mon_jeu_dragon::personnage::{CHEMIN_SAUVEGARDE, Heros, POINTS_PAR_NIVEAU};
 use mon_jeu_dragon::reseau::Action;
-use mon_jeu_dragon::serveur::ADRESSE_DEFAUT;
 use mon_jeu_dragon::pathfinding::pathfinding_a_star;
 
 use mon_jeu_dragon::{Contexte, Grille, Position, TypeCase};
@@ -195,6 +194,8 @@ struct App {
     options_raccourcis: [String; 12],
     options_raccourci_corps_a_corps: String,
     options_raccourci_fin_de_tour: String,
+    options_raccourci_fiche_carac: String,
+    options_raccourci_ouvrir_inventaire: String,
     // Index de l'emplacement en cours d'édition (fenêtre Options).
     options_raccourci_actif: Option<usize>,
     // Texte en cours de saisie pour l'emplacement actif.
@@ -351,11 +352,40 @@ impl App {
         !canon_cfg.is_empty() && canon_touche == canon_cfg
     }
 
+    /// Indique si la touche pressée correspond à un raccourci configurable donné.
+    fn est_raccourci_cfg(&self, code: KeyCode, text: Option<&str>, cfg: &str) -> bool {
+        let t = text.and_then(|t| t.chars().next().map(|c| c.to_string().to_uppercase()))
+            .or_else(|| match code {
+                KeyCode::F1 => Some("F1".to_string()), KeyCode::F2 => Some("F2".to_string()),
+                KeyCode::F3 => Some("F3".to_string()), KeyCode::F4 => Some("F4".to_string()),
+                KeyCode::F5 => Some("F5".to_string()), KeyCode::F6 => Some("F6".to_string()),
+                KeyCode::F7 => Some("F7".to_string()), KeyCode::F8 => Some("F8".to_string()),
+                KeyCode::F9 => Some("F9".to_string()), KeyCode::F10 => Some("F10".to_string()),
+                KeyCode::F11 => Some("F11".to_string()), KeyCode::F12 => Some("F12".to_string()),
+                KeyCode::Space => Some("SPACE".to_string()),
+                _ => None,
+            });
+        let canon_touche = match t.as_deref() {
+            Some("ESPACE") | Some("SPACE") | Some("SPACEBAR") | Some(" ") => "SPACE".to_string(),
+            Some(s) => s.to_string(),
+            None => return false,
+        };
+        let cfg = cfg.trim();
+        if cfg.is_empty() { return false; }
+        let canon_cfg = match cfg.to_uppercase().as_str() {
+            "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
+            s => s.to_string(),
+        };
+        !canon_cfg.is_empty() && canon_touche == canon_cfg
+    }
+
     /// Sauvegarde les raccourcis de la barre rapide.
     fn sauvegarder_raccourcis(&self) {
         let mut vals: Vec<String> = self.options_raccourcis.to_vec();
         vals.push(self.options_raccourci_corps_a_corps.clone());
         vals.push(self.options_raccourci_fin_de_tour.clone());
+        vals.push(self.options_raccourci_fiche_carac.clone());
+        vals.push(self.options_raccourci_ouvrir_inventaire.clone());
         if let Ok(contenu) = serde_json::to_string_pretty(&vals) {
             let _ = std::fs::write("raccourcis.json", contenu);
         }
@@ -1270,8 +1300,12 @@ impl ApplicationHandler for App {
                                 self.options_raccourcis[i] = self.options_texte_raccourci.trim().to_string();
                             } else if i == 12 {
                                 self.options_raccourci_corps_a_corps = self.options_texte_raccourci.trim().to_string();
-                            } else {
+                            } else if i == 13 {
                                 self.options_raccourci_fin_de_tour = self.options_texte_raccourci.trim().to_string();
+                            } else if i == 14 {
+                                self.options_raccourci_fiche_carac = self.options_texte_raccourci.trim().to_string();
+                            } else if i == 15 {
+                                self.options_raccourci_ouvrir_inventaire = self.options_texte_raccourci.trim().to_string();
                             }
                         }
                         self.options_raccourci_actif = None;
@@ -1321,13 +1355,13 @@ impl ApplicationHandler for App {
 
                 // Panneaux
                 if !self.mode_editeur && self.mode == Mode::Exploration {
-                    if code == KeyCode::KeyC {
+                    if self.est_raccourci_cfg(code, text.as_deref(), &self.options_raccourci_fiche_carac) {
                         self.basculer_panneau(Module::FicheHeros); return;
                     }
                     if code == KeyCode::KeyS {
                         self.basculer_panneau(Module::Sorts); return;
                     }
-                    if code == KeyCode::KeyI {
+                    if self.est_raccourci_cfg(code, text.as_deref(), &self.options_raccourci_ouvrir_inventaire) {
                         self.basculer_panneau(Module::Inventaire); return;
                     }
                 }
@@ -1435,30 +1469,6 @@ impl ApplicationHandler for App {
                         return;
                     }
 
-                    // Multijoueur connexion : M
-                    if code == KeyCode::KeyM && self.mode == Mode::Exploration {
-                        match ClientReseau::connecter(ADRESSE_DEFAUT, "Joueur") {
-                            Ok(c) => {
-                                self.client = Some(c);
-                                self.carte = charger_map("data/map_depart.json").unwrap_or_else(|_| self.carte.clone());
-                                if let Some(premier) = self.partie.sorts.first() { self.partie.sort = premier.clone(); }
-                                self.mode = Mode::Multijoueur;
-                                self.message_jeu = "Connecté.".to_string();
-                            }
-                            Err(e) => self.message_jeu = format!("Connexion impossible ({}). Lance serveur.exe d'abord.", e),
-                        }
-                        self.mettre_a_jour_titre(); return;
-                    }
-
-                    // Changement de carte : N
-                    if code == KeyCode::KeyN && !self.cartes_dispo.is_empty() && self.mode == Mode::Exploration {
-                        self.index_carte = (self.index_carte + 1) % self.cartes_dispo.len();
-                        let chemin = self.cartes_dispo[self.index_carte].clone();
-                        self.changer_carte(&chemin, Position::nouveau(0, 0));
-                        self.monstre_pos = Some(self.carte.position_spawn_monstre());
-                        self.message_jeu = format!("Carte {} chargée.", self.index_carte + 1);
-                        self.mettre_a_jour_titre(); return;
-                    }
 
                     // Exploration
                     if self.mode == Mode::Exploration {
@@ -1941,6 +1951,37 @@ impl ApplicationHandler for App {
                             }
                             cy += 30.0;
                             let ouvert = if self.options_onglet == 0 { self.options_cat_general[idx] } else { self.options_cat_raccourcis[idx] };
+                            if ouvert && self.options_onglet == 1 && *c == "Menus" {
+                                // Champ Ouvrir Inventaire.
+                                {
+                                    let fx = px + 200.0;
+                                    let fy = cy;
+                                    let fw = pw - 216.0;
+                                    let fh = 24.0;
+                                    if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
+                                        self.options_raccourci_actif = Some(15);
+                                        self.options_texte_raccourci = self.options_raccourci_ouvrir_inventaire.clone();
+                                        self.options_raccourci_nouveau = true;
+                                        return;
+                                    }
+                                    cy += 28.0;
+                                }
+                                // Champ Fiche Caractéristiques.
+                                {
+                                    let fx = px + 200.0;
+                                    let fy = cy;
+                                    let fw = pw - 216.0;
+                                    let fh = 24.0;
+                                    if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
+                                        self.options_raccourci_actif = Some(14);
+                                        self.options_texte_raccourci = self.options_raccourci_fiche_carac.clone();
+                                        self.options_raccourci_nouveau = true;
+                                        return;
+                                    }
+                                    cy += 28.0;
+                                }
+                                cy += 6.0;
+                            }
                             if ouvert && self.options_onglet == 1 && *c == "Combat" {
                                 // Champ Fin de tour.
                                 {
@@ -3121,6 +3162,9 @@ impl ApplicationHandler for App {
                                 } else {
                                     self.options_cat_raccourcis[idx]
                                 };
+                                if ouvert && self.options_onglet == 1 && *c == "Menus" {
+                                    cy += 2.0 * 28.0 + 6.0;
+                                }
                                 if ouvert && self.options_onglet == 1 && *c == "Combat" {
                                     cy += 1.0 * 28.0 + 6.0;
                                 }
@@ -3162,6 +3206,43 @@ impl ApplicationHandler for App {
                             } else {
                                 self.options_cat_raccourcis[idx]
                             };
+                            if ouvert && self.options_onglet == 1 && *c == "Menus" {
+                                // Champ Ouvrir Inventaire.
+                                {
+                                    let row_y = cy;
+                                    if row_y + 24.0 > content_top && row_y < content_bottom {
+                                        m.ui_text(px + 24.0, row_y + 4.0, "Ouvrir Inventaire", 13.0, [0.9, 0.9, 0.95, 1.0]);
+                                        let field_color = if self.options_raccourci_actif == Some(15) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
+                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
+                                        let texte = if self.options_raccourci_actif == Some(15) {
+                                            self.options_texte_raccourci.as_str()
+                                        } else {
+                                            self.options_raccourci_ouvrir_inventaire.as_str()
+                                        };
+                                        let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+                                        m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                    }
+                                    cy += 28.0;
+                                }
+                                // Champ Fiche Caractéristiques.
+                                {
+                                    let row_y = cy;
+                                    if row_y + 24.0 > content_top && row_y < content_bottom {
+                                        m.ui_text(px + 24.0, row_y + 4.0, "Fiche Caractéristiques", 13.0, [0.9, 0.9, 0.95, 1.0]);
+                                        let field_color = if self.options_raccourci_actif == Some(14) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
+                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
+                                        let texte = if self.options_raccourci_actif == Some(14) {
+                                            self.options_texte_raccourci.as_str()
+                                        } else {
+                                            self.options_raccourci_fiche_carac.as_str()
+                                        };
+                                        let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+                                        m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                    }
+                                    cy += 28.0;
+                                }
+                                cy += 6.0;
+                            }
                             if ouvert && self.options_onglet == 1 && *c == "Combat" {
                                 // Champ Fin de tour.
                                 {
@@ -3357,6 +3438,8 @@ fn main() {
     let mut options_raccourcis: [String; 12] = Default::default();
     let mut options_raccourci_corps_a_corps: String = "²".to_string();
     let mut options_raccourci_fin_de_tour: String = "Espace".to_string();
+    let mut options_raccourci_fiche_carac: String = "C".to_string();
+    let mut options_raccourci_ouvrir_inventaire: String = "I".to_string();
     if let Ok(contenu) = std::fs::read_to_string("raccourcis.json") {
         if let Ok(vals) = serde_json::from_str::<Vec<String>>(&contenu) {
             for (i, v) in vals.iter().enumerate().take(12) {
@@ -3367,6 +3450,12 @@ fn main() {
             }
             if let Some(v) = vals.get(13) {
                 if !v.trim().is_empty() { options_raccourci_fin_de_tour = v.clone(); }
+            }
+            if let Some(v) = vals.get(14) {
+                if !v.trim().is_empty() { options_raccourci_fiche_carac = v.clone(); }
+            }
+            if let Some(v) = vals.get(15) {
+                if !v.trim().is_empty() { options_raccourci_ouvrir_inventaire = v.clone(); }
             }
         }
     }
@@ -3381,6 +3470,8 @@ fn main() {
     if options_raccourcis[10].trim().is_empty() { options_raccourcis[10] = ")".to_string(); }
     if options_raccourcis[11].trim().is_empty() { options_raccourcis[11] = "=".to_string(); }
     if options_raccourci_fin_de_tour.trim().is_empty() { options_raccourci_fin_de_tour = "Espace".to_string(); }
+    if options_raccourci_fiche_carac.trim().is_empty() { options_raccourci_fiche_carac = "C".to_string(); }
+    if options_raccourci_ouvrir_inventaire.trim().is_empty() { options_raccourci_ouvrir_inventaire = "I".to_string(); }
     // Chargement des emplacements de la barre de sorts.
     let mut barre_sorts: [Option<String>; 12] = [const { None }; 12];
     let mut barre_sorts_charge = false;
@@ -3441,6 +3532,8 @@ fn main() {
         options_raccourcis,
         options_raccourci_corps_a_corps,
         options_raccourci_fin_de_tour,
+        options_raccourci_fiche_carac,
+        options_raccourci_ouvrir_inventaire,
         barre_sorts,
         drag_sort: None,
         sort_dragging: false,
