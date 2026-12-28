@@ -81,7 +81,7 @@ struct MessageChat {
 
 #[derive(Clone, Copy)]
 enum DragSource {
-    Panneau(usize),
+    Panneau,
     Barre(usize),
 }
 
@@ -904,17 +904,19 @@ impl App {
         if heros.sorts.is_empty() {
             moteur.ui_text(x + 16.0, y + 40.0, "(aucun sort)", 18.0, [0.83,0.83,0.83,1.0]);
         } else {
-            let cell = 30.0;
+            let icon = 30.0;
+            let entry_w = 120.0;
+            let entry_h = 34.0;
             let gap = 4.0;
-            let cols = 8usize;
+            let cols = 3usize;
             for (i, sort) in heros.sorts.iter().enumerate() {
                 let col = i % cols;
                 let row = i / cols;
-                let cx = x + 16.0 + col as f32 * (cell + gap);
-                let cy = y + 40.0 + row as f32 * (cell + gap);
-                moteur.ui_rect(cx, cy, cell, cell, [0.12, 0.12, 0.22, 0.8]);
+                let cx = x + 16.0 + col as f32 * (entry_w + gap);
+                let cy = y + 40.0 + row as f32 * (entry_h + gap);
+                moteur.ui_rect(cx, cy, icon, icon, [0.12, 0.12, 0.22, 0.8]);
                 moteur.ui_text(cx + 2.0, cy + 2.0, &format!("{}", i + 1), 9.0, [1.0, 0.84, 0.0, 1.0]);
-                moteur.ui_text(cx + 2.0, cy + 14.0, sort, 8.0, [1.0, 1.0, 1.0, 1.0]);
+                moteur.ui_text(cx + icon + 6.0, cy + moteur.ui_decalage_vertical(11.0, icon), sort, 11.0, [1.0, 1.0, 1.0, 1.0]);
             }
         }
         if !message_panneau.is_empty() {
@@ -1549,7 +1551,7 @@ impl ApplicationHandler for App {
                             match cible {
                                 Some(i) => {
                                     match d.source {
-                                        DragSource::Panneau(_) => {
+                                        DragSource::Panneau => {
                                             self.barre_sorts[i] = Some(d.nom.clone());
                                         }
                                         DragSource::Barre(j) => {
@@ -1632,14 +1634,14 @@ impl ApplicationHandler for App {
                 let etat_panneau = self.modules.get(Module::Sorts);
                 if etat_panneau.visible {
                     let (x0, y0) = etat_panneau.position;
-                    let cell = 30.0_f32; let gap = 4.0_f32; let cols = 8usize;
+                    let entry_w = 120.0_f32; let entry_h = 34.0_f32; let gap = 4.0_f32; let cols = 3usize;
                     for (i, _s) in self.heros.sorts.iter().enumerate() {
                         let col = i % cols;
                         let row = i / cols;
-                        let cx = x0 + 16.0 + col as f32 * (cell + gap);
-                        let cy = y0 + 40.0 + row as f32 * (cell + gap);
+                        let cx = x0 + 24.0 + 16.0 + col as f32 * (entry_w + gap);
+                        let cy = y0 + 42.0 + 40.0 + row as f32 * (entry_h + gap);
                         let mx = self.mouse_pos.0; let my = self.mouse_pos.1;
-                        if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
+                        if mx >= cx && mx <= cx + entry_w && my >= cy && my <= cy + entry_h {
                             self.sort_survole_panneau = Some(i);
                         }
                     }
@@ -2129,14 +2131,14 @@ impl ApplicationHandler for App {
                         let etat_panneau = self.modules.get(Module::Sorts);
                         if etat_panneau.visible {
                             let (x0, y0) = etat_panneau.position;
-                            let cell = 30.0_f32; let gap = 4.0_f32; let cols = 8usize;
+                            let entry_w = 120.0_f32; let entry_h = 34.0_f32; let gap = 4.0_f32; let cols = 3usize;
                             for (i, s) in self.heros.sorts.iter().enumerate() {
                                 let col = i % cols;
                                 let row = i / cols;
-                                let cx = x0 + 16.0 + col as f32 * (cell + gap);
-                                let cy = y0 + 40.0 + row as f32 * (cell + gap);
-                                if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
-                                    self.drag_sort = Some(DragSort { source: DragSource::Panneau(i), nom: s.clone(), mx, my, grab_x: mx - cx, grab_y: my - cy });
+                                let cx = x0 + 24.0 + 16.0 + col as f32 * (entry_w + gap);
+                                let cy = y0 + 42.0 + 40.0 + row as f32 * (entry_h + gap);
+                                if mx >= cx && mx <= cx + entry_w && my >= cy && my <= cy + entry_h {
+                                    self.drag_sort = Some(DragSort { source: DragSource::Panneau, nom: s.clone(), mx, my, grab_x: mx - cx, grab_y: my - cy });
                                     self.sort_dragging = false;
                                     self.drag_start = (mx, my);
                                     return;
@@ -2536,11 +2538,11 @@ impl ApplicationHandler for App {
                                         let nom = &self.heros.sorts[idx];
                                         if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == *nom) {
                                             let (x0, y0) = etat.position;
-                                            let cell = 80.0_f32; let gap = 10.0_f32; let cols = 8usize;
+                                            let entry_w = 120.0_f32; let entry_h = 34.0_f32; let gap = 4.0_f32; let cols = 3usize;
                                             let col = idx % cols; let row = idx / cols;
-                                            let cx = x0 + 16.0 + col as f32 * (cell + gap);
-                                            let cy = y0 + 40.0 + row as f32 * (cell + gap);
-                                            Self::dessiner_infobulle_sort(m, cx, cy, cell, so);
+                                            let cx = x0 + 24.0 + 16.0 + col as f32 * (entry_w + gap);
+                                            let cy = y0 + 42.0 + 40.0 + row as f32 * (entry_h + gap);
+                                            Self::dessiner_infobulle_sort(m, cx, cy, 30.0_f32, so);
                                         }
                                     }
                                 }
@@ -2643,7 +2645,7 @@ impl ApplicationHandler for App {
                                     let cx = x0 + 8.0 + i as f32 * (cell + gap);
                                     let cy = y0 + 36.0;
                                     let nom = self.barre_sorts[i].clone();
-                                    let (bg, tc) = if let Some(s) = &nom {
+                                    let bg = if let Some(s) = &nom {
                                         let lancable = self
                                             .partie
                                             .sorts
@@ -2651,19 +2653,12 @@ impl ApplicationHandler for App {
                                             .find(|x| x.nom == *s)
                                             .map(|so| self.partie.sort_lancable(so))
                                             .unwrap_or(false);
-                                        if lancable {
-                                            ([0.12, 0.12, 0.22, 0.9], [1.0, 1.0, 1.0, 1.0])
-                                        } else {
-                                            ([0.06, 0.06, 0.10, 0.9], [0.4, 0.4, 0.45, 1.0])
-                                        }
+                                        if lancable { [0.12, 0.12, 0.22, 0.9] } else { [0.06, 0.06, 0.10, 0.9] }
                                     } else {
-                                        ([0.04, 0.04, 0.08, 0.9], [0.4, 0.4, 0.45, 1.0])
+                                        [0.04, 0.04, 0.08, 0.9]
                                     };
                                     m.ui_rect(cx, cy, cell, cell, bg);
                                     m.ui_text(cx + 2.0, cy + 2.0, &format!("{}", i + 1), 9.0, [1.0, 0.84, 0.0, 1.0]);
-                                    if let Some(s) = &nom {
-                                        m.ui_text(cx + 2.0, cy + 14.0, s, 8.0, tc);
-                                    }
                                 }
                                 if self.heros.sorts.is_empty() {
                                     m.ui_text(x0 + 12.0, y0 + 44.0, "(aucun sort)", 12.0, [0.6, 0.6, 0.6, 1.0]);

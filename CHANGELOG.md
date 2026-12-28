@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.10] - 2026-12-28
+
+### Fixed
+
+- Panneau Sorts : disposition icône à gauche et nom à droite (3 colonnes) ; correction des coordonnées de détection du glisser-déposer et du survol.
+- Barre de sorts : affichage de l'icône uniquement.
+
 ## [0.17.9] - 2026-12-28
 
 ### Fixed

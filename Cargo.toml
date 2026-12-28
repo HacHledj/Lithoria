@@ -1,6 +1,6 @@
 [package]
 name = "mon-jeu-dragon"
-version = "0.17.9"
+version = "0.17.10"
 edition = "2024"
 default-run = "mon-jeu-dragon"
 
