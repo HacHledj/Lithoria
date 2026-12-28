@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.23] - 2026-12-28
+
+### Changed
+
+- Hauteur minimale des modules adaptée à l'état réduit de la barre de titre ; normalisation des tailles au démarrage/mise à jour.
+
 ## [0.17.22] - 2026-12-28
 
 ### Changed

@@ -281,7 +281,8 @@ impl ModuleHud {
 
     /// Taille minimale du module selon son contenu (MiniCarte : 10×10).
     pub fn taille_minimale(&self) -> (f32, f32) {
-        match self.module {
+        let delta_barre = if self.barre_reduite { HAUTEUR_BARRE - 7.0 } else { 0.0 };
+        let (min_w, min_h) = match self.module {
             Module::MiniCarte => (10.0, 10.0),
             Module::VieCaracteristiques => {
                 let e = self.taille_badges / 100.0;
@@ -294,7 +295,8 @@ impl ModuleHud {
             Module::BarreSortsObjets => (420.0, 66.0),
             Module::Emotes => (220.0, 162.0),
             _ => self.module.taille_par_defaut(),
-        }
+        };
+        (min_w, (min_h - delta_barre).max(7.0))
     }
 
     /// Rectangle du module : (x, y, largeur, hauteur).
@@ -624,6 +626,10 @@ impl ModulesHud {
             .iter_mut()
             .find(|m| m.module == module)
             .expect("module inconnu")
+    }
+
+    pub fn iter_mut(&mut self) -> std::slice::IterMut<'_, ModuleHud> {
+        self.modules.iter_mut()
     }
 
     /// Affiche ou masque un module.
@@ -1015,6 +1021,12 @@ impl ModulesHud {
                 m.deplace = saved.deplace;
                 m.verrouille = saved.verrouille;
                 m.barre_reduite = saved.barre_reduite;
+                if saved.barre_reduite {
+                    let delta = HAUTEUR_BARRE - 7.0;
+                    m.taille.1 = (saved.taille.1 - delta).max(m.taille_minimale().1);
+                } else {
+                    m.taille = saved.taille;
+                }
                 if saved.module == Module::VieCaracteristiques {
                     m.definir_taille_badges(saved.taille_badges);
                 }

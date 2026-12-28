@@ -473,6 +473,12 @@ impl App {
     }
 
     fn update(&mut self, dt: f32) {
+        // Normalise la taille des modules selon la barre de titre (réduite ou non).
+        for m in self.modules.iter_mut() {
+            let min = m.taille_minimale();
+            if m.taille.0 < min.0 { m.taille.0 = min.0; }
+            if m.taille.1 < min.1 { m.taille.1 = min.1; }
+        }
         // Synchronise le dernier message de combat vers l'historique du chat.
         if self.partie.message_seq != self.chat_dernier_seq {
             if !self.partie.message.is_empty() {
