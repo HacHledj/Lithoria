@@ -384,6 +384,11 @@ impl App {
                 let delta = new_hb - old_hb;
                 let min_h = m.taille_minimale().1;
                 m.taille.1 = (m.taille.1 + delta).max(min_h);
+                let sh = self.moteur.as_ref().map(|mt| mt.size.height as f32).unwrap_or(720.0);
+                let bottom = m.position.1 + m.taille.1;
+                if bottom > sh {
+                    m.position.1 = (sh - m.taille.1).max(0.0);
+                }
             }
             ActionMenu::ReinitialiserTaille => {
                 let taille = module.taille_par_defaut();
