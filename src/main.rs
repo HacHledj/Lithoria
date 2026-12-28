@@ -2861,8 +2861,19 @@ impl ApplicationHandler for App {
                                 let joueur_actif = self.partie.etat.est_tour_joueur();
                                 let c_joueur = if joueur_actif { [1.0, 1.0, 1.0, 1.0] } else { [0.55, 0.55, 0.55, 1.0] };
                                 let c_monstre = if joueur_actif { [0.55, 0.55, 0.55, 1.0] } else { [1.0, 1.0, 1.0, 1.0] };
+                                let hl = [1.0, 1.0, 1.0, 0.12];
+                                let hl_x = x0 + 4.0;
+                                let hl_w = (etat.taille.0 - 8.0).max(20.0);
+                                if self.partie.placement_termine {
+                                    if joueur_actif {
+                                        m.ui_rect(hl_x, y - 2.0, hl_w, 18.0, hl);
+                                    }
+                                }
                                 m.ui_text(x, y, "1. Joueur", 13.0, c_joueur);
                                 y += 18.0;
+                                if self.partie.placement_termine && !joueur_actif {
+                                    m.ui_rect(hl_x, y - 2.0, hl_w, 18.0, hl);
+                                }
                                 m.ui_text(x, y, "2. Monstre", 13.0, c_monstre);
                             }
                             Module::FinDeTour => {
