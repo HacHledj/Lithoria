@@ -376,10 +376,19 @@ impl Partie {
         self.monstre_a_joue = false;
     }
 
-    /// Remet le combat à zéro (touche R).
+    /// Remet le combat à zéro.
     pub fn recommencer(&mut self) {
         *self = Partie::nouvelle();
         self.set_message("Nouveau combat !".to_string());
+    }
+
+    /// Après la mort du héros : sort du combat et remet l'état du combat à
+    /// jour (PV du héros et du monstre au maximum, PA/PM/tour réinitialisés).
+    /// Le compteur de messages est conservé pour ne pas dupliquer le chat.
+    pub fn reinitialiser_apres_defaite(&mut self, heros: &Heros) {
+        let seq = self.message_seq;
+        *self = Self::avec_heros(heros);
+        self.message_seq = seq;
     }
 
     /// Prépare un combat avec la fiche du héros et des positions de départ
@@ -590,5 +599,21 @@ mod tests {
         assert!(!p.combat_termine);
         assert_eq!(p.etat.num_tour, 1);
         assert_eq!(p.message, "Nouveau combat !");
+    }
+
+    #[test]
+    fn reinitialiser_apres_defaite_remet_les_pv_au_max() {
+        let mut p = Partie::nouvelle();
+        p.pv_heros = 0;
+        p.pv_monstre = 4;
+        p.combat_termine = true;
+        let seq = p.message_seq;
+        p.reinitialiser_apres_defaite(&Heros::par_defaut());
+        assert_eq!(p.pv_heros, p.pv_heros_max);
+        assert_eq!(p.pv_monstre, p.pv_monstre_max);
+        assert!(!p.combat_termine);
+        assert_eq!(p.etat.num_tour, 1);
+        assert!(p.etat.est_tour_joueur());
+        assert_eq!(p.message_seq, seq);
     }
 }

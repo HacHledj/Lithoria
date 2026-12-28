@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.12] - 2026-12-28
+
+### Changed
+
+- Après la mort, l'état du combat est réinitialisé (PV du héros et du monstre au maximum, PA/PM/tour remis à zéro) et le module Vie affiche les PV au maximum en exploration.
+- Suppression du raccourci `R` pour terminer le combat et du message à gauche qui le mentionnait (le retour automatique après 2 secondes reste actif).
+
 ## [0.10.11] - 2026-12-28
 
 ### Changed

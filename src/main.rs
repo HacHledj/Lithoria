@@ -232,6 +232,7 @@ impl App {
     /// d'apparition de la carte, avec le monstre replacé à son point de départ.
     fn retour_spawn_apres_mort(&mut self) {
         self.mode = Mode::Exploration;
+        self.partie.reinitialiser_apres_defaite(&self.heros);
         self.pos_joueur = self.pos_spawn;
         self.hero_visuel = (self.pos_spawn.x as f32, self.pos_spawn.y as f32);
         self.chemin_anim.clear();
@@ -1331,26 +1332,6 @@ impl ApplicationHandler for App {
                         }
                     }
 
-                    // Combat terminé : R
-                    if code == KeyCode::KeyR && self.mode == Mode::Combat && self.partie.combat_termine {
-                        if self.partie.pv_monstre <= 0 {
-                            self.pos_joueur = self.partie.pos_heros;
-                            self.hero_visuel = (self.pos_joueur.x as f32, self.pos_joueur.y as f32);
-                            self.monstre_pos = None;
-                            self.mode = Mode::Exploration;
-                            let monstre = monstre_par_defaut();
-                            let butin = self.heros.recevoir_butin(&monstre.butin, &self.objets);
-                            let niveaux = self.heros.gagner_experience(monstre.experience);
-                            let _ = self.heros.sauvegarder(CHEMIN_SAUVEGARDE);
-                            let tb = if butin.is_empty() { String::new() } else { format!(", butin : {}", butin.join(", ")) };
-                            let tn = if niveaux == 0 { String::new() } else { format!(" | Niveau {} ! +{} points", self.heros.niveau, niveaux * POINTS_PAR_NIVEAU) };
-                            self.message_jeu = format!("Monstre vaincu ! +{} XP{}{}. C = fiche | I = inventaire", monstre.experience, tb, tn);
-                        } else {
-                            self.retour_spawn_apres_mort();
-                        }
-                        self.mettre_a_jour_titre(); return;
-                    }
-
                     // Multijoueur
                     if self.mode == Mode::Multijoueur {
                         let mut perte: Option<String> = None;
@@ -2003,12 +1984,6 @@ impl ApplicationHandler for App {
                         m.ui_text(20.0, 70.0, "1=Herbe 2=Mur 3=Eau 4=Menhir", 20.0, [1.0,1.0,1.0,1.0]);
                         m.ui_text(20.0, 100.0, "Ctrl+S = sauvegarder | Ctrl+L = charger | E = jeu", 18.0, [0.83,0.83,0.83,1.0]);
                         m.ui_text(20.0, 130.0, &self.message_jeu, 18.0, [0.83,0.83,0.83,1.0]);
-                    }
-                    if self.mode == Mode::Combat {
-                        if self.partie.combat_termine {
-                            let texte = if self.partie.pv_monstre <= 0 { "R = retour" } else { "R = retour au point de départ" };
-                            m.ui_text(20.0, 110.0, texte, 24.0, [1.0,0.84,0.0,1.0]);
-                        }
                     }
                     if self.mode == Mode::Multijoueur {
                         m.ui_text(20.0, 40.0, "MULTIJOUEUR", 24.0, [1.0,0.65,0.0,1.0]);
