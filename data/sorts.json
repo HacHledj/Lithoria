@@ -7,6 +7,14 @@
     "forme": "Croix",
     "taille_zone": 1,
     "degats_base": 5,
-    "caracteristique": "Intelligence"
+    "caracteristique": "Intelligence",
+    "icone": "",
+    "rang": 1,
+    "lancable_en_ligne": false,
+    "ligne_de_vue": true,
+    "chance_critique": 5,
+    "description": "Lance une boule de feu sur la cible.",
+    "effets": "Dégâts de zone en croix de 1 case.",
+    "effets_critiques": "Dégâts x1,5."
   }
 ]

@@ -106,6 +106,14 @@ mod tests {
             taille_zone: 1,
             degats_base: 5,
             caracteristique: Caracteristique::Intelligence,
+            icone: String::new(),
+            rang: 1,
+            lancable_en_ligne: false,
+            ligne_de_vue: true,
+            chance_critique: 5,
+            description: String::new(),
+            effets: String::new(),
+            effets_critiques: String::new(),
         }
     }
 

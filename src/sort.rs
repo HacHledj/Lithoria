@@ -41,7 +41,27 @@ pub struct Sort {
     pub taille_zone: u32,
     pub degats_base: u32,
     pub caracteristique: Caracteristique,
+    // Informations affichées dans l'infobulle.
+    #[serde(default)]
+    pub icone: String,
+    #[serde(default = "default_rang")]
+    pub rang: u32,
+    #[serde(default)]
+    pub lancable_en_ligne: bool,
+    #[serde(default = "default_ligne_de_vue")]
+    pub ligne_de_vue: bool,
+    #[serde(default)]
+    pub chance_critique: u32,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub effets: String,
+    #[serde(default)]
+    pub effets_critiques: String,
 }
+
+fn default_rang() -> u32 { 1 }
+fn default_ligne_de_vue() -> bool { true }
 
 impl Sort {
     /// Le sort de départ du héros (données du GDD).
@@ -55,6 +75,14 @@ impl Sort {
             taille_zone: 1,
             degats_base: 5,
             caracteristique: Caracteristique::Intelligence,
+            icone: String::new(),
+            rang: 1,
+            lancable_en_ligne: false,
+            ligne_de_vue: true,
+            chance_critique: 5,
+            description: "Lance une boule de feu sur la cible.".to_string(),
+            effets: "Dégâts de zone en croix de 1 case.".to_string(),
+            effets_critiques: "Dégâts x1,5.".to_string(),
         }
     }
 }
@@ -264,6 +292,14 @@ mod tests {
             taille_zone: 1,
             degats_base: 5,
             caracteristique: Caracteristique::Intelligence,
+            icone: String::new(),
+            rang: 1,
+            lancable_en_ligne: false,
+            ligne_de_vue: true,
+            chance_critique: 5,
+            description: String::new(),
+            effets: String::new(),
+            effets_critiques: String::new(),
         };
         assert_eq!(calculer_degats(&s, 30, 20, 25, false), 9);
     }
@@ -279,6 +315,14 @@ mod tests {
             taille_zone: 1,
             degats_base: 5,
             caracteristique: Caracteristique::Intelligence,
+            icone: String::new(),
+            rang: 1,
+            lancable_en_ligne: false,
+            ligne_de_vue: true,
+            chance_critique: 5,
+            description: String::new(),
+            effets: String::new(),
+            effets_critiques: String::new(),
         };
         assert_eq!(calculer_degats(&s, 30, 20, 25, true), 14);
     }

@@ -149,6 +149,10 @@ struct App {
     mouse_pos: (f32, f32),
     // Zoom de la camera (molette de la souris) : 1.0 par defaut.
     zoom_camera: f32,
+    // Index du sort survolé dans la barre de sorts (infobulle).
+    sort_survole: Option<usize>,
+    // Index du sort survolé dans le panneau Sorts (infobulle).
+    sort_survole_panneau: Option<usize>,
     // Dernier clic sur une barre de titre (pour le double-clic).
     dernier_clic_titre: Option<(Instant, Module)>,
     // Menu principal (voile noir + menu central).
@@ -809,6 +813,43 @@ impl App {
         }
     }
 
+    /// Dessine une infobulle pour un sort, à droite de la case (cx,cy) de taille cell.
+    fn dessiner_infobulle_sort(moteur: &mut Moteur3D, cx: f32, cy: f32, cell: f32, so: &mon_jeu_dragon::sort::Sort) {
+        let tw = 260.0_f32;
+        let th = 230.0_f32;
+        let mut tx = cx + cell + 8.0;
+        let ty = cy;
+        let sw = moteur.size.width as f32;
+        if tx + tw > sw { tx = cx - tw - 8.0; }
+        moteur.ui_rect(tx, ty, tw, th, [0.08, 0.08, 0.14, 0.95]);
+        moteur.ui_rect(tx, ty, tw, 2.0, [0.4, 0.6, 1.0, 1.0]);
+        let mut ly = ty + 6.0;
+        // Emplacement icone + nom.
+        moteur.ui_rect(tx + 6.0, ly, 32.0, 32.0, [0.15, 0.15, 0.25, 1.0]);
+        moteur.ui_text(tx + 44.0, ly + 8.0, &so.nom, 13.0, [1.0, 0.84, 0.0, 1.0]);
+        ly += 40.0;
+        moteur.ui_text(tx + 6.0, ly, &format!("Rang : {}", so.rang), 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
+        moteur.ui_text(tx + 6.0, ly, &format!("Coût : {} PA", so.cout_pa), 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
+        moteur.ui_text(tx + 6.0, ly, &format!("Portée : {} à {}", so.portee_min, so.portee_max), 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
+        let ligne = if so.lancable_en_ligne { "en ligne" } else { "pas en ligne" };
+        let vue = if so.ligne_de_vue { "avec ligne de vue" } else { "sans ligne de vue" };
+        moteur.ui_text(tx + 6.0, ly, &format!("Lançable {} ({})", ligne, vue), 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
+        moteur.ui_text(tx + 6.0, ly, &format!("Critique : {} %", so.chance_critique), 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
+        if !so.description.is_empty() {
+            moteur.ui_text(tx + 6.0, ly, &so.description, 10.0, [0.7, 0.85, 1.0, 1.0]); ly += 14.0;
+        }
+        moteur.ui_text(tx + 6.0, ly, "EFFET :", 10.0, [1.0, 0.6, 0.3, 1.0]); ly += 13.0;
+        let effet_txt = if so.effets.is_empty() {
+            format!("Dégâts de base {}, zone {:?} taille {}", so.degats_base, so.forme, so.taille_zone)
+        } else {
+            so.effets.clone()
+        };
+        moteur.ui_text(tx + 6.0, ly, &effet_txt, 10.0, [0.9, 0.9, 0.9, 1.0]); ly += 14.0;
+        moteur.ui_text(tx + 6.0, ly, "EFFETS CRITIQUES :", 10.0, [1.0, 0.6, 0.3, 1.0]); ly += 13.0;
+        let crit_txt = if so.effets_critiques.is_empty() { "-".to_string() } else { so.effets_critiques.clone() };
+        moteur.ui_text(tx + 6.0, ly, &crit_txt, 10.0, [0.9, 0.9, 0.9, 1.0]);
+    }
+
     fn dessiner_panneau_inventaire(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, message_panneau: &str) {
         let (x0, y0) = module.position;
         let hauteur = module.taille.1;
@@ -1330,6 +1371,41 @@ impl ApplicationHandler for App {
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.mouse_pos = (position.x as f32, position.y as f32);
+                // Détection du sort survolé (infobulle) dans la barre de sorts.
+                self.sort_survole = None;
+                if self.mode == Mode::Combat && !self.partie.combat_termine {
+                    let etat = self.modules.get(Module::BarreSortsObjets);
+                    if etat.visible {
+                        let (x0, y0) = etat.position;
+                        let cell = 48.0_f32; let gap = 6.0_f32;
+                        let sorts = &self.heros.sorts;
+                        for (i, _s) in sorts.iter().take(6).enumerate() {
+                            let cx = x0 + 8.0 + i as f32 * (cell + gap);
+                            let cy = y0 + 36.0;
+                            let mx = self.mouse_pos.0; let my = self.mouse_pos.1;
+                            if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
+                                self.sort_survole = Some(i);
+                            }
+                        }
+                    }
+                }
+                // Détection du sort survolé dans le panneau Sorts.
+                self.sort_survole_panneau = None;
+                let etat_panneau = self.modules.get(Module::Sorts);
+                if etat_panneau.visible {
+                    let (x0, y0) = etat_panneau.position;
+                    let cell = 80.0_f32; let gap = 10.0_f32; let cols = 8usize;
+                    for (i, _s) in self.heros.sorts.iter().enumerate() {
+                        let col = i % cols;
+                        let row = i / cols;
+                        let cx = x0 + 16.0 + col as f32 * (cell + gap);
+                        let cy = y0 + 40.0 + row as f32 * (cell + gap);
+                        let mx = self.mouse_pos.0; let my = self.mouse_pos.1;
+                        if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
+                            self.sort_survole_panneau = Some(i);
+                        }
+                    }
+                }
                 if self.modules.en_redimensionnement() {
                     let (sw, sh) = self.moteur.as_ref().map_or((f32::INFINITY, f32::INFINITY), |m| (m.size.width as f32, m.size.height as f32));
                     self.modules.redimensionner(self.mouse_pos.0, self.mouse_pos.1, sw, sh);
@@ -2004,7 +2080,23 @@ impl ApplicationHandler for App {
                                 let texte_niv = format!("NIV. {}", self.heros.niveau);
                                 m.ui_text(x + bar_w + 6.0, y + m.ui_decalage_vertical(12.0, bar_h), &texte_niv, 12.0, [1.0, 1.0, 1.0, 1.0]);
                             }
-                            Module::Sorts => App::dessiner_panneau_sorts(m, etat, &self.heros, &self.message_panneau),
+                            Module::Sorts => {
+                                App::dessiner_panneau_sorts(m, etat, &self.heros, &self.message_panneau);
+                                // Infobulle au survol dans le panneau Sorts.
+                                if let Some(idx) = self.sort_survole_panneau {
+                                    if idx < self.heros.sorts.len() {
+                                        let nom = &self.heros.sorts[idx];
+                                        if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == *nom) {
+                                            let (x0, y0) = etat.position;
+                                            let cell = 80.0_f32; let gap = 10.0_f32; let cols = 8usize;
+                                            let col = idx % cols; let row = idx / cols;
+                                            let cx = x0 + 16.0 + col as f32 * (cell + gap);
+                                            let cy = y0 + 40.0 + row as f32 * (cell + gap);
+                                            Self::dessiner_infobulle_sort(m, cx, cy, cell, so);
+                                        }
+                                    }
+                                }
+                            }
                             Module::Inventaire => App::dessiner_panneau_inventaire(m, etat, &self.heros, &self.message_panneau),
                             Module::SuiviQuetes => {
                                 let (x0, y0) = etat.position;
@@ -2121,6 +2213,18 @@ impl ApplicationHandler for App {
                                 }
                                 if sorts.is_empty() {
                                     m.ui_text(x0 + 12.0, y0 + 44.0, "(aucun sort)", 12.0, [0.6, 0.6, 0.6, 1.0]);
+                                }
+                                // Infobulle au survol d'un sort.
+                                if let Some(idx) = self.sort_survole {
+                                    if idx < sorts.len() {
+                                        let nom = &sorts[idx];
+                                        if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == *nom) {
+                                            let cell = 48.0_f32;
+                                            let cx = x0 + 8.0 + idx as f32 * (cell + 6.0);
+                                            let cy = y0 + 36.0;
+                                            Self::dessiner_infobulle_sort(m, cx, cy, cell, so);
+                                        }
+                                    }
                                 }
                             }
                             Module::Groupe => {
@@ -2342,6 +2446,8 @@ fn main() {
         client: None,
         dernier_instant: None, mouse_pos: (0.0, 0.0), zoom_camera: 1.0,
         dernier_clic_titre: None,
+        sort_survole: None,
+        sort_survole_panneau: None,
         menu_principal_ouvert: false,
         options_ouvert: false,
     };

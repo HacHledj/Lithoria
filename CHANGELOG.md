@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.8] - 2026-12-27
+
+### Added
+
+- Infobulle au survol d'un sort (barre de sorts et panneau Sorts) : icône, nom, rang, coût en PA, portée, lancement en ligne et ligne de vue, chance de critique, description, effets, effets critiques.
+
 ## [0.10.7] - 2026-12-27
 
 ### Fixed
