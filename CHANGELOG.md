@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.24] - 2026-12-28
+
+### Changed
+
+- Taille minimale des modules calculée dynamiquement selon le contenu observé au rendu.
+
 ## [0.17.23] - 2026-12-28
 
 ### Changed

@@ -230,6 +230,8 @@ pub struct ModuleHud {
     pub verrouille: bool,
     /// Vrai si la barre de titre est réduite à 7 px.
     pub barre_reduite: bool,
+    /// Taille minimale du contenu (hors barre de titre) observée au rendu.
+    pub min_contenu: (f32, f32),
     /// Taille des badges du module Vie, en pourcentage (100 = taille de base).
     pub taille_badges: f32,
 }
@@ -252,6 +254,7 @@ impl ModuleHud {
             deplace: false,
             verrouille: false,
             barre_reduite: false,
+            min_contenu: (0.0, 0.0),
             taille_badges: TAILLE_BADGES_DEFAUT,
         }
     }
@@ -279,9 +282,14 @@ impl ModuleHud {
         }
     }
 
-    /// Taille minimale du module selon son contenu (MiniCarte : 10×10).
+    /// Taille minimale du module selon son contenu.
+    /// Utilise la taille de contenu observée au rendu si elle est connue,
+    /// sinon des valeurs par défaut.
     pub fn taille_minimale(&self) -> (f32, f32) {
         let delta_barre = if self.barre_reduite { HAUTEUR_BARRE - 7.0 } else { 0.0 };
+        if self.min_contenu.0 > 0.0 && self.min_contenu.1 > 0.0 {
+            return (self.min_contenu.0, (self.min_contenu.1 + self.hauteur_barre()).max(7.0));
+        }
         let (min_w, min_h) = match self.module {
             Module::MiniCarte => (10.0, 10.0),
             Module::VieCaracteristiques => {
@@ -297,6 +305,13 @@ impl ModuleHud {
             _ => self.module.taille_par_defaut(),
         };
         (min_w, (min_h - delta_barre).max(7.0))
+    }
+
+    /// Enregistre la taille minimale du contenu observée au rendu.
+    pub fn enregistrer_min_contenu(&mut self, w: f32, h: f32) {
+        if w > 0.0 && h > 0.0 {
+            self.min_contenu = (w, h);
+        }
     }
 
     /// Rectangle du module : (x, y, largeur, hauteur).
@@ -630,6 +645,10 @@ impl ModulesHud {
 
     pub fn iter_mut(&mut self) -> std::slice::IterMut<'_, ModuleHud> {
         self.modules.iter_mut()
+    }
+
+    pub fn visibles_mut(&mut self) -> impl Iterator<Item = &mut ModuleHud> {
+        self.modules.iter_mut().filter(|m| m.visible)
     }
 
     /// Affiche ou masque un module.

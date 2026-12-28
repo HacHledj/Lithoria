@@ -2670,7 +2670,7 @@ impl ApplicationHandler for App {
                     if let Some((x, y, w, h)) = apercu_drag {
                         m.ui_rect(x, y, w, h, [0.0, 0.0, 0.0, 0.35]);
                     }
-                    for etat in self.modules.visibles() {
+                    for etat in self.modules.visibles_mut() {
                         if self.mode_editeur && etat.module.est_panneau() { continue; }
                         etat.dessiner_cadre(m);
                         match etat.module {
@@ -2678,6 +2678,7 @@ impl ApplicationHandler for App {
                                 for bouton in etat.boutons() {
                                     bouton.dessiner(m);
                                 }
+                                etat.enregistrer_min_contenu(140.0, 10.0 + Module::MICRO_BOUTONS.len() as f32 * 32.0);
                             }
                             Module::FicheHeros => App::dessiner_panneau_fiche(m, etat, &self.heros, &self.modif_carac, self.champ_carac, &self.texte_champ, &self.message_panneau),
                             Module::VieCaracteristiques => {
@@ -2698,6 +2699,8 @@ impl ApplicationHandler for App {
                                 };
                                 // PI (points d'initiative) : pas encore de stat dans le jeu.
                                 App::dessiner_module_vie(m, etat, pv, pv_max, pa, pm, po, 0);
+                                let e = etat.taille_badges / 100.0;
+                                etat.enregistrer_min_contenu((99.0 * e + 4.0).max(10.0), (84.0 * e + 4.0).max(10.0));
                             }
                             Module::JaugesExperiences => {
                                 let (x0, y0) = etat.position;
@@ -2714,6 +2717,7 @@ impl ApplicationHandler for App {
                                 m.ui_text_centre(x + bar_w / 2.0, y + decalage, &texte_exp, 11.0, [1.0, 1.0, 1.0, 0.95]);
                                 let texte_niv = format!("NIV. {}", self.heros.niveau);
                                 m.ui_text(x + bar_w + 6.0, y + m.ui_decalage_vertical(12.0, bar_h), &texte_niv, 12.0, [1.0, 1.0, 1.0, 1.0]);
+                                etat.enregistrer_min_contenu(300.0, 24.0);
                             }
                             Module::Sorts => {
                                 App::dessiner_panneau_sorts(m, etat, &self.heros, &self.message_panneau);
@@ -2753,6 +2757,7 @@ impl ApplicationHandler for App {
                                     m.ui_rect(cx, cy, cell, cell, [0.15, 0.15, 0.3, 0.9]);
                                     m.ui_text(cx + 6.0, cy + 22.0, e, 11.0, [1.0, 1.0, 1.0, 1.0]);
                                 }
+                                etat.enregistrer_min_contenu(220.0, 132.0);
                             }
                             Module::Chat => {
                                 let (x0, y0) = etat.position;
@@ -2848,6 +2853,7 @@ impl ApplicationHandler for App {
                                 if self.heros.sorts.is_empty() {
                                     m.ui_text(x0 + 12.0, y0 + 44.0, "(aucun sort)", 12.0, [0.6, 0.6, 0.6, 1.0]);
                                 }
+                                etat.enregistrer_min_contenu(420.0, 36.0);
                                 // Infobulle au survol d'un sort.
                                 if let Some(idx) = self.sort_survole {
                                     if idx < 12 {
@@ -2953,6 +2959,10 @@ impl ApplicationHandler for App {
                                 m.ui_text(x0 + 24.0, y0 + 70.0, "(bientôt disponible)", 14.0, [0.6, 0.6, 0.6, 1.0]);
                             }
 
+                        }
+                        if etat.min_contenu == (0.0, 0.0) {
+                            let (dw, dh) = etat.module.taille_par_defaut();
+                            etat.enregistrer_min_contenu(dw, (dh - 30.0).max(10.0));
                         }
                     }
                     // Menu d'options d'un module (par-dessus tout).
