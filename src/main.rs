@@ -2768,8 +2768,8 @@ impl ApplicationHandler for App {
                                 let nb_canaux = CANAUX_CHAT.len();
                                 let btn_gap = 4.0f32;
                                 let btn_h = 20.0f32;
-                                let btn_w = (w - 16.0 - btn_gap * (nb_canaux as f32 - 1.0)) / nb_canaux as f32;
-                                let mut bx = x0 + 8.0;
+                                let btn_w = (w - 12.0 - btn_gap * (nb_canaux as f32 - 1.0)) / nb_canaux as f32;
+                                let mut bx = x0 + 6.0;
                                 let by = y0 + etat.hauteur_barre() + 6.0;
                                 for (i, canal) in CANAUX_CHAT.iter().enumerate() {
                                     let actif = self.chat_canaux_actifs[i];
@@ -2787,9 +2787,9 @@ impl ApplicationHandler for App {
                                     bx += btn_w + btn_gap;
                                 }
                                 // Zone des messages.
-                                let msg_top = by + btn_h + 4.0;
-                                let msg_h = h - (msg_top - y0) - 40.0;
-                                m.ui_rect(x0 + 8.0, msg_top, w - 16.0, msg_h.max(20.0), [0.08, 0.08, 0.14, 0.9]);
+                                let msg_top = by + btn_h + 6.0;
+                                let msg_h = h - (msg_top - y0) - 36.0;
+                                m.ui_rect(x0 + 6.0, msg_top, w - 12.0, msg_h.max(20.0), [0.08, 0.08, 0.14, 0.9]);
                                 // Filtre les messages des canaux actifs, dans l'ordre chronologique.
                                 let mut visibles: Vec<&MessageChat> = self
                                     .chat_messages
@@ -2809,24 +2809,24 @@ impl ApplicationHandler for App {
                                 for msg in &visibles[debut..] {
                                     let col = msg.canal.couleur();
                                     let aff = format!("{} : {}", msg.expediteur, msg.texte);
-                                    m.ui_text(x0 + 12.0, ly, &aff, 11.0, col);
+                                    m.ui_text(x0 + 6.0, ly, &aff, 11.0, col);
                                     ly += 14.0;
                                 }
                                 if visibles.is_empty() {
-                                    m.ui_text(x0 + 12.0, msg_top + 8.0, "(aucun message)", 12.0, [0.6, 0.6, 0.6, 1.0]);
+                                    m.ui_text(x0 + 6.0, msg_top + 6.0, "(aucun message)", 12.0, [0.6, 0.6, 0.6, 1.0]);
                                 }
-                                m.ui_rect(x0 + 8.0, y0 + h - 36.0, w - 16.0, 24.0, [0.12, 0.12, 0.22, 0.9]);
+                                m.ui_rect(x0 + 6.0, y0 + h - 30.0, w - 12.0, 24.0, [0.12, 0.12, 0.22, 0.9]);
                                 if self.chat_saisie_active {
                                     let aff = if self.chat_texte_saisi.is_empty() {
                                         "|".to_string()
                                     } else {
                                         format!("{}|", self.chat_texte_saisi)
                                     };
-                                    m.ui_text(x0 + 12.0, y0 + h - 32.0, &aff, 11.0, [1.0, 1.0, 1.0, 1.0]);
+                                    m.ui_text(x0 + 10.0, y0 + h - 26.0, &aff, 11.0, [1.0, 1.0, 1.0, 1.0]);
                                 } else if self.chat_texte_saisi.is_empty() {
-                                    m.ui_text(x0 + 12.0, y0 + h - 32.0, "Cliquez pour saisir...", 11.0, [0.5, 0.5, 0.5, 1.0]);
+                                    m.ui_text(x0 + 10.0, y0 + h - 26.0, "Cliquez pour saisir...", 11.0, [0.5, 0.5, 0.5, 1.0]);
                                 } else {
-                                    m.ui_text(x0 + 12.0, y0 + h - 32.0, &self.chat_texte_saisi, 11.0, [0.9, 0.9, 0.9, 1.0]);
+                                    m.ui_text(x0 + 10.0, y0 + h - 26.0, &self.chat_texte_saisi, 11.0, [0.9, 0.9, 0.9, 1.0]);
                                 }
                             }
                             Module::BarreSortsObjets => {
