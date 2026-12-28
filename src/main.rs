@@ -97,6 +97,8 @@ struct App {
     // on attend d'arriver à la prochaine case avant de recalculer le chemin.
     cible_en_attente: Option<Position>,
     monstre_pos: Option<Position>,
+    // Case d'apparition du joueur sur la carte (retour après une défaite).
+    pos_spawn: Position,
     // Animation du monstre (déplacement case par case).
     monstre_visuel: (f32, f32),
     monstre_chemin_anim: Vec<Position>,
@@ -200,6 +202,7 @@ impl App {
             Ok(nc) => {
                 self.carte = nc;
                 self.pos_joueur = spawn;
+                self.pos_spawn = spawn;
                 self.hero_visuel = (spawn.x as f32, spawn.y as f32);
                 self.chemin_anim.clear();
                 self.anim_en_cours = false;
@@ -223,6 +226,30 @@ impl App {
         } else {
             false
         }
+    }
+
+    /// Après la mort du héros : sort du combat et le téléporte sur la case
+    /// d'apparition de la carte, avec le monstre replacé à son point de départ.
+    fn retour_spawn_apres_mort(&mut self) {
+        self.mode = Mode::Exploration;
+        self.pos_joueur = self.pos_spawn;
+        self.hero_visuel = (self.pos_spawn.x as f32, self.pos_spawn.y as f32);
+        self.chemin_anim.clear();
+        self.etape_anim = 0;
+        self.progression_anim = 0.0;
+        self.anim_en_cours = false;
+        self.cible_en_attente = None;
+        self.sort_selectionne = false;
+        self.monstre_pos = Some(self.carte.position_spawn_monstre());
+        self.monstre_chemin_anim.clear();
+        self.monstre_etape_anim = 0;
+        self.monstre_progression_anim = 0.0;
+        self.monstre_anim_en_cours = false;
+        self.monstre_nouvelle_pos = None;
+        self.monstre_attente = 0.0;
+        self.retour_attente = 0.0;
+        self.combat_retourne = false;
+        self.message_jeu = "Tu as été vaincu... Retour au point de départ.".to_string();
     }
 
     fn mettre_a_jour_titre(&self) {
@@ -1319,8 +1346,7 @@ impl ApplicationHandler for App {
                             let tn = if niveaux == 0 { String::new() } else { format!(" | Niveau {} ! +{} points", self.heros.niveau, niveaux * POINTS_PAR_NIVEAU) };
                             self.message_jeu = format!("Monstre vaincu ! +{} XP{}{}. C = fiche | I = inventaire", monstre.experience, tb, tn);
                         } else {
-                            self.partie.demarrer_combat(&self.heros, self.partie.pos_heros, self.partie.pos_monstre);
-                            self.monstre_attente = 0.0; self.retour_attente = 0.0; self.combat_retourne = false;
+                            self.retour_spawn_apres_mort();
                         }
                         self.mettre_a_jour_titre(); return;
                     }
@@ -1957,8 +1983,7 @@ impl ApplicationHandler for App {
                         let tn = if niveaux == 0 { String::new() } else { format!(" | Niveau {} ! +{} points", self.heros.niveau, niveaux * POINTS_PAR_NIVEAU) };
                         self.message_jeu = format!("Monstre vaincu ! +{} XP{}{}. C = fiche | I = inventaire", monstre.experience, tb, tn);
                     } else {
-                        self.partie.demarrer_combat(&self.heros, self.partie.pos_heros, self.partie.pos_monstre);
-                        self.monstre_attente = 0.0; self.retour_attente = 0.0; self.combat_retourne = false;
+                        self.retour_spawn_apres_mort();
                     }
                     self.combat_retourne = false; self.retour_attente = 0.0;
                 }
@@ -1980,7 +2005,10 @@ impl ApplicationHandler for App {
                         m.ui_text(20.0, 130.0, &self.message_jeu, 18.0, [0.83,0.83,0.83,1.0]);
                     }
                     if self.mode == Mode::Combat {
-                        if self.partie.combat_termine { m.ui_text(20.0, 110.0, "R = retour / recommencer", 24.0, [1.0,0.84,0.0,1.0]); }
+                        if self.partie.combat_termine {
+                            let texte = if self.partie.pv_monstre <= 0 { "R = retour" } else { "R = retour au point de départ" };
+                            m.ui_text(20.0, 110.0, texte, 24.0, [1.0,0.84,0.0,1.0]);
+                        }
                     }
                     if self.mode == Mode::Multijoueur {
                         m.ui_text(20.0, 40.0, "MULTIJOUEUR", 24.0, [1.0,0.65,0.0,1.0]);
@@ -2436,7 +2464,7 @@ fn main() {
     let event_loop = EventLoop::new().unwrap();
     let mut app = App {
         moteur: None, window: None, carte, carte_chemin, cartes_dispo, index_carte,
-        pos_joueur: Position::nouveau(0, 0), hero_visuel: (0.0, 0.0),
+        pos_joueur: Position::nouveau(0, 0), pos_spawn: Position::nouveau(0, 0), hero_visuel: (0.0, 0.0),
         chemin_anim: Vec::new(), etape_anim: 0, progression_anim: 0.0, anim_en_cours: false, cible_en_attente: None,
         monstre_pos,
         monstre_visuel: (0.0, 0.0), monstre_chemin_anim: Vec::new(), monstre_etape_anim: 0, monstre_progression_anim: 0.0, monstre_anim_en_cours: false, monstre_nouvelle_pos: None,

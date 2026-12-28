@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.11] - 2026-12-28
+
+### Changed
+
+- La mort du héros ne relance plus le combat : elle sort du combat et téléporte le héros sur la case de spawn de la carte, avec le monstre replacé à son point de départ.
+
 ## [0.10.10] - 2026-12-28
 
 ### Changed
