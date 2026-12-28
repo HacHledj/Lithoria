@@ -1747,23 +1747,6 @@ impl ApplicationHandler for App {
                             self.mettre_a_jour_titre();
                             return;
                         }
-                        // Bouton « Annuler » pendant la phase de placement.
-                        if !self.partie.placement_termine {
-                            let cbx = bx;
-                            let cby = by + bh + 6.0;
-                            let cbw = bw;
-                            let cbh = 28.0;
-                            if mx >= cbx && mx <= cbx + cbw && my >= cby && my <= cby + cbh {
-                                self.pos_joueur = self.partie.pos_heros;
-                                self.monstre_pos = Some(self.partie.pos_monstre);
-                                self.hero_visuel = (self.pos_joueur.x as f32, self.pos_joueur.y as f32);
-                                self.monstre_visuel = (self.partie.pos_monstre.x as f32, self.partie.pos_monstre.y as f32);
-                                self.mode = Mode::Exploration;
-                                self.message_jeu = "Combat annulé.".to_string();
-                                self.mettre_a_jour_titre();
-                                return;
-                            }
-                        }
                     }
 
                     // Micro menu : boutons, meme si un panneau est ouvert.
@@ -2442,15 +2425,6 @@ impl ApplicationHandler for App {
                                 m.ui_rect(bx, by, bw, bh, [0.2, 0.45, 0.25, 0.95]);
                                 let ty = by + m.ui_decalage_vertical(14.0, bh);
                                 m.ui_text(bx + 8.0, ty, label, 14.0, [1.0, 1.0, 1.0, 1.0]);
-                                if !self.partie.placement_termine {
-                                    let cbx = bx;
-                                    let cby = by + bh + 6.0;
-                                    let cbw = bw;
-                                    let cbh = 28.0;
-                                    m.ui_rect(cbx, cby, cbw, cbh, [0.45, 0.18, 0.18, 0.95]);
-                                    let cty = cby + m.ui_decalage_vertical(14.0, cbh);
-                                    m.ui_text(cbx + 8.0, cty, "Annuler", 14.0, [1.0, 1.0, 1.0, 1.0]);
-                                }
                             }
                             Module::Quetes => {
                                 let (x0, y0) = etat.position;
