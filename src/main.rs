@@ -160,6 +160,8 @@ struct App {
     menu_principal_ouvert: bool,
     // Fenêtre Options.
     options_ouvert: bool,
+    // Onglet actif de la fenêtre Options (0 = Général, 1 = Raccourcis).
+    options_onglet: usize,
     // Glissement en cours du curseur « Taille badges » du module Vie.
     curseur_taille_badges_actif: bool,
     // Compte à rebours de la phase de placement (en secondes).
@@ -1512,7 +1514,7 @@ impl ApplicationHandler for App {
                                 match *label {
                                     "Revenir au jeu" => { self.menu_principal_ouvert = false; }
                                     "Quitter Lithoria" => { event_loop.exit(); }
-                                    "Options" => { self.options_ouvert = true; self.menu_principal_ouvert = false; }
+                                    "Options" => { self.options_ouvert = true; self.options_onglet = 0; self.menu_principal_ouvert = false; }
                                     _ => { self.message_jeu = format!("{} : bientôt disponible", label); self.menu_principal_ouvert = false; }
                                 }
                                 break;
@@ -1536,10 +1538,21 @@ impl ApplicationHandler for App {
                 // Fenêtre Options : gestion des clics.
                 if self.options_ouvert && matches!(button, winit::event::MouseButton::Left) {
                     let (sw, sh) = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32)).unwrap_or((1280.0, 720.0));
-                    let pw = 420.0f32;
-                    let ph = 320.0f32;
+                    let pw = 520.0f32;
+                    let ph = 520.0f32;
                     let px = (sw - pw) / 2.0;
                     let py = (sh - ph) / 2.0;
+                    // Onglets.
+                    let tab_y = py + 40.0;
+                    let tab_h = 28.0f32;
+                    let tab_w = (pw - 20.0) / 2.0;
+                    for i in 0..2usize {
+                        let tx = px + 10.0 + i as f32 * tab_w;
+                        if mx >= tx && mx <= tx + tab_w && my >= tab_y && my <= tab_y + tab_h {
+                            self.options_onglet = i;
+                            return;
+                        }
+                    }
                     // Bouton Fermer.
                     let bw = 120.0f32;
                     let bh = 32.0f32;
@@ -2526,8 +2539,8 @@ impl ApplicationHandler for App {
                     // Fenêtre Options.
                     if self.options_ouvert {
                         m.ui_rect(0.0, 0.0, sw, sh, [0.0, 0.0, 0.0, 0.55]);
-                        let pw = 420.0f32;
-                        let ph = 320.0f32;
+                        let pw = 520.0f32;
+                        let ph = 520.0f32;
                         let px = (sw - pw) / 2.0;
                         let py = (sh - ph) / 2.0;
                         m.ui_rect(px, py, pw, ph, [0.12, 0.12, 0.18, 0.98]);
@@ -2535,6 +2548,31 @@ impl ApplicationHandler for App {
                         m.ui_rect(px, py, pw, 32.0, [0.18, 0.18, 0.28, 1.0]);
                         let twt = m.ui_text_largeur("Options", 16.0);
                         m.ui_text(px + (pw - twt) / 2.0, py + m.ui_decalage_vertical(16.0, 32.0), "Options", 16.0, [1.0, 1.0, 1.0, 1.0]);
+                        // Onglets.
+                        let tab_y = py + 40.0;
+                        let tab_h = 28.0f32;
+                        let tab_w = (pw - 20.0) / 2.0;
+                        let onglets = ["Général", "Raccourcis"];
+                        for i in 0..2usize {
+                            let tx = px + 10.0 + i as f32 * tab_w;
+                            let actif = self.options_onglet == i;
+                            let bg = if actif { [0.28, 0.28, 0.42, 1.0] } else { [0.20, 0.20, 0.30, 1.0] };
+                            m.ui_rect(tx, tab_y, tab_w, tab_h, bg);
+                            let tw = m.ui_text_largeur(onglets[i], 14.0);
+                            m.ui_text(tx + (tab_w - tw) / 2.0, tab_y + m.ui_decalage_vertical(14.0, tab_h), onglets[i], 14.0, [1.0, 1.0, 1.0, 1.0]);
+                        }
+                        // Catégories.
+                        let cats_general = ["Jeu", "Interface", "Affichage", "Son"];
+                        let cats_raccourcis = ["Générale", "Menus", "Infobulle", "Discussion", "Options", "Combat", "Barre de raccourcis rapide", "Divers"];
+                        let cats: &[&str] = if self.options_onglet == 0 { &cats_general } else { &cats_raccourcis };
+                        let mut cy = tab_y + tab_h + 12.0;
+                        for c in cats {
+                            m.ui_rect(px + 16.0, cy, pw - 32.0, 24.0, [0.18, 0.18, 0.26, 0.9]);
+                            let twc = m.ui_text_largeur(c, 13.0);
+                            m.ui_text(px + 24.0, cy + m.ui_decalage_vertical(13.0, 24.0), c, 13.0, [0.9, 0.9, 0.95, 1.0]);
+                            let _ = twc;
+                            cy += 30.0;
+                        }
                         // Bouton Fermer.
                         let bw = 120.0f32;
                         let bh = 32.0f32;
@@ -2684,6 +2722,7 @@ fn main() {
         sort_survole_panneau: None,
         menu_principal_ouvert: false,
         options_ouvert: false,
+        options_onglet: 0,
         curseur_taille_badges_actif: false,
         placement_timer: 30.0,
         placement_timer_actif: true,

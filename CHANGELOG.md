@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.5] - 2026-12-28
+
+### Added
+
+- Fenêtre Options : onglets « Général » et « Raccourcis », avec les catégories Jeu, Interface, Affichage, Son (Général) et Générale, Menus, Infobulle, Discussion, Options, Combat, Barre de raccourcis rapide, Divers (Raccourcis).
+
 ## [0.17.4] - 2026-12-28
 
 ### Added
