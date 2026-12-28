@@ -2098,7 +2098,12 @@ impl ApplicationHandler for App {
                                 .map(|(t, m)| *m == module && maintenant.duration_since(*t) < Duration::from_millis(400))
                                 .unwrap_or(false);
                             if est_double {
-                                if let Some((sw, sh)) = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32)) {
+                                let verrouille = self.modules.get(module).verrouille;
+                                if verrouille {
+                                    // Module verrouillé : pas de replacement automatique.
+                                    self.dernier_clic_titre = None;
+                                    return;
+                                } else if let Some((sw, sh)) = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32)) {
                                     let vie_info = if module == Module::BarreSortsObjets {
                                         let v = self.modules.get(Module::VieCaracteristiques);
                                         Some((v.position, v.taille))
@@ -2119,14 +2124,17 @@ impl ApplicationHandler for App {
                                         Module::Alterations => etat.placer_en_haut_centre(sw, sh),
                                         _ => etat.centrer(sw, sh),
                                     }
+                                    self.dernier_clic_titre = None;
+                                    self.message_panneau.clear();
+                                    self.mettre_a_jour_titre();
+                                    self.sauvegarder_preferences();
+                                    return;
+                                } else {
+                                    self.dernier_clic_titre = None;
                                 }
-                                self.dernier_clic_titre = None;
-                                self.message_panneau.clear();
-                                self.mettre_a_jour_titre();
-                                self.sauvegarder_preferences();
-                                return;
+                            } else {
+                                self.dernier_clic_titre = Some((maintenant, module));
                             }
-                            self.dernier_clic_titre = Some((maintenant, module));
                         } else {
                             self.dernier_clic_titre = None;
                         }

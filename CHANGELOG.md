@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.22] - 2026-12-28
+
+### Changed
+
+- Double-clic sur la barre de titre : désactivation du replacement automatique quand le module est verrouillé.
+
 ## [0.17.21] - 2026-12-28
 
 ### Changed
