@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.50] - 2026-12-29
+
+### Added
+
+- Prévisualisation de la zone d'effet d'un sort en rouge : en combat, lorsqu'un sort est sélectionné et que la souris survole une case de lancement valide, la zone du sort centrée sur cette case est surlignée en rouge.
+
 ## [0.17.49] - 2026-12-29
 
 ### Changed

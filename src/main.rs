@@ -13,7 +13,7 @@ use mon_jeu_dragon::partie::{Partie, DELAI_TOUR_MONSTRE};
 use mon_jeu_dragon::personnage::{CHEMIN_SAUVEGARDE, Heros, POINTS_PAR_NIVEAU};
 use mon_jeu_dragon::reseau::Action;
 use mon_jeu_dragon::pathfinding::pathfinding_a_star;
-use mon_jeu_dragon::sort::degats_bruts;
+use mon_jeu_dragon::sort::{cases_dans_zone, degats_bruts};
 
 use mon_jeu_dragon::{Contexte, Grille, Position, TypeCase};
 use std::sync::Arc;
@@ -3699,6 +3699,12 @@ impl ApplicationHandler for App {
                                         couleur_survol = [0.40, 0.70, 1.00];
                                     } else if self.sort_selectionne {
                                         couleur_survol = [1.00, 0.65, 0.15];
+                                        // Prévisualisation en rouge de la zone d'effet du sort
+                                        // centrée sur la case survolée.
+                                        for p in cases_dans_zone(&pos, &self.partie.sort.forme, self.partie.sort.taille_zone, &self.carte) {
+                                            surbrillance2.push((p.x, (h - 1) - p.y));
+                                        }
+                                        couleur_surbrillance2 = [0.90, 0.20, 0.20];
                                     } else {
                                         couleur_survol = [0.35, 0.95, 0.45];
                                     }
