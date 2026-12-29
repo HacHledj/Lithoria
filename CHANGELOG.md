@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.47] - 2026-12-29
+
+### Removed
+
+- Numéros inutiles des sorts dans le panneau Sorts : ils n'étaient utilisés ni par les joueurs ni par le code.
+
 ## [0.17.46] - 2026-12-29
 
 ### Added

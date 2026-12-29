@@ -1021,7 +1021,6 @@ impl App {
                 let cx = x + 16.0 + col as f32 * (entry_w + gap);
                 let cy = y + 40.0 + row as f32 * (entry_h + gap);
                 moteur.ui_rect(cx, cy, icon, icon, [0.12, 0.12, 0.22, 0.8]);
-                moteur.ui_text(cx + 2.0, cy + 2.0, &format!("{}", i + 1), 9.0, [1.0, 0.84, 0.0, 1.0]);
                 moteur.ui_text(cx + icon + 6.0, cy + moteur.ui_decalage_vertical(11.0, icon), sort, 11.0, [1.0, 1.0, 1.0, 1.0]);
             }
         }
