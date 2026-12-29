@@ -302,7 +302,9 @@ impl ModuleHud {
             Module::JaugesExperiences => (160.0, 54.0),
             Module::BarreSortsObjets => (416.0, 72.0),
             Module::Emotes => (204.0, 168.0),
-            _ => self.module.taille_par_defaut(),
+            // Module sans contenu mesuré : pas de minimum imposé, la taille
+            // sauvegardée est conservée telle quelle.
+            _ => (10.0, 10.0),
         };
         (min_w, (min_h - delta_barre).max(7.0))
     }
@@ -1041,12 +1043,9 @@ impl ModulesHud {
                 m.deplace = saved.deplace;
                 m.verrouille = saved.verrouille;
                 m.barre_reduite = saved.barre_reduite;
-                if saved.barre_reduite {
-                    let delta = HAUTEUR_BARRE - 7.0;
-                    m.taille.1 = (saved.taille.1 - delta).max(m.taille_minimale().1);
-                } else {
-                    m.taille = saved.taille;
-                }
+                // La taille sauvegardée est déjà la taille affichée (barre
+                // réduite comprise) : on la reprend telle quelle.
+                m.taille = saved.taille;
                 if saved.module == Module::VieCaracteristiques {
                     m.definir_taille_badges(saved.taille_badges);
                 }
@@ -1412,6 +1411,27 @@ mod tests {
         let (tx, _, tw, _) = ModulesHud::rect_curseur_taille_badges(menu);
         assert!((ModulesHud::valeur_curseur_taille_badges(tx, menu) - TAILLE_BADGES_MIN).abs() < 0.01);
         assert!((ModulesHud::valeur_curseur_taille_badges(tx + tw, menu) - TAILLE_BADGES_MAX).abs() < 0.01);
+    }
+
+    #[test]
+    fn preferences_conservent_position_et_taille() {
+        let mut hud = ModulesHud::nouveau();
+        let m = hud.get_mut(Module::Sorts);
+        m.position = (123.0, 45.0);
+        m.taille = (500.0, 400.0);
+        m.deplace = true;
+        m.positionnee = true;
+        let j = hud.get_mut(Module::JaugesExperiences);
+        j.barre_reduite = true;
+        j.position = (10.0, 20.0);
+        j.taille = (236.0, 80.0);
+        let prefs = hud.vers_preferences();
+        let mut hud2 = ModulesHud::nouveau();
+        hud2.appliquer_preferences(&prefs);
+        assert_eq!(hud2.get(Module::Sorts).position, (123.0, 45.0));
+        assert_eq!(hud2.get(Module::Sorts).taille, (500.0, 400.0));
+        assert_eq!(hud2.get(Module::JaugesExperiences).position, (10.0, 20.0));
+        assert_eq!(hud2.get(Module::JaugesExperiences).taille, (236.0, 80.0));
     }
 
     #[test]

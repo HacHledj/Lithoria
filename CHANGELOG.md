@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.48] - 2026-12-29
+
+### Fixed
+
+- Sauvegarde de la position et de la taille des modules : la taille sauvegardée est reprise telle quelle au chargement (la barre de titre réduite ne retire plus 23 px de hauteur à chaque lancement).
+- Taille minimale réelle du contenu pour tous les modules (panneaux, Chat, Mini carte, Suivi de quêtes, Groupe, Altérations, combat) : les modules sans mesure utilisaient leur taille par défaut comme minimum et ne pouvaient pas être réduits.
+- Le redimensionnement de la fenêtre traite aussi les panneaux et les modules de combat, et sauvegarde les préférences.
+
 ## [0.17.47] - 2026-12-29
 
 ### Removed

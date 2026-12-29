@@ -1323,7 +1323,8 @@ impl ApplicationHandler for App {
                 let sh = size.height as f32;
                 let mut vie_pos = (0.0_f32, 0.0_f32);
                 let mut vie_taille = (100.0_f32, 100.0_f32);
-                for module in Module::TOUS {
+                for module in Module::TOUS.iter().chain(Module::PANNEAUX.iter()).chain(Module::COMBAT.iter()) {
+                    let module = *module;
                     let etat = self.modules.get_mut(module);
                     if !etat.visible {
                         if !etat.deplace { etat.positionnee = false; }
@@ -1393,6 +1394,9 @@ impl ApplicationHandler for App {
                 if etat.visible && !etat.deplace {
                     etat.placer_en_haut_centre(sw, sh);
                 }
+                // Les positions et tailles ajustées par le redimensionnement
+                // de la fenêtre sont sauvegardées.
+                self.sauvegarder_preferences();
             }
             WindowEvent::ModifiersChanged(m) => {
                 self.ctrl_down = m.state().control_key();
@@ -3028,7 +3032,10 @@ impl ApplicationHandler for App {
                                 }
                                 etat.enregistrer_min_contenu(136.0, Module::MICRO_BOUTONS.len() as f32 * 32.0 + 8.0);
                             }
-                            Module::FicheHeros => App::dessiner_panneau_fiche(m, etat, &self.heros, &self.modif_carac, self.champ_carac, &self.texte_champ, &self.message_panneau),
+                            Module::FicheHeros => {
+                                App::dessiner_panneau_fiche(m, etat, &self.heros, &self.modif_carac, self.champ_carac, &self.texte_champ, &self.message_panneau);
+                                etat.enregistrer_min_contenu(528.0, 466.0);
+                            }
                             Module::VieCaracteristiques => {
                                 let stats = self.heros.stats();
                                 // Pendant le tour du joueur, l'état actif (`etat`) porte les
@@ -3070,6 +3077,8 @@ impl ApplicationHandler for App {
                             }
                             Module::Sorts => {
                                 App::dessiner_panneau_sorts(m, etat, &self.heros, &self.message_panneau);
+                                let lignes = ((self.heros.sorts.len() + 2) / 3).max(1);
+                                etat.enregistrer_min_contenu(432.0, 64.0 + lignes as f32 * 38.0);
                                 // Infobulle au survol dans le panneau Sorts.
                                 if let Some(idx) = self.sort_survole_panneau.filter(|_| self.drag_sort.is_none()) {
                                     if idx < self.heros.sorts.len() {
@@ -3087,6 +3096,7 @@ impl ApplicationHandler for App {
                             }
                             Module::Inventaire => {
                                 App::dessiner_panneau_inventaire(m, etat, &self.heros, &self.message_panneau);
+                                etat.enregistrer_min_contenu(625.0, 620.0);
                                 // Infobulle au survol d'un objet du sac ou équipé.
                                 if self.drag_sort.is_none() {
                                     let (x0, y0) = etat.position;
@@ -3111,10 +3121,12 @@ impl ApplicationHandler for App {
                                 let (x0, y0) = etat.position;
                                 m.ui_text(x0 + 12.0, y0 + etat.hauteur_barre() + 12.0, "Aucune quête suivie.", 14.0, [0.83, 0.83, 0.83, 1.0]);
                                 m.ui_text(x0 + 12.0, y0 + 62.0, "Ouvre le panneau Quêtes pour en choisir une.", 11.0, [0.6, 0.6, 0.6, 1.0]);
+                                etat.enregistrer_min_contenu(300.0, 60.0);
                             }
                             Module::MiniCarte => {
                                 let (x0, y0) = etat.position;
                                 m.ui_text(x0 + 8.0, y0 + etat.taille.1 - 18.0, &format!("Joueur : ({}, {})", self.pos_joueur.x, self.pos_joueur.y), 10.0, [1.0, 1.0, 1.0, 1.0]);
+                                etat.enregistrer_min_contenu(10.0, 10.0);
                             }
                             Module::Emotes => {
                                 let (x0, y0) = etat.position;
@@ -3197,6 +3209,7 @@ impl ApplicationHandler for App {
                                 } else {
                                     m.ui_text(x0 + 10.0, y0 + h - 26.0, &self.chat_texte_saisi, 11.0, [0.9, 0.9, 0.9, 1.0]);
                                 }
+                                etat.enregistrer_min_contenu(220.0, 110.0);
                             }
                             Module::BarreSortsObjets => {
                                 let (x0, y0) = etat.position;
@@ -3245,10 +3258,12 @@ impl ApplicationHandler for App {
                                 let (x0, y0) = etat.position;
                                 m.ui_text(x0 + 12.0, y0 + etat.hauteur_barre() + 12.0, "Groupe : vous seul", 14.0, [1.0, 1.0, 1.0, 1.0]);
                                 m.ui_text(x0 + 12.0, y0 + 62.0, "Invitez des joueurs pour former un groupe.", 11.0, [0.6, 0.6, 0.6, 1.0]);
+                                etat.enregistrer_min_contenu(320.0, 60.0);
                             }
                             Module::Alterations => {
                                 let (x0, y0) = etat.position;
                                 m.ui_text(x0 + 12.0, y0 + etat.hauteur_barre() + 12.0, "Aucune altération active.", 14.0, [0.83, 0.83, 0.83, 1.0]);
+                                etat.enregistrer_min_contenu(220.0, 44.0);
                             }
                             Module::OrdreCombattants => {
                                 let (x0, y0) = etat.position;
@@ -3279,6 +3294,7 @@ impl ApplicationHandler for App {
                                     m.ui_rect(hl_x, y - 2.0, hl_w, 18.0, hl);
                                 }
                                 m.ui_text(x, y, "2. Monstre", 13.0, c_monstre);
+                                etat.enregistrer_min_contenu(170.0, 78.0);
                             }
                             Module::FinDeTour => {
                                 let (x0, y0) = etat.position;
@@ -3291,52 +3307,26 @@ impl ApplicationHandler for App {
                                 m.ui_rect(bx, by, bw, bh, [0.2, 0.45, 0.25, 0.95]);
                                 let ty = by + m.ui_decalage_vertical(14.0, bh);
                                 m.ui_text(bx + 8.0, ty, label, 14.0, [1.0, 1.0, 1.0, 1.0]);
+                                etat.enregistrer_min_contenu(90.0, 56.0);
                             }
-                            Module::Quetes => {
+                            Module::Quetes | Module::Metiers | Module::Succes | Module::Encyclopedie
+                            | Module::Contacts | Module::Guilde | Module::Boutique | Module::Cosmetiques => {
                                 let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 24.0, y0 + etat.hauteur_barre() + 12.0, "Quêtes en cours", 18.0, [1.0, 0.84, 0.0, 1.0]);
-                                m.ui_text(x0 + 24.0, y0 + 70.0, "(aucune quête pour le moment)", 14.0, [0.6, 0.6, 0.6, 1.0]);
-                            }
-                            Module::Metiers => {
-                                let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 24.0, y0 + etat.hauteur_barre() + 12.0, "Métiers", 18.0, [1.0, 0.84, 0.0, 1.0]);
-                                m.ui_text(x0 + 24.0, y0 + 70.0, "(aucun métier appris)", 14.0, [0.6, 0.6, 0.6, 1.0]);
-                            }
-                            Module::Succes => {
-                                let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 24.0, y0 + etat.hauteur_barre() + 12.0, "Succès", 18.0, [1.0, 0.84, 0.0, 1.0]);
-                                m.ui_text(x0 + 24.0, y0 + 70.0, "(aucun succès débloqué)", 14.0, [0.6, 0.6, 0.6, 1.0]);
-                            }
-                            Module::Encyclopedie => {
-                                let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 24.0, y0 + etat.hauteur_barre() + 12.0, "Encyclopédie", 18.0, [1.0, 0.84, 0.0, 1.0]);
-                                m.ui_text(x0 + 24.0, y0 + 70.0, "(contenu à venir)", 14.0, [0.6, 0.6, 0.6, 1.0]);
-                            }
-                            Module::Contacts => {
-                                let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 24.0, y0 + etat.hauteur_barre() + 12.0, "Contacts", 18.0, [1.0, 0.84, 0.0, 1.0]);
-                                m.ui_text(x0 + 24.0, y0 + 70.0, "(aucun contact)", 14.0, [0.6, 0.6, 0.6, 1.0]);
-                            }
-                            Module::Guilde => {
-                                let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 24.0, y0 + etat.hauteur_barre() + 12.0, "Guilde", 18.0, [1.0, 0.84, 0.0, 1.0]);
-                                m.ui_text(x0 + 24.0, y0 + 70.0, "(aucune guilde)", 14.0, [0.6, 0.6, 0.6, 1.0]);
-                            }
-                            Module::Boutique => {
-                                let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 24.0, y0 + etat.hauteur_barre() + 12.0, "Boutique", 18.0, [1.0, 0.84, 0.0, 1.0]);
-                                m.ui_text(x0 + 24.0, y0 + 70.0, "(bientôt disponible)", 14.0, [0.6, 0.6, 0.6, 1.0]);
-                            }
-                            Module::Cosmetiques => {
-                                let (x0, y0) = etat.position;
-                                m.ui_text(x0 + 24.0, y0 + etat.hauteur_barre() + 12.0, "Cosmétiques", 18.0, [1.0, 0.84, 0.0, 1.0]);
-                                m.ui_text(x0 + 24.0, y0 + 70.0, "(bientôt disponible)", 14.0, [0.6, 0.6, 0.6, 1.0]);
+                                let (titre, ligne) = match etat.module {
+                                    Module::Quetes => ("Quêtes en cours", "(aucune quête pour le moment)"),
+                                    Module::Metiers => ("Métiers", "(aucun métier appris)"),
+                                    Module::Succes => ("Succès", "(aucun succès débloqué)"),
+                                    Module::Encyclopedie => ("Encyclopédie", "(contenu à venir)"),
+                                    Module::Contacts => ("Contacts", "(aucun contact)"),
+                                    Module::Guilde => ("Guilde", "(aucune guilde)"),
+                                    Module::Boutique => ("Boutique", "(bientôt disponible)"),
+                                    _ => ("Cosmétiques", "(bientôt disponible)"),
+                                };
+                                m.ui_text(x0 + 24.0, y0 + etat.hauteur_barre() + 12.0, titre, 18.0, [1.0, 0.84, 0.0, 1.0]);
+                                m.ui_text(x0 + 24.0, y0 + 70.0, ligne, 14.0, [0.6, 0.6, 0.6, 1.0]);
+                                etat.enregistrer_min_contenu(320.0, 80.0);
                             }
 
-                        }
-                        if etat.min_contenu == (0.0, 0.0) {
-                            let (dw, dh) = etat.module.taille_par_defaut();
-                            etat.enregistrer_min_contenu(dw, (dh - 30.0).max(10.0));
                         }
                     }
                     // Menu d'options d'un module (par-dessus tout).
