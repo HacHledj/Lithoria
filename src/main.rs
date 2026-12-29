@@ -2688,12 +2688,6 @@ impl ApplicationHandler for App {
                                         self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
                                     }
                                     self.sort_selectionne = true;
-                                    if self.anim_en_cours {
-                                        self.anim_en_cours = false;
-                                        self.progression_anim = 0.0;
-                                        self.chemin_anim.clear();
-                                        self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
-                                    }
                                     self.mettre_a_jour_titre();
                                     return;
                                 }
@@ -3184,6 +3178,8 @@ impl ApplicationHandler for App {
                                         let cx = x0 + 6.0 + i as f32 * (cell + gap);
                                         let cy = y0 + etat.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
                                         let nom = arr[i].clone();
+                                        let idx_cell = if row == 0 { i } else { 12 + i };
+                                        let survole = self.sort_survole == Some(idx_cell) && self.drag_sort.is_none();
                                         let bg = if let Some(s) = &nom {
                                             let lancable = self
                                                 .partie
@@ -3192,7 +3188,9 @@ impl ApplicationHandler for App {
                                                 .find(|x| x.nom == *s)
                                                 .map(|so| self.partie.sort_lancable(so))
                                                 .unwrap_or(false);
-                                            if lancable { [0.12, 0.12, 0.22, 0.9] } else { [0.06, 0.06, 0.10, 0.9] }
+                                            if survole {
+                                                if lancable { [0.30, 0.30, 0.55, 0.95] } else { [0.18, 0.18, 0.30, 0.95] }
+                                            } else if lancable { [0.12, 0.12, 0.22, 0.9] } else { [0.06, 0.06, 0.10, 0.9] }
                                         } else {
                                             [0.04, 0.04, 0.08, 0.9]
                                         };
@@ -3686,6 +3684,15 @@ impl ApplicationHandler for App {
                                     }
                                 }
                             }
+                    }
+                    // Pendant un déplacement en cours, prévisualiser la zone du sort
+                    // sur la case d'arrivée, en plus du survol de la souris.
+                    if self.sort_selectionne && self.anim_en_cours {
+                        let dest = self.chemin_anim.last().copied().unwrap_or(self.partie.pos_heros);
+                        for p in cases_dans_zone(&dest, &self.partie.sort.forme, self.partie.sort.taille_zone, &self.carte) {
+                            surbrillance2.push((p.x, (h - 1) - p.y));
+                        }
+                        couleur_surbrillance2 = [0.90, 0.20, 0.20];
                     }
                     // Sorties de la carte courante.
                     let sorties: Vec<(i32, i32)> = self.carte.sorties.iter().map(|s| (s.x, (h - 1) - s.y)).collect();

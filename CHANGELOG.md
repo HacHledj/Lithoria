@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.69] - 2026-12-29
+
+### Added
+
+- Surbrillance au survol de la souris sur les sorts de la barre de sorts.
+
+### Fixed
+
+- La sélection d'un sort ne stoppe plus le déplacement en cours ; le personnage finit son déplacement.
+- Prévisualisation de la zone du sort sur la case d'arrivée, même pendant un déplacement en cours.
+
 ## [0.17.68] - 2026-12-29
 
 ### Fixed
