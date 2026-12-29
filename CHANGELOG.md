@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.44] - 2026-12-29
+
+### Changed
+
+- Le coup de poing du héros suit désormais la règle de calcul des dégâts : ⌊5 × (100 + Force) / 100⌋ + ⌊niveau / 5⌋ (1 point de Force = +1 % de dégâts, résultat entier).
+
 ## [0.17.43] - 2026-12-29
 
 ### Changed
