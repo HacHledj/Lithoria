@@ -82,7 +82,9 @@ pub struct Sort {
     pub cout_pa: u32,
     pub portee_min: u32,
     pub portee_max: u32,
+    #[serde(default = "default_forme")]
     pub forme: FormeZone,
+    #[serde(default)]
     pub taille_zone: u32,
     pub degats_base: u32,
     pub caracteristique: Caracteristique,
@@ -105,6 +107,7 @@ pub struct Sort {
     pub effets_critiques: String,
 }
 
+fn default_forme() -> FormeZone { FormeZone::Mono }
 fn default_rang() -> u32 { 1 }
 fn default_ligne_de_vue() -> bool { true }
 
@@ -116,8 +119,8 @@ impl Sort {
             cout_pa: 3,
             portee_min: 1,
             portee_max: 4,
-            forme: FormeZone::Croix,
-            taille_zone: 1,
+            forme: FormeZone::Mono,
+            taille_zone: 0,
             degats_base: 5,
             caracteristique: Caracteristique::Intelligence,
             icone: String::new(),
@@ -142,13 +145,17 @@ impl Sort {
             .map(|e| format!("{} ", e.nom()))
             .unwrap_or_default();
         let effets = if self.effets.trim().is_empty() {
-            format!(
-                "Dégâts {}{}. Zone {} de {} cases.",
-                element,
-                self.degats_base,
-                self.forme.nom(),
-                self.taille_zone
-            )
+            if self.forme == FormeZone::Mono {
+                format!("Dégâts {}{}.", element, self.degats_base)
+            } else {
+                format!(
+                    "Dégâts {}{}. Zone {} de {} cases.",
+                    element,
+                    self.degats_base,
+                    self.forme.nom(),
+                    self.taille_zone
+                )
+            }
         } else {
             self.effets.clone()
         };

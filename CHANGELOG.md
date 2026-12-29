@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.51] - 2026-12-29
+
+### Changed
+
+- Prévisualisation de la zone d'un sort : la tuile orange au centre de la zone n'est plus affichée ; seule la zone d'effet rouge est montrée.
+- Sort « Boule de Feu » : zone d'effet « Mono » (lancement sur la case cible uniquement) au lieu de « Croix », conformément à sa description.
+- Chargement des sorts : quand la zone n'est pas indiquée, la forme par défaut est « Mono » et la taille 0 (sort sur la case cible).
+- Infobulle de repli d'un sort « Mono » sans effets : n'affiche plus de mention de zone.
+
 ## [0.17.50] - 2026-12-29
 
 ### Added

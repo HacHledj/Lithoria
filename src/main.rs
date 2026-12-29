@@ -3694,18 +3694,18 @@ impl ApplicationHandler for App {
                                     false
                                 };
                                 if dans_zone {
-                                    survol.push((pos.x, (h - 1) - pos.y));
                                     if self.mode == Mode::Combat && !self.partie.combat_termine && !self.partie.placement_termine {
+                                        survol.push((pos.x, (h - 1) - pos.y));
                                         couleur_survol = [0.40, 0.70, 1.00];
                                     } else if self.sort_selectionne {
-                                        couleur_survol = [1.00, 0.65, 0.15];
                                         // Prévisualisation en rouge de la zone d'effet du sort
-                                        // centrée sur la case survolée.
+                                        // centrée sur la case survolée (sans tuile orange).
                                         for p in cases_dans_zone(&pos, &self.partie.sort.forme, self.partie.sort.taille_zone, &self.carte) {
                                             surbrillance2.push((p.x, (h - 1) - p.y));
                                         }
                                         couleur_surbrillance2 = [0.90, 0.20, 0.20];
                                     } else {
+                                        survol.push((pos.x, (h - 1) - pos.y));
                                         couleur_survol = [0.35, 0.95, 0.45];
                                     }
                                 }
