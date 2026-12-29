@@ -3286,31 +3286,24 @@ impl ApplicationHandler for App {
                                     }
                                     msgs_lines.push((col, lines));
                                 }
-                                let max_visual = (msg_h / line_h).max(1.0) as usize;
-                                // Sélectionne les derniers messages qui tiennent
-                                // dans la zone, en comptant leurs lignes visuelles.
-                                let mut selected: Vec<usize> = Vec::new();
-                                let mut acc = 0usize;
-                                for i in (0..msgs_lines.len()).rev() {
-                                    let n = msgs_lines[i].1.len().max(1);
-                                    if selected.is_empty() || acc + n <= max_visual {
-                                        selected.push(i);
-                                        acc += n;
-                                        if acc >= max_visual {
-                                            break;
-                                        }
-                                    } else {
-                                        break;
+                                // Aplatit toutes les lignes visuelles (couleur par message)
+                                // pour pouvoir tronquer un message en cours si besoin.
+                                let mut all_lines: Vec<([f32; 4], String)> = Vec::new();
+                                for (col, lines) in &msgs_lines {
+                                    for line in lines {
+                                        all_lines.push((*col, line.clone()));
                                     }
                                 }
-                                selected.reverse();
-                                let mut ly = msg_top + 8.0;
-                                for i in selected {
-                                    let (col, lines) = &msgs_lines[i];
-                                    for line in lines {
-                                        m.ui_text(x0 + 6.0, ly, line, text_size, *col);
-                                        ly += line_h;
+                                // Hauteur disponible pour le texte (marges haut et bas).
+                                let max_visual = ((msg_h - 12.0) / line_h).max(1.0) as usize;
+                                let start = all_lines.len().saturating_sub(max_visual);
+                                let mut ly = msg_top + 6.0;
+                                for (col, line) in &all_lines[start..] {
+                                    if ly + line_h > msg_top + msg_h {
+                                        break;
                                     }
+                                    m.ui_text(x0 + 6.0, ly, line, text_size, *col);
+                                    ly += line_h;
                                 }
                                 if visibles.is_empty() {
                                     m.ui_text(x0 + 6.0, msg_top + 6.0, "(aucun message)", 12.0, [0.6, 0.6, 0.6, 1.0]);
