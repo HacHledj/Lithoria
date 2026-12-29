@@ -3253,9 +3253,22 @@ impl ApplicationHandler for App {
                                 let by = y0 + etat.hauteur_barre() + 12.0;
                                 let bw = (w - 24.0).max(40.0);
                                 let bh = 32.0;
-                                m.ui_rect(bx, by, bw, bh, [0.2, 0.45, 0.25, 0.95]);
+                                let (mx, my) = self.mouse_pos;
+                                let survol = mx >= bx && mx <= bx + bw && my >= by && my <= by + bh;
+                                let est_son_tour = !self.partie.combat_termine
+                                    && (if self.partie.placement_termine { self.partie.etat.est_tour_joueur() } else { true });
+                                let couleur_fond = if !est_son_tour {
+                                    [0.35, 0.35, 0.35, 0.95]
+                                } else if survol {
+                                    [0.32, 0.62, 0.38, 0.95]
+                                } else {
+                                    [0.2, 0.45, 0.25, 0.95]
+                                };
+                                m.ui_rect(bx, by, bw, bh, couleur_fond);
+                                let tw = m.ui_text_largeur(label, 14.0);
+                                let tx = bx + (bw - tw) / 2.0;
                                 let ty = by + m.ui_decalage_vertical(14.0, bh);
-                                m.ui_text(bx + 8.0, ty, label, 14.0, [1.0, 1.0, 1.0, 1.0]);
+                                m.ui_text(tx, ty, label, 14.0, [1.0, 1.0, 1.0, 1.0]);
                                 etat.enregistrer_min_contenu(90.0, 56.0);
                             }
                             Module::Quetes | Module::Metiers | Module::Succes | Module::Encyclopedie

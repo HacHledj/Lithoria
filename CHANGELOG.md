@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.67] - 2026-12-29
+
+### Changed
+
+- Module « Fin de tour » : texte centré dans le bouton ; bouton grisé si ce n'est pas le tour du joueur ; surbrillance au survol de la souris pendant son tour.
+
 ## [0.17.66] - 2026-12-29
 
 ### Fixed
