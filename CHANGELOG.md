@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.66] - 2026-12-29
+
+### Fixed
+
+- Options : hauteur de la catégorie « Barre de raccourcis rapide » passée de 13 à 25 lignes, pour que les 24 emplacements (1.1 à 1.12 et 2.1 à 2.12) plus le champ « Corps à corps » soient tous accessibles au défilement.
+
 ## [0.17.65] - 2026-12-29
 
 ### Changed

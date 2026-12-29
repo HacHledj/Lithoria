@@ -3393,7 +3393,7 @@ impl ApplicationHandler for App {
                                     cy += 1.0 * 28.0 + 6.0;
                                 }
                                 if ouvert && self.options_onglet == 1 && *c == "Barre de raccourcis rapide" {
-                                    cy += 13.0 * 28.0 + 6.0;
+                                    cy += 25.0 * 28.0 + 6.0;
                                 }
                             }
                             cy
