@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.79] - 2026-12-29
+
+### Added
+
+- « Coup de Poing » devient un sort normal : entrée dans `data/sorts.json` (portée 1 à 1, Mono, 1 PA, dégâts base 1, Force) et ajouté aux classes. Il se place dans la barre de sorts et se lance sur une case cible (distance 1).
+- Le raccourci corps à corps (²) sélectionne désormais ce sort au lieu d'attaquer immédiatement.
+
 ## [0.17.78] - 2026-12-29
 
 ### Changed

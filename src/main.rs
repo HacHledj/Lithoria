@@ -13,7 +13,7 @@ use mon_jeu_dragon::partie::{Partie, DELAI_TOUR_MONSTRE, MESSAGE_JEU};
 use mon_jeu_dragon::personnage::{CHEMIN_SAUVEGARDE, Heros, POINTS_PAR_NIVEAU};
 use mon_jeu_dragon::reseau::Action;
 use mon_jeu_dragon::pathfinding::pathfinding_a_star;
-use mon_jeu_dragon::sort::{cases_dans_zone, degats_bruts};
+use mon_jeu_dragon::sort::cases_dans_zone;
 
 use mon_jeu_dragon::{Contexte, Grille, Position, TypeCase};
 use std::sync::Arc;
@@ -1699,14 +1699,19 @@ impl ApplicationHandler for App {
                                 }
                             }
                         }
-                        // Corps à corps.
+                        // Coup de poing : sélectionne le sort comme les autres sorts.
                         let modificateur = self.ctrl_down || self.shift_down || self.alt_down;
                         if !modificateur {
                             if let Some(ref t) = touche {
                                 if !self.options_raccourci_corps_a_corps.trim().is_empty()
                                     && self.options_raccourci_corps_a_corps.trim().eq_ignore_ascii_case(t) {
-                                    let degats = degats_bruts(1, self.heros.stats().caracteristiques.force, self.heros.niveau);
-                                    self.partie.attaquer_corps_a_corps(degats);
+                                    if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == "Coup de Poing") {
+                                        if self.partie.sort_lancable(so) {
+                                            self.partie.sort = so.clone();
+                                            self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
+                                            self.sort_selectionne = true;
+                                        }
+                                    }
                                     self.mettre_a_jour_titre(); return;
                                 }
                             }

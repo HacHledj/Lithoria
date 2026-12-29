@@ -18,6 +18,24 @@
     "effets_critiques": "Dégâts x1,5."
   },
   {
+    "nom": "Coup de Poing",
+    "cout_pa": 1,
+    "portee_min": 1,
+    "portee_max": 1,
+    "forme": "Mono",
+    "taille_zone": 0,
+    "degats_base": 1,
+    "caracteristique": "Force",
+    "icone": "",
+    "rang": 1,
+    "lancable_en_ligne": false,
+    "ligne_de_vue": true,
+    "chance_critique": 0,
+    "description": "Attaque au corps à corps.",
+    "effets": "Dégâts 1.",
+    "effets_critiques": "-"
+  },
+  {
     "nom": "Blizzard",
     "cout_pa": 4,
     "portee_min": 0,
