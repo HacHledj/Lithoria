@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.89] - 2026-12-29
+
+### Fixed
+
+- Suppression d'un avertissement de compilation (variable inutilement mutable) dans le module « Ordre des combattants ».
+
 ## [0.17.88] - 2026-12-29
 
 ### Changed

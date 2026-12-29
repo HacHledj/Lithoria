@@ -3492,7 +3492,7 @@ impl ApplicationHandler for App {
                                 let (x0, y0) = etat.position;
                                 let tour = self.partie.etat.num_tour;
                                 let x = x0 + 12.0;
-                                let mut y = y0 + etat.hauteur_barre() + 6.0;
+                                let y = y0 + etat.hauteur_barre() + 6.0;
                                 if !self.partie.placement_termine {
                                     m.ui_text(x, y, "Phase de placement", 14.0, [1.0, 0.85, 0.3, 1.0]);
                                 } else {
