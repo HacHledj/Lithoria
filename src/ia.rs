@@ -61,7 +61,7 @@ pub fn calculer_tour_ia(
     }
 
     // Phase 3 : si adjacent au héros, on attaque.
-    let distance = pos_courante.distance_chebyshev(pos_heros);
+    let distance = pos_courante.distance_manhattan(pos_heros);
     let (degats, message) = if distance == 1 {
         (
             degats_coup_de_poing,

@@ -517,7 +517,7 @@ impl Partie {
             self.set_message("Le monstre est déjà vaincu.".to_string());
             return;
         }
-        let distance = self.pos_heros.distance_chebyshev(&self.pos_monstre);
+        let distance = self.pos_heros.distance_manhattan(&self.pos_monstre);
         if distance != 1 {
             self.set_message("Pas adjacent au monstre.".to_string());
             return;

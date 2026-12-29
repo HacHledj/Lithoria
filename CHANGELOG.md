@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.75] - 2026-12-29
+
+### Changed
+
+- Le corps à corps (coup de poing) ne fonctionne plus en diagonal : il exige une case orthogonale adjacente (distance de Manhattan 1), soit une croix d'une case, pour le joueur comme pour le monstre.
+
 ## [0.17.74] - 2026-12-29
 
 ### Changed
