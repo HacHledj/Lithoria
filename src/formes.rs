@@ -44,12 +44,17 @@ pub fn polygone_regulier(cx: f32, cy: f32, rayon: f32, cotes: usize, rotation: f
 /// avec ceux du pentagone de même rayon (polygone régulier à 5 côtés).
 /// `rayon` est le rayon circonscrit, comme pour les autres badges.
 pub fn triangle(cx: f32, cy: f32, rayon: f32) -> Vec<(f32, f32)> {
-    // Coefficients du pentagone régulier de rayon `rayon` :
-    // sommet du haut (0, -1) et sommets du bas (±0.5878, +0.8090).
+    // Triangle équilatéral dont le sommet du haut et la base sont alignés
+    // avec le pentagone de même rayon : sommet du haut à -rayon,
+    // base à +0.8090*rayon. La largeur de base est agrandie pour que les
+    // trois côtés soient égaux.
+    let bas_y = 0.809016994 * rayon;
+    let hauteur = rayon + bas_y;
+    let demi_base = hauteur / 3.0_f32.sqrt();
     vec![
         (cx, cy - rayon),
-        (cx + 0.5878 * rayon, cy + 0.8090 * rayon),
-        (cx - 0.5878 * rayon, cy + 0.8090 * rayon),
+        (cx + demi_base, cy + bas_y),
+        (cx - demi_base, cy + bas_y),
     ]
 }
 

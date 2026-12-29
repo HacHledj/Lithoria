@@ -790,7 +790,7 @@ dependencies = [
 
 [[package]]
 name = "mon-jeu-dragon"
-version = "0.17.62"
+version = "0.17.63"
 dependencies = [
  "bytemuck",
  "fontdue",

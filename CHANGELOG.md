@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.63] - 2026-12-29
+
+### Fixed
+
+- Module Vie : le badge PA (triangle) devient équilatéral ; la base est agrandie pour que les trois côtés soient égaux, tout en gardant le sommet du haut et la base alignés sur le pentagone.
+
 ## [0.17.62] - 2026-12-29
 
 ### Fixed
