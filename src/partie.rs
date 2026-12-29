@@ -319,46 +319,76 @@ impl Partie {
     }
 
     /// Cases valides pour lancer le sort courant (portée + cases praticables).
+    /// La portée (PO) suit la règle de coût diagonal (diagonal = 2 PO) et
+    /// contourne les obstacles qui bloquent la ligne de vue (murs, menhirs),
+    /// mais passe à travers les obstacles non bloquants (eau).
     pub fn cases_de_sort(&self, carte: &Grille) -> Vec<Position> {
-        let mut cases = Vec::new();
-        let min = self.sort.portee_min as i32;
-        let max = self.portee_max_effective() as i32;
-        for y in 0..carte.hauteur as i32 {
-            for x in 0..carte.largeur as i32 {
-                let p = Position::nouveau(x, y);
-                let dist = self.pos_heros.distance_manhattan(&p);
-                if dist >= min && dist <= max {
-                    if let Some(t) = carte.case(&p) {
-                        if t.est_praticable_dans(&Contexte::Combat) {
-                            cases.push(p);
-                        }
-                    }
-                }
-            }
-        }
-        cases
+        self.cases_a_portee(carte, &self.pos_heros)
     }
 
     /// Cases valides pour lancer le sort courant, comme si le héros était à
     /// `origine` (utilisé pour la prévisualisation pendant un déplacement).
     pub fn cases_de_sort_depuis(&self, carte: &Grille, origine: &Position) -> Vec<Position> {
-        let mut cases = Vec::new();
-        let min = self.sort.portee_min as i32;
-        let max = self.portee_max_effective() as i32;
-        for y in 0..carte.hauteur as i32 {
-            for x in 0..carte.largeur as i32 {
-                let p = Position::nouveau(x, y);
-                let dist = origine.distance_manhattan(&p);
-                if dist >= min && dist <= max {
-                    if let Some(t) = carte.case(&p) {
-                        if t.est_praticable_dans(&Contexte::Combat) {
-                            cases.push(p);
+        self.cases_a_portee_depuis(carte, origine)
+    }
+
+    /// Calcule les cases à portée (PO) depuis la position du héros.
+    fn cases_a_portee(&self, carte: &Grille, origine: &Position) -> Vec<Position> {
+        self.cases_a_portee_depuis(carte, origine)
+    }
+
+    /// Calcule les cases à portée (PO) depuis `origine`.
+    fn cases_a_portee_depuis(&self, carte: &Grille, origine: &Position) -> Vec<Position> {
+        use std::collections::{BinaryHeap, HashMap};
+        use std::cmp::Reverse;
+
+        let min = self.sort.portee_min;
+        let max = self.portee_max_effective();
+
+        if let Some(t) = carte.case(origine) {
+            if t.bloque_ligne_de_vue() {
+                return Vec::new();
+            }
+        } else {
+            return Vec::new();
+        }
+
+        let mut couts: HashMap<Position, u32> = HashMap::new();
+        let mut file: BinaryHeap<Reverse<(u32, Position)>> = BinaryHeap::new();
+        couts.insert(*origine, 0);
+        file.push(Reverse((0, *origine)));
+
+        while let Some(Reverse((cout_actuel, pos))) = file.pop() {
+            if let Some(&meilleur) = couts.get(&pos)
+                && cout_actuel > meilleur {
+                    continue;
+                }
+            for &(dx, dy) in &[(1i32,0i32),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1)] {
+                let voisin = Position::nouveau(pos.x + dx, pos.y + dy);
+                if let Some(cout_pas) = carte.cout_portee(&pos, &voisin) {
+                    let nouveau_cout = cout_actuel + cout_pas;
+                    if nouveau_cout <= max {
+                        let est_meilleur = couts.get(&voisin).is_none_or(|&c| nouveau_cout < c);
+                        if est_meilleur {
+                            couts.insert(voisin, nouveau_cout);
+                            file.push(Reverse((nouveau_cout, voisin)));
                         }
                     }
                 }
             }
         }
-        cases
+
+        couts
+            .into_iter()
+            .filter(|(p, c)| {
+                *c >= min && *c <= max
+                    && carte
+                        .case(p)
+                        .map(|t| t.est_praticable_dans(&Contexte::Combat))
+                        .unwrap_or(false)
+            })
+            .map(|(p, _)| p)
+            .collect()
     }
 
     /// Recalcule le chemin vers `cible`. Retourne vrai si le héros doit marcher.

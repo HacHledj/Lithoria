@@ -100,6 +100,19 @@ impl TypeCase {
             },
         }
     }
+
+    /// Indique si ce type de case bloque la ligne de vue (portée PO).
+    /// Les obstacles qui bloquent la ligne de vue (murs, menhirs) bloquent
+    /// la portée : la portée contourne. Les autres (eau) ne bloquent pas :
+    /// la portée passe à travers.
+    pub fn bloque_ligne_de_vue(&self) -> bool {
+        match self {
+            TypeCase::Mur => true,
+            TypeCase::Menhir => true,
+            TypeCase::Eau => false,
+            TypeCase::Herbe => false,
+        }
+    }
 }
 
 /// Le mode de jeu, qui détermine les règles de déplacement.
@@ -267,6 +280,50 @@ impl Grille {
                     Some(1)
                 }
             }
+        }
+    }
+}
+
+impl Grille {
+    /// Coût en PO (portée) d'un pas d'une case à une case voisine.
+    /// Retourne None si le pas est impossible (hors grille, non adjacent,
+    /// ou case de destination qui bloque la ligne de vue : mur, menhir).
+    /// Le coût diagonal est de 2 PO, l'orthogonal de 1 PO.
+    /// Les cases non bloquantes (eau) sont traversables (coût normal).
+    pub fn cout_portee(&self, depuis: &Position, vers: &Position) -> Option<u32> {
+        if !self.est_dans(depuis) || !self.est_dans(vers) {
+            return None;
+        }
+        if depuis == vers {
+            return Some(0);
+        }
+        if !depuis.est_voisine(vers) {
+            return None;
+        }
+        let type_destination = self.case(vers)?;
+        if type_destination.bloque_ligne_de_vue() {
+            return None;
+        }
+        // Corner cutting : un diagonal n'est pas autorisé si les deux cases
+        // adjacentes bloquent toutes deux la ligne de vue.
+        if depuis.est_diagonale(vers) {
+            let adj1 = Position::nouveau(vers.x, depuis.y);
+            let adj2 = Position::nouveau(depuis.x, vers.y);
+            let bloquant = |p: &Position| -> bool {
+                !self.est_dans(p)
+                    || self
+                        .case(p)
+                        .map(|t| t.bloque_ligne_de_vue())
+                        .unwrap_or(true)
+            };
+            if bloquant(&adj1) && bloquant(&adj2) {
+                return None;
+            }
+        }
+        if depuis.est_diagonale(vers) {
+            Some(2)
+        } else {
+            Some(1)
         }
     }
 }

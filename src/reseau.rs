@@ -396,7 +396,7 @@ impl Salon {
             return Err("Pas assez de PA pour ce sort.".to_string());
         }
         let portee_max = sort.portee_max + self.regles.po;
-        let dist = Position::nouveau(tireur.x, tireur.y).distance_chebyshev(&visee) as u32;
+        let dist = Position::nouveau(tireur.x, tireur.y).distance_manhattan(&visee) as u32;
         if dist < sort.portee_min || dist > portee_max {
             return Err(format!("Hors portée ({} cases, max {}).", dist, portee_max));
         }

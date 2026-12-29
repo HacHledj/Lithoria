@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.74] - 2026-12-29
+
+### Changed
+
+- La portée (PO) des sorts suit désormais la règle de coût diagonal : une case en diagonal compte pour 2 PO. La portée contourne les obstacles qui bloquent la ligne de vue (murs, menhirs) mais passe à travers les obstacles non bloquants (eau, trous, étangs). La validation réseau utilise la distance de Manhattan.
+
 ## [0.17.73] - 2026-12-29
 
 ### Fixed
