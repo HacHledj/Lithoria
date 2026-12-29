@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.83] - 2026-12-29
+
+### Changed
+
+- Module Chat : suppression du préfixe « COMBAT : » devant les messages de combat.
+- Module Chat : correction de l'affichage des messages sur plusieurs lignes (le message suivant commence après la dernière ligne du précédent).
+- Module Chat : adaptation du texte à la largeur de la fenêtre (retour à la ligne automatique).
+
 ## [0.17.82] - 2026-12-29
 
 ### Changed

@@ -518,7 +518,7 @@ impl App {
                 self.chat_seq_counter += 1;
                 self.chat_messages.push(MessageChat {
                     canal: CanalChat::Combat,
-                    expediteur: "COMBAT".to_string(),
+                    expediteur: String::new(),
                     texte: self.partie.message.clone(),
                     seq: self.chat_seq_counter,
                 });
@@ -3224,14 +3224,93 @@ impl ApplicationHandler for App {
                                     .collect();
                                 visibles.sort_by_key(|m| m.seq);
                                 // Tri par seq (ordre chronologique) déjà garanti par l'insertion.
-                                let max_lignes = (msg_h / 14.0).max(1.0) as usize;
-                                let debut = visibles.len().saturating_sub(max_lignes);
-                                let mut ly = msg_top + 8.0;
-                                for msg in &visibles[debut..] {
+                                let line_h = 14.0f32;
+                                let text_size = 11.0f32;
+                                let max_w = (w - 12.0).max(10.0);
+                                // Calcule les lignes visuelles de chaque message, en
+                                // tenant compte des sauts de ligne explicites et en
+                                // adaptant le texte à la largeur de la fenêtre.
+                                let mut msgs_lines: Vec<([f32; 4], Vec<String>)> = Vec::new();
+                                for msg in &visibles {
                                     let col = msg.canal.couleur();
-                                    let aff = format!("{} : {}", msg.expediteur, msg.texte);
-                                    m.ui_text(x0 + 6.0, ly, &aff, 11.0, col);
-                                    ly += 14.0;
+                                    let aff = if msg.expediteur.is_empty() {
+                                        msg.texte.clone()
+                                    } else {
+                                        format!("{} : {}", msg.expediteur, msg.texte)
+                                    };
+                                    let mut lines: Vec<String> = Vec::new();
+                                    for para in aff.split('\n') {
+                                        if para.is_empty() {
+                                            lines.push(String::new());
+                                            continue;
+                                        }
+                                        let mut current = String::new();
+                                        for word in para.split_whitespace() {
+                                            let candidate = if current.is_empty() {
+                                                word.to_string()
+                                            } else {
+                                                format!("{} {}", current, word)
+                                            };
+                                            if m.ui_text_largeur(&candidate, text_size) <= max_w {
+                                                current = candidate;
+                                            } else {
+                                                if !current.is_empty() {
+                                                    lines.push(current.clone());
+                                                }
+                                                if m.ui_text_largeur(word, text_size) > max_w {
+                                                    let mut chunk = String::new();
+                                                    for ch in word.chars() {
+                                                        let cand = format!("{}{}", chunk, ch);
+                                                        if !chunk.is_empty()
+                                                            && m.ui_text_largeur(&cand, text_size) > max_w
+                                                        {
+                                                            lines.push(chunk.clone());
+                                                            chunk.clear();
+                                                            chunk.push(ch);
+                                                        } else {
+                                                            chunk = cand;
+                                                        }
+                                                    }
+                                                    current = chunk;
+                                                } else {
+                                                    current = word.to_string();
+                                                }
+                                            }
+                                        }
+                                        if !current.is_empty() {
+                                            lines.push(current);
+                                        }
+                                    }
+                                    if lines.is_empty() {
+                                        lines.push(String::new());
+                                    }
+                                    msgs_lines.push((col, lines));
+                                }
+                                let max_visual = (msg_h / line_h).max(1.0) as usize;
+                                // Sélectionne les derniers messages qui tiennent
+                                // dans la zone, en comptant leurs lignes visuelles.
+                                let mut selected: Vec<usize> = Vec::new();
+                                let mut acc = 0usize;
+                                for i in (0..msgs_lines.len()).rev() {
+                                    let n = msgs_lines[i].1.len().max(1);
+                                    if selected.is_empty() || acc + n <= max_visual {
+                                        selected.push(i);
+                                        acc += n;
+                                        if acc >= max_visual {
+                                            break;
+                                        }
+                                    } else {
+                                        break;
+                                    }
+                                }
+                                selected.reverse();
+                                let mut ly = msg_top + 8.0;
+                                for i in selected {
+                                    let (col, lines) = &msgs_lines[i];
+                                    for line in lines {
+                                        m.ui_text(x0 + 6.0, ly, line, text_size, *col);
+                                        ly += line_h;
+                                    }
                                 }
                                 if visibles.is_empty() {
                                     m.ui_text(x0 + 6.0, msg_top + 6.0, "(aucun message)", 12.0, [0.6, 0.6, 0.6, 1.0]);
