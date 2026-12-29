@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.60] - 2026-12-29
+
+### Changed
+
+- Module Vie : le badge PA passe de l'étoile à 5 branches au triangle (polygone à 3 côtés).
+
 ## [0.17.59] - 2026-12-29
 
 ### Changed
