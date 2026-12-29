@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.54] - 2026-12-29
+
+### Changed
+
+- Emplacement des gants renommé « Mains G » et « Mains D » (tout ce qui habille la main).
+- Emplacements des armes et boucliers renommés « Arme G » et « Arme D » (provisoire).
+- Objets de `data/objets.json` : les armes utilisent l'emplacement `ArmeD`.
+
 ## [0.17.53] - 2026-12-29
 
 ### Added

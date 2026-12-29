@@ -1,7 +1,7 @@
 [
   {
     "nom": "Bâton noueux",
-    "emplacement": "MainD",
+    "emplacement": "ArmeD",
     "bonus": { "po": 1, "intelligence": 2 }
   },
   {
@@ -21,7 +21,7 @@
   },
   {
     "nom": "Épée rouillée",
-    "emplacement": "MainD",
+    "emplacement": "ArmeD",
     "bonus": { "force": 3, "pa": 1 }
   }
 ]

@@ -35,10 +35,10 @@ pub enum Emplacement {
     Cape,
     PoignetG,
     PoignetD,
-    GantG,
-    GantD,
-    MainG,
-    MainD,
+    MainsG,
+    MainsD,
+    ArmeG,
+    ArmeD,
     Ceinture,
     Jambe,
     PiedG,
@@ -65,10 +65,10 @@ impl Emplacement {
             Emplacement::Cape => "Cape",
             Emplacement::PoignetG => "Poignets G",
             Emplacement::PoignetD => "Poignets D",
-            Emplacement::GantG => "Gants G",
-            Emplacement::GantD => "Gants D",
-            Emplacement::MainG => "Main G",
-            Emplacement::MainD => "Main D",
+            Emplacement::MainsG => "Mains G",
+            Emplacement::MainsD => "Mains D",
+            Emplacement::ArmeG => "Arme G",
+            Emplacement::ArmeD => "Arme D",
             Emplacement::Ceinture => "Ceinture",
             Emplacement::Jambe => "Jambes",
             Emplacement::PiedG => "Pieds G",
@@ -298,12 +298,12 @@ mod tests {
     fn infobulle_objet_remplie() {
         let o = Objet {
             nom: "Bâton noueux".to_string(),
-            emplacement: Emplacement::MainD,
+            emplacement: Emplacement::ArmeD,
             bonus: Bonus { po: 1, intelligence: 2, ..Bonus::default() },
         };
         let i = o.infobulle();
         assert_eq!(i.nom, "Bâton noueux");
-        assert_eq!(i.emplacement, "Emplacement : Main D");
+        assert_eq!(i.emplacement, "Emplacement : Arme D");
         assert_eq!(i.bonus, "Bonus : +1 PO, +2 Intelligence");
         let o2 = Objet { bonus: Bonus::default(), ..o };
         assert_eq!(o2.infobulle().bonus, "Bonus : aucun bonus");
