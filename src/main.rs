@@ -158,6 +158,19 @@ struct App {
     chat_saisie_active: bool,
     // Compteur de nouveaux messages par canal masqué (notification).
     chat_notif: [u32; 4],
+    // Défilement vertical du module Chat (pixels depuis le haut du contenu).
+    chat_scroll: f32,
+    // Vrai si le chat suit automatiquement les nouveaux messages (bas).
+    chat_auto_scroll: bool,
+    // Vrai pendant le glissement de la barre de défilement du chat.
+    chat_scroll_dragging: bool,
+    // Métriques du dernier rendu du chat (pour la molette et la barre).
+    chat_msg_top: f32,
+    chat_msg_h: f32,
+    chat_max_scroll: f32,
+    chat_track_x: f32,
+    chat_track_y: f32,
+    chat_track_h: f32,
     mode: Mode,
     monstre_attente: f32,
     combat_retourne: bool,
@@ -1898,6 +1911,24 @@ impl ApplicationHandler for App {
                         return;
                     }
                 }
+                // Défilement du module Chat si la souris est dessus.
+                if self.modules.get(Module::Chat).visible {
+                    let etat = self.modules.get(Module::Chat);
+                    let (cx, cy) = etat.position;
+                    let (cw, ch) = etat.taille;
+                    let (mx, my) = self.mouse_pos;
+                    if mx >= cx && mx <= cx + cw && my >= cy && my <= cy + ch {
+                        self.chat_auto_scroll = false;
+                        self.chat_scroll -= dy;
+                        if self.chat_scroll < 0.0 { self.chat_scroll = 0.0; }
+                        if self.chat_scroll > self.chat_max_scroll { self.chat_scroll = self.chat_max_scroll; }
+                        if self.chat_max_scroll <= 0.0 || self.chat_scroll >= self.chat_max_scroll - 0.5 {
+                            self.chat_auto_scroll = true;
+                        }
+                        self.mettre_a_jour_titre();
+                        return;
+                    }
+                }
                 self.zoomer_camera(dy);
                 if let Some(m) = self.moteur.as_mut() {
                     let px = self.hero_visuel.0;
@@ -1909,6 +1940,7 @@ impl ApplicationHandler for App {
             }
             WindowEvent::MouseInput { state: ElementState::Released, button, .. } => {
                 if matches!(button, winit::event::MouseButton::Left) {
+                    self.chat_scroll_dragging = false;
                     // Fin du glisser-déposer d'un sort.
                     if let Some(d) = self.drag_sort.take() {
                         let (mx, my) = self.mouse_pos;
@@ -2015,6 +2047,24 @@ impl ApplicationHandler for App {
                     }
                     d.mx = mx;
                     d.my = my;
+                }
+                // Glissement de la barre de défilement du chat.
+                if self.chat_scroll_dragging {
+                    let total_h = self.chat_msg_h + self.chat_max_scroll;
+                    if total_h > 0.0 && self.chat_track_h > 0.0 {
+                        let thumb_h = (self.chat_msg_h / total_h * self.chat_track_h).max(20.0);
+                        if self.chat_track_h > thumb_h && self.chat_max_scroll > 0.0 {
+                            let rel = (self.mouse_pos.1 - self.chat_track_y - thumb_h / 2.0)
+                                / (self.chat_track_h - thumb_h);
+                            let rel = rel.clamp(0.0, 1.0);
+                            self.chat_scroll = rel * self.chat_max_scroll;
+                            if self.chat_scroll >= self.chat_max_scroll - 0.5 {
+                                self.chat_auto_scroll = true;
+                            } else {
+                                self.chat_auto_scroll = false;
+                            }
+                        }
+                    }
                 }
                 // Détection du sort survolé (infobulle) dans la barre de sorts (combat et exploration).
                 // Pas d'infobulle pendant un glisser-déposer : seulement au survol.
@@ -2385,6 +2435,28 @@ impl ApplicationHandler for App {
                             return;
                         }
                         bx += btn_w + btn_gap;
+                    }
+                    // Clic sur la barre de défilement du chat : démarre le glissement.
+                    if matches!(button, winit::event::MouseButton::Left) && self.modules.get(Module::Chat).visible {
+                        let track_x = self.chat_track_x;
+                        let track_y = self.chat_track_y;
+                        let track_h = self.chat_track_h;
+                        let mx = self.mouse_pos.0; let my = self.mouse_pos.1;
+                        if mx >= track_x && mx <= track_x + 6.0 && my >= track_y && my <= track_y + track_h && self.chat_max_scroll > 0.0 {
+                            self.chat_auto_scroll = false;
+                            self.chat_scroll_dragging = true;
+                            let total_h = self.chat_msg_h + self.chat_max_scroll;
+                            let thumb_h = (self.chat_msg_h / total_h * track_h).max(20.0);
+                            if track_h > thumb_h {
+                                let rel = (my - track_y - thumb_h / 2.0) / (track_h - thumb_h);
+                                let rel = rel.clamp(0.0, 1.0);
+                                self.chat_scroll = rel * self.chat_max_scroll;
+                                if self.chat_scroll >= self.chat_max_scroll - 0.5 {
+                                    self.chat_auto_scroll = true;
+                                }
+                            }
+                            return;
+                        }
                     }
                     // Clic dans la zone de saisie du chat : active la saisie.
                     if matches!(button, winit::event::MouseButton::Left) && self.modules.get(Module::Chat).visible {
@@ -3286,31 +3358,56 @@ impl ApplicationHandler for App {
                                     }
                                     msgs_lines.push((col, lines));
                                 }
-                                // Aplatit toutes les lignes visuelles (couleur par message)
-                                // pour pouvoir tronquer un message en cours si besoin.
+                                // Aplatit toutes les lignes visuelles (couleur par message).
                                 let mut all_lines: Vec<([f32; 4], String)> = Vec::new();
                                 for (col, lines) in &msgs_lines {
                                     for line in lines {
                                         all_lines.push((*col, line.clone()));
                                     }
                                 }
-                                // Hauteur disponible pour le texte (marges haut et bas).
-                                let max_visual = ((msg_h - 12.0) / line_h).max(1.0) as usize;
-                                let start = all_lines.len().saturating_sub(max_visual);
-                                let slice = &all_lines[start..];
-                                // Ancrage en bas : le texte se remplit depuis le bas de la
-                                // zone et monte à chaque nouveau message.
-                                let n = slice.len() as f32;
-                                let mut ly = msg_top + msg_h - n * line_h - 6.0;
-                                if ly < msg_top + 6.0 {
-                                    ly = msg_top + 6.0;
+                                let total_h = all_lines.len() as f32 * line_h;
+                                let visible_h = msg_h;
+                                // Auto-défilement vers le bas si activé.
+                                if self.chat_auto_scroll {
+                                    self.chat_scroll = (total_h - visible_h).max(0.0);
                                 }
-                                for (col, line) in slice {
-                                    if ly + line_h > msg_top + msg_h {
-                                        break;
+                                let max_scroll = (total_h - visible_h).max(0.0);
+                                if self.chat_scroll < 0.0 { self.chat_scroll = 0.0; }
+                                if self.chat_scroll > max_scroll { self.chat_scroll = max_scroll; }
+                                // Métriques pour la molette et la barre.
+                                self.chat_msg_top = msg_top;
+                                self.chat_msg_h = visible_h;
+                                self.chat_max_scroll = max_scroll;
+                                let track_x = x0 + w - 14.0;
+                                let track_y = msg_top;
+                                let track_h = visible_h;
+                                self.chat_track_x = track_x;
+                                self.chat_track_y = track_y;
+                                self.chat_track_h = track_h;
+                                // Dessin des lignes visibles selon le défilement.
+                                let top = self.chat_scroll;
+                                let bottom = top + visible_h;
+                                let mut i = (top / line_h).floor() as usize;
+                                let mut ly = msg_top + (i as f32 * line_h - top);
+                                while i < all_lines.len() && (i as f32 * line_h) < bottom {
+                                    let (col, line) = &all_lines[i];
+                                    if ly + line_h > msg_top && ly < msg_top + msg_h {
+                                        m.ui_text(x0 + 6.0, ly, line, text_size, *col);
                                     }
-                                    m.ui_text(x0 + 6.0, ly, line, text_size, *col);
                                     ly += line_h;
+                                    i += 1;
+                                }
+                                // Barre de défilement si le contenu dépasse.
+                                if total_h > visible_h {
+                                    m.ui_rect(track_x, track_y, 6.0, track_h, [0.15, 0.15, 0.22, 0.9]);
+                                    let ratio = visible_h / total_h;
+                                    let bar_h = (visible_h * ratio).max(20.0);
+                                    let bar_y = track_y + if max_scroll > 0.0 {
+                                        (self.chat_scroll / max_scroll) * (track_h - bar_h)
+                                    } else {
+                                        0.0
+                                    };
+                                    m.ui_rect(track_x, bar_y, 6.0, bar_h, [0.45, 0.45, 0.6, 0.95]);
                                 }
                                 if visibles.is_empty() {
                                     m.ui_text(x0 + 6.0, msg_top + 6.0, "(aucun message)", 12.0, [0.6, 0.6, 0.6, 1.0]);
@@ -4015,6 +4112,15 @@ fn main() {
         chat_texte_saisi: String::new(),
         chat_saisie_active: false,
         chat_notif: [0; 4],
+        chat_scroll: 0.0,
+        chat_auto_scroll: true,
+        chat_scroll_dragging: false,
+        chat_msg_top: 0.0,
+        chat_msg_h: 0.0,
+        chat_max_scroll: 0.0,
+        chat_track_x: 0.0,
+        chat_track_y: 0.0,
+        chat_track_h: 0.0,
         sort_selectionne: false,
         mode: Mode::Exploration,
         monstre_attente: 0.0, combat_retourne: false,

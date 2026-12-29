@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.86] - 2026-12-29
+
+### Added
+
+- Module Chat : barre de défilement à droite de la zone de texte lorsque le contenu dépasse ; défilement à la molette et glissement du curseur.
+
 ## [0.17.85] - 2026-12-29
 
 ### Changed
