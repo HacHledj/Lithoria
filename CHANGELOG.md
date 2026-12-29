@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.68] - 2026-12-29
+
+### Fixed
+
+- Combat : les raccourcis de sorts (clavier) sont ignorés si Ctrl, Alt ou Shift est maintenu, pour éviter la sélection involontaire d'un sort.
+
 ## [0.17.67] - 2026-12-29
 
 ### Changed

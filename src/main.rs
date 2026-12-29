@@ -127,6 +127,8 @@ struct App {
     type_selectionne: TypeCase,
     cursor: Position,
     ctrl_down: bool,
+    shift_down: bool,
+    alt_down: bool,
     // Combat.
     partie: Partie,
     // Vrai si un sort est sélectionné (mode lancement de sort).
@@ -1379,6 +1381,8 @@ impl ApplicationHandler for App {
             }
             WindowEvent::ModifiersChanged(m) => {
                 self.ctrl_down = m.state().control_key();
+                self.shift_down = m.state().shift_key();
+                self.alt_down = m.state().alt_key();
                 if self.ctrl_down && self.modules.en_glissement() { self.modules.annuler_apercu(); }
             }
             WindowEvent::KeyboardInput { event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Pressed, text, .. }, .. } => {
@@ -1491,6 +1495,8 @@ impl ApplicationHandler for App {
                 }
                 // Track ctrl via key too
                 if code == KeyCode::ControlLeft || code == KeyCode::ControlRight { self.ctrl_down = true; if self.modules.en_glissement() { self.modules.annuler_apercu(); } }
+                if code == KeyCode::ShiftLeft || code == KeyCode::ShiftRight { self.shift_down = true; }
+                if code == KeyCode::AltLeft || code == KeyCode::AltRight { self.alt_down = true; }
 
                 if code == KeyCode::Escape {
                     if self.mode_editeur {
@@ -1692,15 +1698,19 @@ impl ApplicationHandler for App {
                             }
                         }
                         // Corps à corps.
-                        if let Some(ref t) = touche {
-                            if !self.options_raccourci_corps_a_corps.trim().is_empty()
-                                && self.options_raccourci_corps_a_corps.trim().eq_ignore_ascii_case(t) {
-                                let degats = degats_bruts(5, self.heros.stats().caracteristiques.force, self.heros.niveau);
-                                self.partie.attaquer_corps_a_corps(degats);
-                                self.mettre_a_jour_titre(); return;
+                        let modificateur = self.ctrl_down || self.shift_down || self.alt_down;
+                        if !modificateur {
+                            if let Some(ref t) = touche {
+                                if !self.options_raccourci_corps_a_corps.trim().is_empty()
+                                    && self.options_raccourci_corps_a_corps.trim().eq_ignore_ascii_case(t) {
+                                    let degats = degats_bruts(5, self.heros.stats().caracteristiques.force, self.heros.niveau);
+                                    self.partie.attaquer_corps_a_corps(degats);
+                                    self.mettre_a_jour_titre(); return;
+                                }
                             }
                         }
 
+                        if !modificateur {
                         if let Some(i) = slot_raccourci {
                             // i < 12 : ligne 1 (barre_sorts) ; i >= 100 : ligne 2 (barre_sorts2).
                             let nom_sort = if i < 12 {
@@ -1725,6 +1735,7 @@ impl ApplicationHandler for App {
                             }
                             self.mettre_a_jour_titre(); return;
                         }
+                        }
 
                         let i_sort = match code {
                             KeyCode::Digit1 => Some(0usize), KeyCode::Digit2 => Some(1), KeyCode::Digit3 => Some(2),
@@ -1732,6 +1743,7 @@ impl ApplicationHandler for App {
                             KeyCode::Digit7 => Some(6), KeyCode::Digit8 => Some(7), KeyCode::Digit9 => Some(8),
                             _ => None,
                         };
+                        if !modificateur {
                         if let Some(i) = i_sort {
                             let nom_sort = self.barre_sorts.get(i).and_then(|x| x.clone())
                                 .or_else(|| self.partie.sorts.get(i).map(|s| s.nom.clone()));
@@ -1751,6 +1763,7 @@ impl ApplicationHandler for App {
                                 }
                             }
                             self.mettre_a_jour_titre(); return;
+                        }
                         }
                         let delta = match code {
                             KeyCode::ArrowUp => Some((0,-1)), KeyCode::ArrowDown => Some((0,1)),
@@ -1812,6 +1825,8 @@ impl ApplicationHandler for App {
             }
             WindowEvent::KeyboardInput { event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Released, .. }, .. } => {
                 if code == KeyCode::ControlLeft || code == KeyCode::ControlRight { self.ctrl_down = false; if self.modules.en_glissement() { self.modules.annuler_apercu(); } }
+                if code == KeyCode::ShiftLeft || code == KeyCode::ShiftRight { self.shift_down = false; }
+                if code == KeyCode::AltLeft || code == KeyCode::AltRight { self.alt_down = false; }
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 let dy = match delta {
@@ -3802,7 +3817,7 @@ fn main() {
         monstre_pos,
         monstre_visuel: (0.0, 0.0), monstre_chemin_anim: Vec::new(), monstre_etape_anim: 0, monstre_progression_anim: 0.0, monstre_anim_en_cours: false, monstre_nouvelle_pos: None,
         fin_tour_demandee: false,
-        mode_editeur: false, type_selectionne: TypeCase::Herbe, cursor: Position::nouveau(0, 0), ctrl_down: false,
+        mode_editeur: false, type_selectionne: TypeCase::Herbe, cursor: Position::nouveau(0, 0), ctrl_down: false, shift_down: false, alt_down: false,
         partie, heros, objets,
         modules,
         modif_carac: [0; 6], champ_carac: None, texte_champ: String::new(), champ_nouveau: false,
