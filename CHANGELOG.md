@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.70] - 2026-12-29
+
+### Added
+
+- Prévisualisation de la portée (PO) du sort sélectionné sur la case d'arrivée pendant un déplacement en cours, en plus de la zone d'effet rouge.
+
+### Changed
+
+- Suppression de la journalisation temporaire dans `debug_log.txt`.
+
 ## [0.17.69] - 2026-12-29
 
 ### Added

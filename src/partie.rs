@@ -339,6 +339,28 @@ impl Partie {
         cases
     }
 
+    /// Cases valides pour lancer le sort courant, comme si le héros était à
+    /// `origine` (utilisé pour la prévisualisation pendant un déplacement).
+    pub fn cases_de_sort_depuis(&self, carte: &Grille, origine: &Position) -> Vec<Position> {
+        let mut cases = Vec::new();
+        let min = self.sort.portee_min as i32;
+        let max = self.portee_max_effective() as i32;
+        for y in 0..carte.hauteur as i32 {
+            for x in 0..carte.largeur as i32 {
+                let p = Position::nouveau(x, y);
+                let dist = origine.distance_manhattan(&p);
+                if dist >= min && dist <= max {
+                    if let Some(t) = carte.case(&p) {
+                        if t.est_praticable_dans(&Contexte::Combat) {
+                            cases.push(p);
+                        }
+                    }
+                }
+            }
+        }
+        cases
+    }
+
     /// Recalcule le chemin vers `cible`. Retourne vrai si le héros doit marcher.
     /// Refusé hors du tour du joueur.
     pub fn demander_deplacement(&mut self, carte: &Grille, cible: &Position) -> bool {

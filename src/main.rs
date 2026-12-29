@@ -1724,12 +1724,6 @@ impl ApplicationHandler for App {
                                         self.partie.sort = so.clone();
                                         self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
                                         self.sort_selectionne = true;
-                                        if self.anim_en_cours {
-                                            self.anim_en_cours = false;
-                                            self.progression_anim = 0.0;
-                                            self.chemin_anim.clear();
-                                            self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
-                                        }
                                     }
                                 }
                             }
@@ -1753,12 +1747,6 @@ impl ApplicationHandler for App {
                                         self.partie.sort = so.clone();
                                         self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
                                         self.sort_selectionne = true;
-                                        if self.anim_en_cours {
-                                            self.anim_en_cours = false;
-                                            self.progression_anim = 0.0;
-                                            self.chemin_anim.clear();
-                                            self.hero_visuel = (self.partie.pos_heros.x as f32, self.partie.pos_heros.y as f32);
-                                        }
                                     }
                                 }
                             }
@@ -3693,6 +3681,12 @@ impl ApplicationHandler for App {
                             surbrillance2.push((p.x, (h - 1) - p.y));
                         }
                         couleur_surbrillance2 = [0.90, 0.20, 0.20];
+                        // Prévisualisation de la PO (portée de lancement) sur la
+                        // case d'arrivée : mêmes cases que si le héros était déjà
+                        // à destination.
+                        for p in self.partie.cases_de_sort_depuis(&self.carte, &dest) {
+                            surbrillance.push((p.x, (h - 1) - p.y));
+                        }
                     }
                     // Sorties de la carte courante.
                     let sorties: Vec<(i32, i32)> = self.carte.sorties.iter().map(|s| (s.x, (h - 1) - s.y)).collect();
