@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.42] - 2026-12-29
+
+### Added
+
+- Élément lié aux caractéristiques : Intelligence = Feu, Chance = Eau.
+
+### Changed
+
+- Effets de « Boule de Feu » : « Dégâts Feu 4. ».
+- Effets de « Blizzard » : « Dégâts Eau 6. Zone en disque de 3 cases. ».
+- Blizzard utilise désormais la caractéristique Chance (élément Eau).
+
 ## [0.17.41] - 2026-12-28
 
 ### Added

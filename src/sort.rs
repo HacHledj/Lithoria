@@ -21,6 +21,35 @@ pub enum Caracteristique {
     Sagesse,
 }
 
+/// Les éléments du jeu, liés aux caractéristiques.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Element {
+    Feu,
+    Eau,
+}
+
+impl Element {
+    /// Nom lisible de l'élément (ex. « Feu »).
+    pub fn nom(&self) -> &'static str {
+        match self {
+            Element::Feu => "Feu",
+            Element::Eau => "Eau",
+        }
+    }
+}
+
+impl Caracteristique {
+    /// Élément lié à la caractéristique :
+    /// Intelligence = Feu, Chance = Eau.
+    pub fn element(&self) -> Option<Element> {
+        match self {
+            Caracteristique::Intelligence => Some(Element::Feu),
+            Caracteristique::Chance => Some(Element::Eau),
+            _ => None,
+        }
+    }
+}
+
 /// La forme de la zone d'effet d'un sort.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum FormeZone {
@@ -82,7 +111,7 @@ impl Sort {
             ligne_de_vue: true,
             chance_critique: 5,
             description: "Lance une boule de feu sur la cible.".to_string(),
-            effets: "Dégâts de zone en croix de 1 case.".to_string(),
+            effets: "Dégâts Feu 4.".to_string(),
             effets_critiques: "Dégâts x1,5.".to_string(),
         }
     }
@@ -97,14 +126,14 @@ impl Sort {
             forme: FormeZone::Disque,
             taille_zone: 3,
             degats_base: 8,
-            caracteristique: Caracteristique::Intelligence,
+            caracteristique: Caracteristique::Chance,
             icone: String::new(),
             rang: 1,
             lancable_en_ligne: false,
             ligne_de_vue: true,
             chance_critique: 5,
             description: "Invoque une tempête de glace sur une zone circulaire.".to_string(),
-            effets: "Dégâts de zone en disque de 3 cases.".to_string(),
+            effets: "Dégâts Eau 6. Zone en disque de 3 cases.".to_string(),
             effets_critiques: "Dégâts x1,5.".to_string(),
         }
     }
