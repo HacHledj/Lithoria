@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.61] - 2026-12-29
+
+### Fixed
+
+- Module Vie : le badge PA (triangle) est recentré et mis à la même taille que les autres badges ; ajout de `formes::triangle` avec une demi-hauteur égale au rayon.
+
 ## [0.17.60] - 2026-12-29
 
 ### Changed

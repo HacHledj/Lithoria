@@ -40,6 +40,18 @@ pub fn polygone_regulier(cx: f32, cy: f32, rayon: f32, cotes: usize, rotation: f
         .collect()
 }
 
+/// Triangle équilatéral pointant vers le haut, centré sur (cx, cy).
+/// `rayon` est la demi-hauteur : le sommet est à `cy - rayon`,
+/// la base à `cy + rayon`, comme les autres badges de même rayon.
+pub fn triangle(cx: f32, cy: f32, rayon: f32) -> Vec<(f32, f32)> {
+    let demi_largeur = rayon * 2.0 / 3.0_f32.sqrt();
+    vec![
+        (cx, cy - rayon),
+        (cx + demi_largeur, cy + rayon),
+        (cx - demi_largeur, cy + rayon),
+    ]
+}
+
 /// Losange (carré tourné) centré sur (cx, cy).
 pub fn losange(cx: f32, cy: f32, demi_largeur: f32, demi_hauteur: f32) -> Vec<(f32, f32)> {
     vec![

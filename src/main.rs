@@ -876,8 +876,8 @@ impl App {
         let xs = [premier, premier + ecart, premier + 2.0 * ecart, premier + 3.0 * ecart];
         App::dessiner_badge(
             moteur,
-            &formes::polygone_regulier(xs[0], cy_b, r + bord, 3, 0.0),
-            &formes::polygone_regulier(xs[0], cy_b, r, 3, 0.0),
+            &formes::triangle(xs[0], cy_b, r + bord),
+            &formes::triangle(xs[0], cy_b, r),
             [0.16, 0.38, 0.86, 1.0],
             xs[0], cy_b, pa, 11.0 * e,
         );
