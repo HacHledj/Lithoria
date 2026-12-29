@@ -1103,6 +1103,7 @@ impl App {
         th += icon_block + 4.0;
         for _ in 0..4 { th += 11.0 * 1.2; }
         if !desc_lines.is_empty() {
+            th += 10.0 * 1.2 + 1.0;
             th += desc_lines.len() as f32 * 10.0 * 1.2;
             th += 2.0;
         }
@@ -1141,6 +1142,7 @@ impl App {
         moteur.ui_text(tx + margin, ly, &critique_txt, 11.0, [0.9, 0.9, 0.9, 1.0]); ly += 11.0 * 1.2;
         // Description.
         if !desc_lines.is_empty() {
+            moteur.ui_text(tx + margin, ly, "DESCRIPTION :", 10.0, [1.0, 0.6, 0.3, 1.0]); ly += 10.0 * 1.2 + 1.0;
             for line in &desc_lines {
                 moteur.ui_text(tx + margin, ly, line, 10.0, [0.7, 0.85, 1.0, 1.0]);
                 ly += 10.0 * 1.2;

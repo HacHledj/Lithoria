@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.49] - 2026-12-29
+
+### Changed
+
+- Infobulle de sort : intitulé « DESCRIPTION : » affiché avant la description du sort (même style que « EFFET : » et « EFFETS CRITIQUES : »).
+
 ## [0.17.48] - 2026-12-29
 
 ### Fixed
