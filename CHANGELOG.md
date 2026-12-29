@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.88] - 2026-12-29
+
+### Changed
+
+- Module « Ordre des combattants » : affichage des combattants sous forme d'encadrés 55x55 (bleu pour l'allié, rouge pour l'ennemi) avec barre de vie verticale de 6 px se vidant par le haut ; l'encadré du combattant actif se surélève de 7 px au lieu de la surbrillance.
+
 ## [0.17.87] - 2026-12-29
 
 ### Changed

@@ -3490,34 +3490,40 @@ impl ApplicationHandler for App {
                             }
                             Module::OrdreCombattants => {
                                 let (x0, y0) = etat.position;
-                                let x = x0 + 12.0;
-                                let mut y = y0 + etat.hauteur_barre() + 12.0;
                                 let tour = self.partie.etat.num_tour;
+                                let x = x0 + 12.0;
+                                let mut y = y0 + etat.hauteur_barre() + 6.0;
                                 if !self.partie.placement_termine {
                                     m.ui_text(x, y, "Phase de placement", 14.0, [1.0, 0.85, 0.3, 1.0]);
-                                    y += 22.0;
                                 } else {
                                     m.ui_text(x, y, &format!("Tour {}", tour), 14.0, [1.0, 1.0, 1.0, 1.0]);
-                                    y += 22.0;
                                 }
                                 let joueur_actif = self.partie.etat.est_tour_joueur();
-                                let c_joueur = if joueur_actif { [1.0, 1.0, 1.0, 1.0] } else { [0.55, 0.55, 0.55, 1.0] };
-                                let c_monstre = if joueur_actif { [0.55, 0.55, 0.55, 1.0] } else { [1.0, 1.0, 1.0, 1.0] };
-                                let hl = [1.0, 1.0, 1.0, 0.12];
-                                let hl_x = x0 + 4.0;
-                                let hl_w = (etat.taille.0 - 8.0).max(20.0);
-                                if self.partie.placement_termine {
-                                    if joueur_actif {
-                                        m.ui_rect(hl_x, y - 2.0, hl_w, 18.0, hl);
-                                    }
-                                }
-                                m.ui_text(x, y, "1. Joueur", 13.0, c_joueur);
-                                y += 18.0;
-                                if self.partie.placement_termine && !joueur_actif {
-                                    m.ui_rect(hl_x, y - 2.0, hl_w, 18.0, hl);
-                                }
-                                m.ui_text(x, y, "2. Monstre", 13.0, c_monstre);
-                                etat.enregistrer_min_contenu(170.0, 78.0);
+                                let monstre_actif = self.partie.placement_termine && !joueur_actif;
+                                let box_size = 55.0f32;
+                                let gap = 8.0f32;
+                                let base_y = y0 + etat.hauteur_barre() + 26.0;
+                                // Encadré du héros (allié : bleu).
+                                let hero_y = if joueur_actif && self.partie.placement_termine { base_y - 7.0 } else { base_y };
+                                m.ui_rect(x, hero_y, box_size, box_size, [0.2, 0.4, 0.7, 0.95]);
+                                // Barre de vie du héros (6 px, pleine hauteur, se vide par le haut).
+                                let ratio_h = if self.partie.pv_heros_max > 0 {
+                                    (self.partie.pv_heros as f32 / self.partie.pv_heros_max as f32).clamp(0.0, 1.0)
+                                } else { 1.0 };
+                                m.ui_rect(x, hero_y, 6.0, box_size, [0.15, 0.15, 0.2, 0.9]);
+                                let fill_h = box_size * ratio_h;
+                                m.ui_rect(x, hero_y + (box_size - fill_h), 6.0, fill_h, [0.2, 0.8, 0.3, 0.95]);
+                                // Encadré du monstre (ennemi : rouge).
+                                let monstre_x = x + box_size + gap;
+                                let monstre_y = if monstre_actif { base_y - 7.0 } else { base_y };
+                                m.ui_rect(monstre_x, monstre_y, box_size, box_size, [0.7, 0.2, 0.2, 0.95]);
+                                let ratio_m = if self.partie.pv_monstre_max > 0 {
+                                    (self.partie.pv_monstre as f32 / self.partie.pv_monstre_max as f32).clamp(0.0, 1.0)
+                                } else { 1.0 };
+                                m.ui_rect(monstre_x, monstre_y, 6.0, box_size, [0.15, 0.15, 0.2, 0.9]);
+                                let fill_m = box_size * ratio_m;
+                                m.ui_rect(monstre_x, monstre_y + (box_size - fill_m), 6.0, fill_m, [0.2, 0.8, 0.3, 0.95]);
+                                etat.enregistrer_min_contenu(130.0, 79.0);
                             }
                             Module::FinDeTour => {
                                 let (x0, y0) = etat.position;
