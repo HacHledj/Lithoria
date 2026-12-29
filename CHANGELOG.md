@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.56] - 2026-12-29
+
+### Changed
+
+- Panneau Inventaire : Torse descend d'une case, entre Mains G et Arme G.
+- Panneau Inventaire : Cape descend d'une case, entre Mains D et Arme D.
+
 ## [0.17.55] - 2026-12-29
 
 ### Changed
