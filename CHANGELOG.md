@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.65] - 2026-12-29
+
+### Changed
+
+- Objet « Cape de lin » : emplacement passé de Torse à Cape dans `data/objets.json`.
+
 ## [0.17.64] - 2026-12-29
 
 ### Changed
