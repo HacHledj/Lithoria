@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.58] - 2026-12-29
+
+### Changed
+
+- Les positions par défaut des modules sont appliquées par une seule fonction (`placer_par_defaut`), utilisée par le double-clic et par « Réinitialiser la position ».
+
+### Fixed
+
+- Barre de sort : elle se place à droite de la position réelle du module Vie, même quand celui-ci a été déplacé, au lieu du coin supérieur gauche.
+- Module Vie : la taille sauvegardée est reprise telle quelle au chargement ; régler les badges ne redimensionne plus le module au démarrage.
+- La taille minimale du module Vie tient compte de la barre de titre réduite.
+- Les préférences sont sauvegardées avant de quitter par le menu principal.
+- Tests unitaires ajoutés sur le chargement du module Vie et le placement de la barre de sort.
+
 ## [0.17.57] - 2026-12-29
 
 ### Changed

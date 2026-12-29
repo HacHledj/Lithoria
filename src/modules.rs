@@ -259,16 +259,21 @@ impl ModuleHud {
         }
     }
 
+    /// Règle la taille des badges (en %), bornée et arrondie au pas, sans
+    /// modifier la taille du module.
+    pub fn regler_taille_badges(&mut self, pct: f32) {
+        self.taille_badges = ((pct / TAILLE_BADGES_PAS).round() * TAILLE_BADGES_PAS)
+            .clamp(TAILLE_BADGES_MIN, TAILLE_BADGES_MAX);
+    }
+
     /// Définit la taille des badges du module Vie (en %), bornée et arrondie
     /// au pas. Le module Vie est agrandi s'il est trop petit pour les contenir.
     pub fn definir_taille_badges(&mut self, pct: f32) {
-        let valeur = ((pct / TAILLE_BADGES_PAS).round() * TAILLE_BADGES_PAS)
-            .clamp(TAILLE_BADGES_MIN, TAILLE_BADGES_MAX);
-        self.taille_badges = valeur;
+        self.regler_taille_badges(pct);
         if self.module == Module::VieCaracteristiques {
-            let e = valeur / 100.0;
+            let e = self.taille_badges / 100.0;
             let w_min = 99.0 * e + 4.0;
-            let h_min = 30.0 + 84.0 * e + 4.0;
+            let h_min = self.hauteur_barre() + 84.0 * e + 4.0;
             let (w, h) = self.taille;
             if w < w_min || h < h_min {
                 let nw = w.max(w_min);
@@ -286,27 +291,27 @@ impl ModuleHud {
     /// Utilise la taille de contenu observée au rendu si elle est connue,
     /// sinon des valeurs par défaut.
     pub fn taille_minimale(&self) -> (f32, f32) {
-        let delta_barre = if self.barre_reduite { HAUTEUR_BARRE - 7.0 } else { 0.0 };
-        if self.min_contenu.0 > 0.0 && self.min_contenu.1 > 0.0 {
-            return (self.min_contenu.0, (self.min_contenu.1 + self.hauteur_barre()).max(7.0));
-        }
-        let (min_w, min_h) = match self.module {
-            Module::MiniCarte => (10.0, 10.0),
-            Module::VieCaracteristiques => {
-                let e = self.taille_badges / 100.0;
-                (
-                    (99.0 * e + 4.0).max(10.0),
-                    (30.0 + 84.0 * e + 4.0).max(10.0),
-                )
+        let (min_w, min_h) = if self.min_contenu.0 > 0.0 && self.min_contenu.1 > 0.0 {
+            self.min_contenu
+        } else {
+            match self.module {
+                Module::MiniCarte => (10.0, 10.0),
+                Module::VieCaracteristiques => {
+                    let e = self.taille_badges / 100.0;
+                    (
+                        (99.0 * e + 4.0).max(10.0),
+                        (84.0 * e + 4.0).max(10.0),
+                    )
+                }
+                Module::JaugesExperiences => (160.0, 24.0),
+                Module::BarreSortsObjets => (416.0, 72.0),
+                Module::Emotes => (204.0, 138.0),
+                // Module sans contenu mesuré : pas de minimum imposé, la taille
+                // sauvegardée est conservée telle quelle.
+                _ => (10.0, 10.0),
             }
-            Module::JaugesExperiences => (160.0, 54.0),
-            Module::BarreSortsObjets => (416.0, 72.0),
-            Module::Emotes => (204.0, 168.0),
-            // Module sans contenu mesuré : pas de minimum imposé, la taille
-            // sauvegardée est conservée telle quelle.
-            _ => (10.0, 10.0),
         };
-        (min_w, (min_h - delta_barre).max(7.0))
+        (min_w, (min_h + self.hauteur_barre()).max(7.0))
     }
 
     /// Enregistre la taille minimale du contenu observée au rendu.
@@ -1044,12 +1049,37 @@ impl ModulesHud {
                 m.verrouille = saved.verrouille;
                 m.barre_reduite = saved.barre_reduite;
                 // La taille sauvegardée est déjà la taille affichée (barre
-                // réduite comprise) : on la reprend telle quelle.
+                // réduite comprise) : on la reprend telle quelle, sans jamais
+                // redimensionner le module au chargement.
                 m.taille = saved.taille;
-                if saved.module == Module::VieCaracteristiques {
-                    m.definir_taille_badges(saved.taille_badges);
-                }
+                m.regler_taille_badges(saved.taille_badges);
             }
+        }
+    }
+
+    /// Place un module à sa position par défaut dans la fenêtre. Les modules
+    /// dépendants (Barre de sort après Vie, Emotes après Chat) se placent par
+    /// rapport à la position réelle du module de référence.
+    pub fn placer_par_defaut(&mut self, module: Module, largeur: f32, hauteur: f32) {
+        let vie = {
+            let v = self.get(Module::VieCaracteristiques);
+            (v.position, v.taille)
+        };
+        let chat = {
+            let c = self.get(Module::Chat);
+            (c.position, c.taille)
+        };
+        let etat = self.get_mut(module);
+        match module {
+            Module::MicroMenu => etat.placer_a_droite(largeur, hauteur),
+            Module::VieCaracteristiques => etat.placer_en_bas_centre(largeur, hauteur),
+            Module::BarreSortsObjets => etat.placer_a_droite_de(vie.0, vie.1, largeur, hauteur),
+            Module::Emotes => etat.placer_a_droite_de(chat.0, chat.1, largeur, hauteur),
+            Module::MiniCarte => etat.placer_en_bas_droite(largeur, hauteur),
+            Module::Chat => etat.placer_en_bas_gauche(largeur, hauteur),
+            Module::SuiviQuetes => etat.placer_a_gauche_200(largeur, hauteur),
+            Module::Alterations => etat.placer_en_haut_centre(largeur, hauteur),
+            _ => etat.centrer(largeur, hauteur),
         }
     }
 
@@ -1411,6 +1441,45 @@ mod tests {
         let (tx, _, tw, _) = ModulesHud::rect_curseur_taille_badges(menu);
         assert!((ModulesHud::valeur_curseur_taille_badges(tx, menu) - TAILLE_BADGES_MIN).abs() < 0.01);
         assert!((ModulesHud::valeur_curseur_taille_badges(tx + tw, menu) - TAILLE_BADGES_MAX).abs() < 0.01);
+    }
+
+    #[test]
+    fn chargement_ne_redimensionne_pas_le_module_vie() {
+        let mut hud = ModulesHud::nouveau();
+        let m = hud.get_mut(Module::VieCaracteristiques);
+        m.taille_badges = 150.0;
+        m.barre_reduite = true;
+        m.position = (900.0, 600.0);
+        m.taille = (200.0, 111.8);
+        m.deplace = true;
+        m.positionnee = true;
+        let prefs = hud.vers_preferences();
+        let mut hud2 = ModulesHud::nouveau();
+        hud2.appliquer_preferences(&prefs);
+        let v = hud2.get(Module::VieCaracteristiques);
+        assert_eq!(v.taille, (200.0, 111.8));
+        assert_eq!(v.position, (900.0, 600.0));
+        assert_eq!(v.taille_badges, 150.0);
+        // Le minimum respecte la hauteur de la barre réduite.
+        let (_, min_h) = v.taille_minimale();
+        assert!(min_h <= 7.0 + 84.0 * 1.5 + 4.0 + 0.01);
+        assert!(min_h >= 7.0 + 84.0 * 1.5 + 4.0 - 0.01);
+    }
+
+    #[test]
+    fn barre_de_sort_se_place_a_droite_de_la_vie_deplacee() {
+        let mut hud = ModulesHud::nouveau();
+        let v = hud.get_mut(Module::VieCaracteristiques);
+        v.position = (500.0, 400.0);
+        v.taille = (150.0, 120.0);
+        v.deplace = true;
+        let b = hud.get_mut(Module::BarreSortsObjets);
+        b.deplace = true;
+        b.position = (10.0, 10.0);
+        hud.placer_par_defaut(Module::BarreSortsObjets, 1400.0, 800.0);
+        let b = hud.get(Module::BarreSortsObjets);
+        assert_eq!(b.position, (650.0, 400.0 + 120.0 - b.taille.1));
+        assert!(!b.deplace);
     }
 
     #[test]

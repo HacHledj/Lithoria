@@ -438,36 +438,7 @@ impl App {
             }
             ActionMenu::ReinitialiserPosition => {
                 let (sw, sh) = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32)).unwrap_or((1280.0, 720.0));
-                let vie_info = if module == Module::BarreSortsObjets {
-                    let v = self.modules.get(Module::VieCaracteristiques);
-                    Some((v.position, v.taille))
-                } else {
-                    None
-                };
-                let chat_info = if module == Module::Emotes {
-                    let c = self.modules.get(Module::Chat);
-                    Some((c.position, c.taille))
-                } else {
-                    None
-                };
-                let etat = self.modules.get_mut(module);
-                match module {
-                    Module::MicroMenu => etat.placer_a_droite(sw, sh),
-                    Module::VieCaracteristiques => etat.placer_en_bas_centre(sw, sh),
-                    Module::BarreSortsObjets => {
-                        let (vp, vt) = vie_info.unwrap();
-                        etat.placer_a_droite_de(vp, vt, sw, sh);
-                    }
-                    Module::Emotes => {
-                        let (cp, ct) = chat_info.unwrap();
-                        etat.placer_a_droite_de(cp, ct, sw, sh);
-                    }
-                    Module::MiniCarte => etat.placer_en_bas_droite(sw, sh),
-                    Module::Chat => etat.placer_en_bas_gauche(sw, sh),
-                    Module::SuiviQuetes => etat.placer_a_gauche_200(sw, sh),
-                    Module::Alterations => etat.placer_en_haut_centre(sw, sh),
-                    _ => etat.centrer(sw, sh),
-                }
+                self.modules.placer_par_defaut(module, sw, sh);
             }
             ActionMenu::Fermer => {
                 if module.est_panneau() {
@@ -1377,6 +1348,12 @@ impl ApplicationHandler for App {
                             }
                         }
                     }
+                    // Position réelle du module Vie, qu'il soit déplacé ou non,
+                    // pour placer la barre de sort au bon endroit.
+                    if module == Module::VieCaracteristiques {
+                        vie_pos = etat.position;
+                        vie_taille = etat.taille;
+                    }
                 }
                 if self.modules.get(Module::Emotes).visible
                     && !self.modules.get(Module::Emotes).deplace
@@ -2122,7 +2099,7 @@ impl ApplicationHandler for App {
                                 clic_interieur = true;
                                 match *label {
                                     "Revenir au jeu" => { self.menu_principal_ouvert = false; }
-                                    "Quitter Lithoria" => { event_loop.exit(); }
+                                    "Quitter Lithoria" => { self.sauvegarder_preferences(); event_loop.exit(); }
                                     "Options" => { self.options_ouvert = true; self.options_onglet = 0; self.menu_principal_ouvert = false; }
                                     _ => { self.message_jeu = format!("{} : bientôt disponible", label); self.menu_principal_ouvert = false; }
                                 }
@@ -2439,36 +2416,7 @@ impl ApplicationHandler for App {
                                     self.dernier_clic_titre = None;
                                     return;
                                 } else if let Some((sw, sh)) = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32)) {
-                                    let vie_info = if module == Module::BarreSortsObjets {
-                                        let v = self.modules.get(Module::VieCaracteristiques);
-                                        Some((v.position, v.taille))
-                                    } else {
-                                        None
-                                    };
-                                    let chat_info = if module == Module::Emotes {
-                                        let c = self.modules.get(Module::Chat);
-                                        Some((c.position, c.taille))
-                                    } else {
-                                        None
-                                    };
-                                    let etat = self.modules.get_mut(module);
-                                    match module {
-                                        Module::MicroMenu => etat.placer_a_droite(sw, sh),
-                                        Module::VieCaracteristiques => etat.placer_en_bas_centre(sw, sh),
-                                        Module::BarreSortsObjets => {
-                                            let (vp, vt) = vie_info.unwrap();
-                                            etat.placer_a_droite_de(vp, vt, sw, sh);
-                                        }
-                                        Module::Emotes => {
-                                            let (cp, ct) = chat_info.unwrap();
-                                            etat.placer_a_droite_de(cp, ct, sw, sh);
-                                        }
-                                        Module::MiniCarte => etat.placer_en_bas_droite(sw, sh),
-                                        Module::Chat => etat.placer_en_bas_gauche(sw, sh),
-                                        Module::SuiviQuetes => etat.placer_a_gauche_200(sw, sh),
-                                        Module::Alterations => etat.placer_en_haut_centre(sw, sh),
-                                        _ => etat.centrer(sw, sh),
-                                    }
+                                    self.modules.placer_par_defaut(module, sw, sh);
                                     self.dernier_clic_titre = None;
                                     self.message_panneau.clear();
                                     self.mettre_a_jour_titre();
