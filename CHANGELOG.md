@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.53] - 2026-12-29
+
+### Added
+
+- Deux emplacements d'équipement « Main G » et « Main D » pour les armes et boucliers à une main.
+
+### Changed
+
+- Les anciens emplacements « Mains G » et « Mains D » (gants) deviennent « Gants G » et « Gants D ».
+- Panneau Inventaire : les colonnes d'équipement passent à 9 emplacements et les pierres sont décalées vers le bas.
+
 ## [0.17.52] - 2026-12-29
 
 ### Changed

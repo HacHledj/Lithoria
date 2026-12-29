@@ -35,6 +35,8 @@ pub enum Emplacement {
     Cape,
     PoignetG,
     PoignetD,
+    GantG,
+    GantD,
     MainG,
     MainD,
     Ceinture,
@@ -63,8 +65,10 @@ impl Emplacement {
             Emplacement::Cape => "Cape",
             Emplacement::PoignetG => "Poignets G",
             Emplacement::PoignetD => "Poignets D",
-            Emplacement::MainG => "Mains G",
-            Emplacement::MainD => "Mains D",
+            Emplacement::GantG => "Gants G",
+            Emplacement::GantD => "Gants D",
+            Emplacement::MainG => "Main G",
+            Emplacement::MainD => "Main D",
             Emplacement::Ceinture => "Ceinture",
             Emplacement::Jambe => "Jambes",
             Emplacement::PiedG => "Pieds G",
@@ -299,7 +303,7 @@ mod tests {
         };
         let i = o.infobulle();
         assert_eq!(i.nom, "Bâton noueux");
-        assert_eq!(i.emplacement, "Emplacement : Mains D");
+        assert_eq!(i.emplacement, "Emplacement : Main D");
         assert_eq!(i.bonus, "Bonus : +1 PO, +2 Intelligence");
         let o2 = Objet { bonus: Bonus::default(), ..o };
         assert_eq!(o2.infobulle().bonus, "Bonus : aucun bonus");

@@ -1282,8 +1282,8 @@ impl App {
 
     fn positions_slots_equipement(x0: f32, y0: f32) -> Vec<(Emplacement, f32, f32)> {
         let mut v = Vec::new();
-        let gauche = [Emplacement::Tete, Emplacement::EpauleG, Emplacement::PoignetG, Emplacement::MainG, Emplacement::Torse, Emplacement::Jambe, Emplacement::PiedG, Emplacement::DoigtG];
-        let droite = [Emplacement::Cou, Emplacement::EpauleD, Emplacement::PoignetD, Emplacement::MainD, Emplacement::Cape, Emplacement::Ceinture, Emplacement::PiedD, Emplacement::DoigtD];
+        let gauche = [Emplacement::Tete, Emplacement::EpauleG, Emplacement::PoignetG, Emplacement::GantG, Emplacement::MainG, Emplacement::Torse, Emplacement::Jambe, Emplacement::PiedG, Emplacement::DoigtG];
+        let droite = [Emplacement::Cou, Emplacement::EpauleD, Emplacement::PoignetD, Emplacement::GantD, Emplacement::MainD, Emplacement::Cape, Emplacement::Ceinture, Emplacement::PiedD, Emplacement::DoigtD];
         // Espacement vertical de 60 px : 45 px pour l'emplacement et 15 px
         // pour son libelle, sans chevaucher l'emplacement precedent.
         for (i, e) in gauche.iter().enumerate() {
@@ -1294,7 +1294,7 @@ impl App {
         }
         let pierres = [Emplacement::Pierre1, Emplacement::Pierre2, Emplacement::Pierre3, Emplacement::Pierre4, Emplacement::Pierre5, Emplacement::Pierre6];
         for (i, e) in pierres.iter().enumerate() {
-            v.push((*e, x0 + 22.5 + i as f32 * 52.0, y0 + 568.0));
+            v.push((*e, x0 + 22.5 + i as f32 * 52.0, y0 + 632.0));
         }
         v
     }
@@ -3098,7 +3098,7 @@ impl ApplicationHandler for App {
                             }
                             Module::Inventaire => {
                                 App::dessiner_panneau_inventaire(m, etat, &self.heros, &self.message_panneau);
-                                etat.enregistrer_min_contenu(625.0, 620.0);
+                                etat.enregistrer_min_contenu(625.0, 675.0);
                                 // Infobulle au survol d'un objet du sac ou équipé.
                                 if self.drag_sort.is_none() {
                                     let (x0, y0) = etat.position;
