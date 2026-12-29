@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.71] - 2026-12-29
+
+### Fixed
+
+- Pendant un déplacement en cours, la prévisualisation de la portée (PO) du sort sélectionné se fait sur la case d'arrivée finale (celle cliquée avant le déplacement), et non sur la position intermédiaire du héros.
+
 ## [0.17.70] - 2026-12-29
 
 ### Added

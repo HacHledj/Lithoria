@@ -3627,11 +3627,17 @@ impl ApplicationHandler for App {
                         couleur_surbrillance2 = [0.90, 0.20, 0.20];
                     } else if self.mode == Mode::Combat && !self.partie.combat_termine && self.partie.placement_termine && self.partie.etat.est_tour_joueur() {
                         if self.sort_selectionne {
-                            for p in self.partie.cases_de_sort(&self.carte) {
-                                surbrillance.push((p.x, (h - 1) - p.y));
+                            // Pendant un déplacement en cours, la portée (PO) est
+                            // affichée sur la case d'arrivée finale (voir bloc
+                            // plus bas) : on évite un double halo autour de la
+                            // position intermédiaire du héros.
+                            if !self.anim_en_cours {
+                                for p in self.partie.cases_de_sort(&self.carte) {
+                                    surbrillance.push((p.x, (h - 1) - p.y));
+                                }
+                                // Portée (PO) : violet, couleur du badge PO.
+                                couleur_surbrillance = [0.54, 0.24, 0.82];
                             }
-                            // Portée (PO) : violet, couleur du badge PO.
-                            couleur_surbrillance = [0.54, 0.24, 0.82];
                         } else {
                             for p in self.partie.cases_de_deplacement(&self.carte) {
                                 surbrillance.push((p.x, (h - 1) - p.y));
@@ -3676,17 +3682,23 @@ impl ApplicationHandler for App {
                     // Pendant un déplacement en cours, prévisualiser la zone du sort
                     // sur la case d'arrivée, en plus du survol de la souris.
                     if self.sort_selectionne && self.anim_en_cours {
-                        let dest = self.chemin_anim.last().copied().unwrap_or(self.partie.pos_heros);
+                        // Case d'arrivée finale : celle cliquée pour le
+                        // déplacement (ou la nouvelle cible en attente), pas la
+                        // position intermédiaire du héros.
+                        let dest = self
+                            .cible_en_attente
+                            .unwrap_or_else(|| self.chemin_anim.last().copied().unwrap_or(self.partie.pos_heros));
                         for p in cases_dans_zone(&dest, &self.partie.sort.forme, self.partie.sort.taille_zone, &self.carte) {
                             surbrillance2.push((p.x, (h - 1) - p.y));
                         }
                         couleur_surbrillance2 = [0.90, 0.20, 0.20];
                         // Prévisualisation de la PO (portée de lancement) sur la
-                        // case d'arrivée : mêmes cases que si le héros était déjà
-                        // à destination.
+                        // case d'arrivée finale : mêmes cases que si le héros
+                        // était déjà à destination.
                         for p in self.partie.cases_de_sort_depuis(&self.carte, &dest) {
                             surbrillance.push((p.x, (h - 1) - p.y));
                         }
+                        couleur_surbrillance = [0.54, 0.24, 0.82];
                     }
                     // Sorties de la carte courante.
                     let sorties: Vec<(i32, i32)> = self.carte.sorties.iter().map(|s| (s.x, (h - 1) - s.y)).collect();
