@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.46] - 2026-12-29
+
+### Added
+
+- Infobulle des objets : contenu abstrait dans `InfobulleObjet` (`Objet::infobulle()`) et affichage au survol d'un objet du sac ou d'un équipement dans le panneau Inventaire (nom, emplacement, bonus).
+
+### Changed
+
+- Aucune infobulle de sort n'est affichée pendant un glisser-déposer : elle n'apparaît qu'au survol de la souris.
+
 ## [0.17.45] - 2026-12-29
 
 ### Changed

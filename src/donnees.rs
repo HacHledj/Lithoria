@@ -157,6 +157,26 @@ pub struct Objet {
     pub bonus: Bonus,
 }
 
+/// Contenu abstrait de l'infobulle d'un objet, indépendant du rendu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InfobulleObjet {
+    pub nom: String,
+    pub emplacement: String,
+    pub bonus: String,
+}
+
+impl Objet {
+    /// Contenu abstrait de l'infobulle. Toujours rempli : le bonus vide
+    /// donne « aucun bonus ».
+    pub fn infobulle(&self) -> InfobulleObjet {
+        InfobulleObjet {
+            nom: self.nom.clone(),
+            emplacement: format!("Emplacement : {}", self.emplacement.nom()),
+            bonus: format!("Bonus : {}", self.bonus.texte()),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Classe {
     pub nom: String,
@@ -268,6 +288,21 @@ mod tests {
     fn monstres_charges() {
         let monstres = charger_monstres();
         assert!(!monstres.is_empty());
+    }
+
+    #[test]
+    fn infobulle_objet_remplie() {
+        let o = Objet {
+            nom: "Bâton noueux".to_string(),
+            emplacement: Emplacement::MainD,
+            bonus: Bonus { po: 1, intelligence: 2, ..Bonus::default() },
+        };
+        let i = o.infobulle();
+        assert_eq!(i.nom, "Bâton noueux");
+        assert_eq!(i.emplacement, "Emplacement : Mains D");
+        assert_eq!(i.bonus, "Bonus : +1 PO, +2 Intelligence");
+        let o2 = Objet { bonus: Bonus::default(), ..o };
+        assert_eq!(o2.infobulle().bonus, "Bonus : aucun bonus");
     }
 
     #[test]
