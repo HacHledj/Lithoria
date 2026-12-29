@@ -1026,9 +1026,23 @@ impl App {
         }
     }
 
-    /// Dessine une infobulle pour un sort, à droite de la case (cx,cy) de taille cell.
+    /// Retrouve un sort par son nom : sorts du héros, puis données du jeu.
+    fn sort_par_nom(sorts: &[mon_jeu_dragon::sort::Sort], nom: &str) -> Option<mon_jeu_dragon::sort::Sort> {
+        sorts
+            .iter()
+            .find(|x| x.nom == nom)
+            .cloned()
+            .or_else(|| {
+                mon_jeu_dragon::donnees::charger_sorts()
+                    .into_iter()
+                    .find(|x| x.nom == nom)
+            })
+    }
+
+    /// Dessine une infobulle de sort à partir de son contenu abstrait,
+    /// à droite de la case (cx,cy) de taille cell.
     /// Largeur fixe ; hauteur adaptée au contenu (retour à la ligne automatique).
-    fn dessiner_infobulle_sort(moteur: &mut Moteur3D, cx: f32, cy: f32, cell: f32, so: &mon_jeu_dragon::sort::Sort) {
+    fn dessiner_infobulle_sort(moteur: &mut Moteur3D, cx: f32, cy: f32, cell: f32, so: &mon_jeu_dragon::sort::InfobulleSort) {
         let tw = 260.0_f32;
         let margin = 6.0_f32;
         let usable = tw - 2.0 * margin;
@@ -1065,25 +1079,18 @@ impl App {
 
         // Préparation des blocs de texte.
         let nom_lines = wrap(moteur, &so.nom, 13.0, usable);
-        let rang_txt = format!("Rang {}", so.rang);
-        let cout_txt = format!("Coût : {} PA", so.cout_pa);
-        let portee_txt = format!("Portée : {} à {}", so.portee_min, so.portee_max);
-        let vue = if so.ligne_de_vue { "avec ligne de vue" } else { "sans ligne de vue" };
-        let lancable_txt = format!("Lançable {}", vue);
-        let critique_txt = format!("Critique : {} %", so.chance_critique);
+        let rang_txt = so.rang.clone();
+        let cout_txt = so.cout.clone();
+        let portee_txt = so.portee.clone();
+        let lancable_txt = so.lancer.clone();
+        let critique_txt = so.critique.clone();
         let desc_lines = if so.description.is_empty() {
             Vec::new()
         } else {
             wrap(moteur, &so.description, 10.0, usable)
         };
-        let effet_txt = if so.effets.is_empty() {
-            format!("Dégâts de base {}, zone {:?} taille {}", so.degats_base, so.forme, so.taille_zone)
-        } else {
-            so.effets.clone()
-        };
-        let effet_lines = wrap(moteur, &effet_txt, 10.0, usable);
-        let crit_effect_txt = if so.effets_critiques.is_empty() { "-".to_string() } else { so.effets_critiques.clone() };
-        let crit_effect_lines = wrap(moteur, &crit_effect_txt, 10.0, usable);
+        let effet_lines = wrap(moteur, &so.effets, 10.0, usable);
+        let crit_effect_lines = wrap(moteur, &so.effets_critiques, 10.0, usable);
 
         // Calcul de la hauteur totale.
         let nom_h = nom_lines.len() as f32 * 13.0 * 1.2;
@@ -2967,14 +2974,14 @@ impl ApplicationHandler for App {
                                 // Infobulle au survol dans le panneau Sorts.
                                 if let Some(idx) = self.sort_survole_panneau {
                                     if idx < self.heros.sorts.len() {
-                                        let nom = &self.heros.sorts[idx];
-                                        if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == *nom) {
+                                        let nom = self.heros.sorts[idx].clone();
+                                        if let Some(so) = Self::sort_par_nom(&self.partie.sorts, &nom) {
                                             let (x0, y0) = etat.position;
                                             let entry_w = 120.0_f32; let entry_h = 34.0_f32; let gap = 4.0_f32; let cols = 3usize;
                                             let col = idx % cols; let row = idx / cols;
                                             let cx = x0 + 24.0 + 16.0 + col as f32 * (entry_w + gap);
                                             let cy = y0 + etat.hauteur_barre() + 12.0 + 40.0 + row as f32 * (entry_h + gap);
-                                            Self::dessiner_infobulle_sort(m, cx, cy, 30.0_f32, so);
+                                            Self::dessiner_infobulle_sort(m, cx, cy, 30.0_f32, &so.infobulle());
                                         }
                                     }
                                 }
@@ -3106,10 +3113,10 @@ impl ApplicationHandler for App {
                                     let (row, i) = if idx < 12 { (0usize, idx) } else { (1usize, idx - 12) };
                                     let arr = if row == 0 { &self.barre_sorts } else { &self.barre_sorts2 };
                                     if let Some(nom) = &arr[i] {
-                                        if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == *nom) {
+                                        if let Some(so) = Self::sort_par_nom(&self.partie.sorts, nom) {
                                             let cx = x0 + 8.0 + i as f32 * (cell + gap);
                                             let cy = y0 + etat.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
-                                            Self::dessiner_infobulle_sort(m, cx, cy, cell, so);
+                                            Self::dessiner_infobulle_sort(m, cx, cy, cell, &so.infobulle());
                                         }
                                     }
                                 }

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.45] - 2026-12-29
+
+### Changed
+
+- Infobulle des sorts abstraite dans `InfobulleSort` (`Sort::infobulle()`) : le contenu est séparé du rendu.
+- Tous les sorts ont désormais une infobulle : recherche par nom dans les sorts du héros puis dans `data/sorts.json`, et valeurs de repli lisibles si les effets sont vides.
+
 ## [0.17.44] - 2026-12-29
 
 ### Changed

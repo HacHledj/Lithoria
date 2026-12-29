@@ -62,6 +62,19 @@ pub enum FormeZone {
     Disque,
 }
 
+impl FormeZone {
+    /// Nom lisible de la forme (ex. « croix »).
+    pub fn nom(&self) -> &'static str {
+        match self {
+            FormeZone::Mono => "mono",
+            FormeZone::Croix => "croix",
+            FormeZone::Carre => "carré",
+            FormeZone::Ligne => "ligne",
+            FormeZone::Disque => "disque",
+        }
+    }
+}
+
 /// Un sort du jeu.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Sort {
@@ -118,6 +131,50 @@ impl Sort {
         }
     }
 
+    /// Contenu abstrait de l'infobulle du sort, indépendant du rendu.
+    ///
+    /// Tous les sorts ont une infobulle : les champs vides reçoivent une
+    /// valeur de repli lisible (effets, effets critiques).
+    pub fn infobulle(&self) -> InfobulleSort {
+        let element = self
+            .caracteristique
+            .element()
+            .map(|e| format!("{} ", e.nom()))
+            .unwrap_or_default();
+        let effets = if self.effets.trim().is_empty() {
+            format!(
+                "Dégâts {}{}. Zone {} de {} cases.",
+                element,
+                self.degats_base,
+                self.forme.nom(),
+                self.taille_zone
+            )
+        } else {
+            self.effets.clone()
+        };
+        let effets_critiques = if self.effets_critiques.trim().is_empty() {
+            "-".to_string()
+        } else {
+            self.effets_critiques.clone()
+        };
+        let vue = if self.ligne_de_vue {
+            "avec ligne de vue"
+        } else {
+            "sans ligne de vue"
+        };
+        InfobulleSort {
+            nom: self.nom.clone(),
+            rang: format!("Rang {}", self.rang),
+            cout: format!("Coût : {} PA", self.cout_pa),
+            portee: format!("Portée : {} à {}", self.portee_min, self.portee_max),
+            lancer: format!("Lançable {}", vue),
+            critique: format!("Critique : {} %", self.chance_critique),
+            description: self.description.clone(),
+            effets,
+            effets_critiques,
+        }
+    }
+
     /// Sort de zone : Blizzard (disque de rayon 3).
     pub fn blizzard() -> Self {
         Sort {
@@ -139,6 +196,20 @@ impl Sort {
             effets_critiques: "Dégâts x1,5.".to_string(),
         }
     }
+}
+
+/// Contenu abstrait d'une infobulle de sort, indépendant du rendu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InfobulleSort {
+    pub nom: String,
+    pub rang: String,
+    pub cout: String,
+    pub portee: String,
+    pub lancer: String,
+    pub critique: String,
+    pub description: String,
+    pub effets: String,
+    pub effets_critiques: String,
 }
 
 /// Retourne TOUTES les cases touchées par la zone d'effet centrée sur
@@ -351,6 +422,29 @@ mod tests {
         assert_eq!(degats_bruts(100, 1, 0), 101);
         // d_base=100, carac=50 -> 150
         assert_eq!(degats_bruts(100, 50, 0), 150);
+    }
+
+    #[test]
+    fn infobulle_boule_de_feu() {
+        let i = Sort::boule_de_feu().infobulle();
+        assert_eq!(i.nom, "Boule de Feu");
+        assert_eq!(i.rang, "Rang 1");
+        assert_eq!(i.cout, "Coût : 3 PA");
+        assert_eq!(i.portee, "Portée : 1 à 4");
+        assert_eq!(i.lancer, "Lançable avec ligne de vue");
+        assert_eq!(i.critique, "Critique : 5 %");
+        assert_eq!(i.effets, "Dégâts Feu 4.");
+        assert_eq!(i.effets_critiques, "Dégâts x1,5.");
+    }
+
+    #[test]
+    fn infobulle_toujours_remplie_meme_sans_donnees() {
+        let mut s = Sort::blizzard();
+        s.effets = String::new();
+        s.effets_critiques = String::new();
+        let i = s.infobulle();
+        assert_eq!(i.effets, "Dégâts Eau 8. Zone disque de 3 cases.");
+        assert_eq!(i.effets_critiques, "-");
     }
 
     #[test]
