@@ -172,6 +172,8 @@ struct App {
     sort_survole: Option<usize>,
     // Index du sort survolé dans le panneau Sorts (infobulle).
     sort_survole_panneau: Option<usize>,
+    // Onglet actif du panneau Sorts (0 = classe, 1 = communs).
+    sorts_onglet: usize,
     // Index de l'objet survolé dans le sac (infobulle).
     objet_survole: Option<usize>,
     // Emplacement d'équipement survolé (infobulle).
@@ -977,12 +979,32 @@ impl App {
         }
     }
 
-    fn dessiner_panneau_sorts(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, message_panneau: &str) {
+    fn dessiner_panneau_sorts(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, onglet_actif: usize, message_panneau: &str) {
         let (x0, y0) = module.position;
         let etat = module;
         let hauteur = module.taille.1;
         let x = x0 + 24.0; let y = y0 + etat.hauteur_barre() + 12.0;
-        if heros.sorts.is_empty() {
+        // Onglets.
+        let tab_y = y + 4.0;
+        let tab_h = 28.0_f32;
+        let tab_w = (etat.taille.0 - 48.0 - 4.0) / 2.0;
+        let nom_classe = heros.classe.to_uppercase();
+        let onglets = [nom_classe.as_str(), "COMMUNS"];
+        for (k, label) in onglets.iter().enumerate() {
+            let tx = x + 16.0 + k as f32 * (tab_w + 4.0);
+            let actif = k == onglet_actif;
+            let col = if actif { [0.25, 0.35, 0.55, 0.95] } else { [0.15, 0.15, 0.2, 0.9] };
+            moteur.ui_rect(tx, tab_y, tab_w, tab_h, col);
+            let tw = moteur.ui_text_largeur(label, 12.0);
+            moteur.ui_text(tx + (tab_w - tw) / 2.0, tab_y + moteur.ui_decalage_vertical(12.0, tab_h), label, 12.0, [1.0, 1.0, 1.0, 1.0]);
+        }
+        // Liste active selon l'onglet.
+        let liste: Vec<String> = if onglet_actif == 0 {
+            heros.sorts.iter().filter(|n| !mon_jeu_dragon::donnees::est_sort_commun(n)).cloned().collect()
+        } else {
+            heros.sorts.iter().filter(|n| mon_jeu_dragon::donnees::est_sort_commun(n)).cloned().collect()
+        };
+        if liste.is_empty() {
             moteur.ui_text(x + 16.0, y + 40.0, "(aucun sort)", 18.0, [0.83,0.83,0.83,1.0]);
         } else {
             let icon = 30.0;
@@ -990,7 +1012,7 @@ impl App {
             let entry_h = 34.0;
             let gap = 4.0;
             let cols = 3usize;
-            for (i, sort) in heros.sorts.iter().enumerate() {
+            for (i, sort) in liste.iter().enumerate() {
                 let col = i % cols;
                 let row = i / cols;
                 let cx = x + 16.0 + col as f32 * (entry_w + gap);
@@ -1015,6 +1037,35 @@ impl App {
                     .into_iter()
                     .find(|x| x.nom == nom)
             })
+    }
+
+    /// Sorts de la classe (onglet classe) présents dans le panneau Sorts.
+    fn sorts_panneau_classe(&self) -> Vec<String> {
+        self.heros
+            .sorts
+            .iter()
+            .filter(|n| !mon_jeu_dragon::donnees::est_sort_commun(n))
+            .cloned()
+            .collect()
+    }
+
+    /// Sorts communs (onglet communs).
+    fn sorts_panneau_communs(&self) -> Vec<String> {
+        self.heros
+            .sorts
+            .iter()
+            .filter(|n| mon_jeu_dragon::donnees::est_sort_commun(n))
+            .cloned()
+            .collect()
+    }
+
+    /// Liste active selon l'onglet.
+    fn sorts_panneau_actifs(&self) -> Vec<String> {
+        if self.sorts_onglet == 0 {
+            self.sorts_panneau_classe()
+        } else {
+            self.sorts_panneau_communs()
+        }
     }
 
     /// Dessine une infobulle de sort à partir de son contenu abstrait,
@@ -1992,7 +2043,8 @@ impl ApplicationHandler for App {
                 if etat_panneau.visible && self.drag_sort.is_none() {
                     let (x0, y0) = etat_panneau.position;
                     let entry_w = 120.0_f32; let entry_h = 34.0_f32; let gap = 4.0_f32; let cols = 3usize;
-                    for (i, _s) in self.heros.sorts.iter().enumerate() {
+                    let liste = self.sorts_panneau_actifs();
+                    for (i, _s) in liste.iter().enumerate() {
                         let col = i % cols;
                         let row = i / cols;
                         let cx = x0 + 24.0 + 16.0 + col as f32 * (entry_w + gap);
@@ -2610,6 +2662,27 @@ impl ApplicationHandler for App {
                             }
                         }
                     }
+                    // Clic sur un onglet du panneau Sorts.
+                    {
+                        let mx = self.mouse_pos.0; let my = self.mouse_pos.1;
+                        let etat_panneau = self.modules.get(Module::Sorts);
+                        if etat_panneau.visible {
+                            let (x0, y0) = etat_panneau.position;
+                            let y = y0 + etat_panneau.hauteur_barre() + 12.0;
+                            let tab_y = y + 4.0;
+                            let tab_h = 28.0_f32;
+                            let tab_w = (etat_panneau.taille.0 - 48.0 - 4.0) / 2.0;
+                            for k in 0..2usize {
+                                let tx = x0 + 24.0 + 16.0 + k as f32 * (tab_w + 4.0);
+                                if mx >= tx && mx <= tx + tab_w && my >= tab_y && my <= tab_y + tab_h {
+                                    self.sorts_onglet = k;
+                                    self.sort_survole_panneau = None;
+                                    self.mettre_a_jour_titre();
+                                    return;
+                                }
+                            }
+                        }
+                    }
                     // Glisser-déposer : démarrer un drag si clic sur un sort du panneau Sorts ou de la barre.
                     {
                         let mx = self.mouse_pos.0; let my = self.mouse_pos.1;
@@ -2618,7 +2691,8 @@ impl ApplicationHandler for App {
                         if etat_panneau.visible {
                             let (x0, y0) = etat_panneau.position;
                             let entry_w = 120.0_f32; let entry_h = 34.0_f32; let gap = 4.0_f32; let cols = 3usize;
-                            for (i, s) in self.heros.sorts.iter().enumerate() {
+                            let liste = self.sorts_panneau_actifs();
+                            for (i, s) in liste.iter().enumerate() {
                                 let col = i % cols;
                                 let row = i / cols;
                                 let cx = x0 + 24.0 + 16.0 + col as f32 * (entry_w + gap);
@@ -2853,6 +2927,16 @@ impl ApplicationHandler for App {
 
                 // Queue UI
                 let apercu_drag = self.modules.apercu_glissement();
+                let sorts_panneau_lignes = {
+                    let n_classe = self.heros.sorts.iter().filter(|n| !mon_jeu_dragon::donnees::est_sort_commun(n)).count();
+                    let n_communs = self.heros.sorts.iter().filter(|n| mon_jeu_dragon::donnees::est_sort_commun(n)).count();
+                    ((n_classe.max(n_communs) + 2) / 3).max(1)
+                };
+                let sorts_panneau_actifs_liste: Vec<String> = if self.sorts_onglet == 0 {
+                    self.heros.sorts.iter().filter(|n| !mon_jeu_dragon::donnees::est_sort_commun(n)).cloned().collect()
+                } else {
+                    self.heros.sorts.iter().filter(|n| mon_jeu_dragon::donnees::est_sort_commun(n)).cloned().collect()
+                };
                 if let Some(m) = self.moteur.as_mut() {
                     // HUD exploration
                     if !self.mode_editeur && self.mode == Mode::Exploration {
@@ -3031,13 +3115,14 @@ impl ApplicationHandler for App {
                                 etat.enregistrer_min_contenu(6.0 + 40.0 + 6.0 + niv_w + 6.0, 24.0);
                             }
                             Module::Sorts => {
-                                App::dessiner_panneau_sorts(m, etat, &self.heros, &self.message_panneau);
-                                let lignes = ((self.heros.sorts.len() + 2) / 3).max(1);
+                                App::dessiner_panneau_sorts(m, etat, &self.heros, self.sorts_onglet, &self.message_panneau);
+                                let lignes = sorts_panneau_lignes;
                                 etat.enregistrer_min_contenu(432.0, 64.0 + lignes as f32 * 38.0);
                                 // Infobulle au survol dans le panneau Sorts.
                                 if let Some(idx) = self.sort_survole_panneau.filter(|_| self.drag_sort.is_none()) {
-                                    if idx < self.heros.sorts.len() {
-                                        let nom = self.heros.sorts[idx].clone();
+                                    let liste = &sorts_panneau_actifs_liste;
+                                    if idx < liste.len() {
+                                        let nom = liste[idx].clone();
                                         if let Some(so) = Self::sort_par_nom(&self.partie.sorts, &nom) {
                                             let (x0, y0) = etat.position;
                                             let entry_w = 120.0_f32; let entry_h = 34.0_f32; let gap = 4.0_f32; let cols = 3usize;
@@ -3859,6 +3944,7 @@ fn main() {
         dernier_clic_titre: None,
         sort_survole: None,
         sort_survole_panneau: None,
+        sorts_onglet: 0,
         objet_survole: None,
         equipement_survole: None,
         menu_principal_ouvert: false,

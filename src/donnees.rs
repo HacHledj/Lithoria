@@ -252,6 +252,16 @@ pub fn sort_par_defaut() -> Sort {
     charger_sorts().into_iter().next().unwrap_or_else(Sort::boule_de_feu)
 }
 
+/// Noms des sorts communs à toutes les classes (ex. Coup de Poing).
+pub fn sorts_communs() -> Vec<String> {
+    vec!["Coup de Poing".to_string()]
+}
+
+/// Indique si un sort est commun à toutes les classes.
+pub fn est_sort_commun(nom: &str) -> bool {
+    sorts_communs().iter().any(|n| n == nom)
+}
+
 pub fn monstre_par_defaut() -> Monstre {
     charger_monstres().into_iter().next().unwrap_or(Monstre {
         nom: "Monstre".to_string(),

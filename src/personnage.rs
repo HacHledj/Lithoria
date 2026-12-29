@@ -6,7 +6,7 @@
 //! expérience ? », « quels PV avec cet équipement ? », « que donne ce
 //! monstre ? ». `main.rs` affiche la fiche et l'inventaire.
 
-use crate::donnees::{Bonus, Classe, Emplacement, Objet, charger_classes, classe_par_defaut};
+use crate::donnees::{Bonus, Classe, Emplacement, Objet, charger_classes, classe_par_defaut, sorts_communs};
 use crate::sort::Caracteristique;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -244,7 +244,13 @@ impl Heros {
             niveau: 1,
             experience: 0,
             points_carac: 0,
-            sorts: classe.sorts,
+            sorts: {
+                let mut s = classe.sorts.clone();
+                for c in sorts_communs() {
+                    if !s.contains(&c) { s.push(c); }
+                }
+                s
+            },
             points_repartis: Caracteristiques::default(),
             inventaire: Vec::new(),
             equipement: Equipement::default(),
@@ -411,6 +417,12 @@ impl Heros {
             .map(|c| c.sorts)
             .unwrap_or_default();
         for s in sorts_classe {
+            if !heros.sorts.contains(&s) {
+                heros.sorts.push(s);
+            }
+        }
+        // Migration : ajoute les sorts communs absents de la sauvegarde.
+        for s in sorts_communs() {
             if !heros.sorts.contains(&s) {
                 heros.sorts.push(s);
             }

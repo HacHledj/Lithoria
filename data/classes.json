@@ -13,7 +13,7 @@
     "niveau": 20,
     "po": 0,
     "pi": 1,
-    "sorts": ["Boule de Feu", "Coup de Poing"]
+    "sorts": ["Boule de Feu"]
   },
   {
     "nom": "Dev",
@@ -29,6 +29,6 @@
     "niveau": 20,
     "po": 0,
     "pi": 1,
-    "sorts": ["Boule de Feu", "Blizzard", "Coup de Poing"]
+    "sorts": ["Boule de Feu", "Blizzard"]
   }
 ]

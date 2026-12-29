@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.81] - 2026-12-29
+
+### Added
+
+- Panneau Sorts : deux onglets « NOM DE LA CLASSE » et « COMMUNS ». Le sort « Coup de Poing » est déplacé dans l'onglet « COMMUNS » (sorts communs à toutes les classes).
+
 ## [0.17.80] - 2026-12-29
 
 ### Fixed
