@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.85] - 2026-12-29
+
+### Changed
+
+- Module Chat : le texte est désormais ancré en bas de la zone de messages et se remplit vers le haut à chaque nouveau message.
+
 ## [0.17.84] - 2026-12-29
 
 ### Fixed

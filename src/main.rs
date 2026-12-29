@@ -3297,8 +3297,15 @@ impl ApplicationHandler for App {
                                 // Hauteur disponible pour le texte (marges haut et bas).
                                 let max_visual = ((msg_h - 12.0) / line_h).max(1.0) as usize;
                                 let start = all_lines.len().saturating_sub(max_visual);
-                                let mut ly = msg_top + 6.0;
-                                for (col, line) in &all_lines[start..] {
+                                let slice = &all_lines[start..];
+                                // Ancrage en bas : le texte se remplit depuis le bas de la
+                                // zone et monte à chaque nouveau message.
+                                let n = slice.len() as f32;
+                                let mut ly = msg_top + msg_h - n * line_h - 6.0;
+                                if ly < msg_top + 6.0 {
+                                    ly = msg_top + 6.0;
+                                }
+                                for (col, line) in slice {
                                     if ly + line_h > msg_top + msg_h {
                                         break;
                                     }
