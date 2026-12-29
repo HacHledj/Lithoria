@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.78] - 2026-12-29
+
+### Changed
+
+- Le coup de poing du joueur utilise désormais degats_bruts(1, Force, niveau) : 1 dégât de base, +1 tous les 100 points de Force, +1 tous les 5 niveaux.
+
 ## [0.17.77] - 2026-12-29
 
 ### Changed
