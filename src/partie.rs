@@ -664,7 +664,7 @@ mod tests {
         p.lancer_sort(&carte, &Position::nouveau(3, 2));
         // 5 + 3 + 0 (niveau 1) = 8 bruts, 25 % de résistance -> 6.
         assert_eq!(p.pv_monstre, p.pv_monstre_max - 4);
-        assert_eq!(p.etat.pa_restants, 9);
+        assert_eq!(p.etat.pa_restants, 3);
     }
 
     #[test]
@@ -686,7 +686,7 @@ mod tests {
         p.lancer_sort(&carte, &Position::nouveau(2, 2));
         // 5 + 3 + 0 = 8 bruts, 25 % de résistance -> 6.
         assert_eq!(p.pv_monstre, p.pv_monstre_max - 4);
-        assert_eq!(p.etat.pa_restants, 9);
+        assert_eq!(p.etat.pa_restants, 3);
         assert!(!p.combat_termine);
     }
 
@@ -698,7 +698,7 @@ mod tests {
         p.lancer_sort(&carte, &Position::nouveau(1, 1)); // loin du monstre
         assert_eq!(p.message, "Sort lancé, mais le monstre n'est pas dans la zone.");
         assert_eq!(p.pv_monstre, p.pv_monstre_max);
-        assert_eq!(p.etat.pa_restants, 9);
+        assert_eq!(p.etat.pa_restants, 3);
     }
 
     #[test]

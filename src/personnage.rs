@@ -426,10 +426,10 @@ mod tests {
         assert_eq!(h.points_carac, 0);
         assert!(!h.sorts.is_empty());
         let s = h.stats();
-        // Valeurs de la classe par défaut : 100 PV, 12 PA, 6 PM, 1 PO, 0 partout.
+        // Valeurs de la classe par défaut : 100 PV, 6 PA, 3 PM, 1 PO, 0 partout.
         assert_eq!(s.pv_max, 100);
-        assert_eq!(s.pa, 12);
-        assert_eq!(s.pm, 6);
+        assert_eq!(s.pa, 6);
+        assert_eq!(s.pm, 3);
         assert_eq!(s.po, 1);
         assert_eq!(s.caracteristiques.intelligence, 0);
     }

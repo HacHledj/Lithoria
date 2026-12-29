@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.52] - 2026-12-29
+
+### Changed
+
+- Budget par défaut de combat : 6 PA et 3 PM au lieu de 12 PA et 6 PM (combat, classes, monstres et valeurs de repli).
+
 ## [0.17.51] - 2026-12-29
 
 ### Changed

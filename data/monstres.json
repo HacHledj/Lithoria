@@ -2,8 +2,8 @@
   {
     "nom": "Monstre",
     "pv_max": 100,
-    "pa": 12,
-    "pm": 6,
+    "pa": 6,
+    "pm": 3,
     "degats_coup_de_poing": 8,
     "resistance": 25,
     "experience": 60,

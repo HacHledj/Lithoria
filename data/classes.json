@@ -2,8 +2,8 @@
   {
     "nom": "Héros",
     "pv_max": 100,
-    "pa": 12,
-    "pm": 6,
+    "pa": 6,
+    "pm": 3,
     "force": 0,
     "agilite": 0,
     "intelligence": 0,
@@ -17,8 +17,8 @@
   {
     "nom": "Dev",
     "pv_max": 100,
-    "pa": 12,
-    "pm": 6,
+    "pa": 6,
+    "pm": 3,
     "force": 0,
     "agilite": 0,
     "intelligence": 0,

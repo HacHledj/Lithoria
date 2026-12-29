@@ -246,8 +246,8 @@ pub fn monstre_par_defaut() -> Monstre {
     charger_monstres().into_iter().next().unwrap_or(Monstre {
         nom: "Monstre".to_string(),
         pv_max: 100,
-        pa: 12,
-        pm: 6,
+        pa: 6,
+        pm: 3,
         degats_coup_de_poing: 8,
         resistance: 25,
         experience: 60,
@@ -259,8 +259,8 @@ pub fn classe_par_defaut() -> Classe {
     charger_classes().into_iter().next().unwrap_or(Classe {
         nom: "Héros".to_string(),
         pv_max: 100,
-        pa: 12,
-        pm: 6,
+        pa: 6,
+        pm: 3,
         force: 30,
         agilite: 30,
         intelligence: 30,

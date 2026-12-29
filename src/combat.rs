@@ -29,11 +29,11 @@ impl EtatCombat {
     pub fn nouveau() -> Self {
         EtatCombat {
             camp_actif: Camp::Joueur,
-            pa_restants: 12,
-            pm_restants: 6,
+            pa_restants: 6,
+            pm_restants: 3,
             num_tour: 1,
-            pa_max: 12,
-            pm_max: 6,
+            pa_max: 6,
+            pm_max: 3,
         }
     }
 
@@ -121,8 +121,8 @@ mod tests {
     fn etat_initial() {
         let e = EtatCombat::nouveau();
         assert_eq!(e.camp_actif, Camp::Joueur);
-        assert_eq!(e.pa_restants, 12);
-        assert_eq!(e.pm_restants, 6);
+        assert_eq!(e.pa_restants, 6);
+        assert_eq!(e.pm_restants, 3);
         assert_eq!(e.num_tour, 1);
         assert!(e.est_tour_joueur());
     }
@@ -131,7 +131,7 @@ mod tests {
     fn consommer_pm_ok() {
         let mut e = EtatCombat::nouveau();
         assert!(e.consommer_pm(2));
-        assert_eq!(e.pm_restants, 4);
+        assert_eq!(e.pm_restants, 1);
     }
 
     #[test]
@@ -154,17 +154,17 @@ mod tests {
     #[test]
     fn fin_de_tour_alternance_et_regeneration() {
         let mut e = EtatCombat::nouveau();
-        e.consommer_pm(5);   // pm = 1
-        e.consommer_pa(3);   // pa = 9
+        e.consommer_pm(2);   // pm = 1
+        e.consommer_pa(3);   // pa = 3
         e.fin_de_tour();
         assert_eq!(e.camp_actif, Camp::Monstre);
-        assert_eq!(e.pm_restants, 6);   // régénéré (nouvelle valeur)
-        assert_eq!(e.pa_restants, 12);
+        assert_eq!(e.pm_restants, 3);   // régénéré (nouvelle valeur)
+        assert_eq!(e.pa_restants, 6);
         assert_eq!(e.num_tour, 1);
         e.fin_de_tour();
         assert_eq!(e.camp_actif, Camp::Joueur);
         assert_eq!(e.num_tour, 2);
-        assert_eq!(e.pm_restants, 6);
-        assert_eq!(e.pa_restants, 12);
+        assert_eq!(e.pm_restants, 3);
+        assert_eq!(e.pa_restants, 6);
     }
 }
