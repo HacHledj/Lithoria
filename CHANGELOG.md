@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.77] - 2026-12-29
+
+### Changed
+
+- Les dégâts du coup de poing du joueur sont fixés à 1 (suppression de la formule basée sur la Force et le niveau).
+
 ## [0.17.76] - 2026-12-29
 
 ### Fixed

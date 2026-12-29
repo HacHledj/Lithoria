@@ -13,7 +13,7 @@ use mon_jeu_dragon::partie::{Partie, DELAI_TOUR_MONSTRE, MESSAGE_JEU};
 use mon_jeu_dragon::personnage::{CHEMIN_SAUVEGARDE, Heros, POINTS_PAR_NIVEAU};
 use mon_jeu_dragon::reseau::Action;
 use mon_jeu_dragon::pathfinding::pathfinding_a_star;
-use mon_jeu_dragon::sort::{cases_dans_zone, degats_bruts};
+use mon_jeu_dragon::sort::cases_dans_zone;
 
 use mon_jeu_dragon::{Contexte, Grille, Position, TypeCase};
 use std::sync::Arc;
@@ -1705,7 +1705,7 @@ impl ApplicationHandler for App {
                             if let Some(ref t) = touche {
                                 if !self.options_raccourci_corps_a_corps.trim().is_empty()
                                     && self.options_raccourci_corps_a_corps.trim().eq_ignore_ascii_case(t) {
-                                    let degats = degats_bruts(5, self.heros.stats().caracteristiques.force, self.heros.niveau);
+                                    let degats = 1;
                                     self.partie.attaquer_corps_a_corps(degats);
                                     self.mettre_a_jour_titre(); return;
                                 }
