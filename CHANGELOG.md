@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.76] - 2026-12-29
+
+### Fixed
+
+- L'IA du monstre qui se trouve en diagonal adjacent au héros tente désormais de se placer sur une case orthogonale adjacente (croix d'une case) si ses PM le permettent, au lieu de rester en diagonale sans pouvoir attaquer (le corps à corps exige une case orthogonale).
+
 ## [0.17.75] - 2026-12-29
 
 ### Changed

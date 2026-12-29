@@ -60,6 +60,30 @@ pub fn calculer_tour_ia(
         }
     }
 
+    // Si on est en diagonal adjacent (distance Manhattan 2), tenter de se
+    // placer sur une case orthogonale adjacente au héros pour pouvoir
+    // attaquer au corps à corps (qui exige une case orthogonale).
+    if pos_courante.distance_manhattan(pos_heros) == 2 {
+        let voisins = [
+            Position::nouveau(pos_heros.x + 1, pos_heros.y),
+            Position::nouveau(pos_heros.x - 1, pos_heros.y),
+            Position::nouveau(pos_heros.x, pos_heros.y + 1),
+            Position::nouveau(pos_heros.x, pos_heros.y - 1),
+        ];
+        for v in voisins.iter() {
+            if !grille.est_dans(v) {
+                continue;
+            }
+            if let Some(cout) = grille.cout_deplacement(&pos_courante, v, &Contexte::Combat) {
+                if cout <= pm_restants {
+                    pos_courante = *v;
+                    chemin_parcouru.push(*v);
+                    break;
+                }
+            }
+        }
+    }
+
     // Phase 3 : si adjacent au héros, on attaque.
     let distance = pos_courante.distance_manhattan(pos_heros);
     let (degats, message) = if distance == 1 {
