@@ -1705,8 +1705,10 @@ impl ApplicationHandler for App {
                             if let Some(ref t) = touche {
                                 if !self.options_raccourci_corps_a_corps.trim().is_empty()
                                     && self.options_raccourci_corps_a_corps.trim().eq_ignore_ascii_case(t) {
-                                    if let Some(so) = self.partie.sorts.iter().find(|x| x.nom == "Coup de Poing") {
-                                        if self.partie.sort_lancable(so) {
+                                    let so = self.partie.sorts.iter().find(|x| x.nom == "Coup de Poing").cloned()
+                                        .or_else(|| mon_jeu_dragon::donnees::charger_sorts().into_iter().find(|x| x.nom == "Coup de Poing"));
+                                    if let Some(so) = so {
+                                        if self.partie.sort_lancable(&so) {
                                             self.partie.sort = so.clone();
                                             self.partie.carac_lanceur = self.heros.stats().caracteristiques.get(self.partie.sort.caracteristique);
                                             self.sort_selectionne = true;
@@ -2220,6 +2222,20 @@ impl ApplicationHandler for App {
                                     }
                                     cy += 28.0;
                                 }
+                                // Champ Corps à corps.
+                                {
+                                    let fx = px + 200.0;
+                                    let fy = cy;
+                                    let fw = pw - 216.0;
+                                    let fh = 24.0;
+                                    if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
+                                        self.options_raccourci_actif = Some(12);
+                                        self.options_texte_raccourci = self.options_raccourci_corps_a_corps.clone();
+                                        self.options_raccourci_nouveau = true;
+                                        return;
+                                    }
+                                    cy += 28.0;
+                                }
                                 cy += 6.0;
                             }
                             if ouvert && self.options_onglet == 1 && *c == "Barre de raccourcis rapide" {
@@ -2245,20 +2261,6 @@ impl ApplicationHandler for App {
                                     if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
                                         self.options_raccourci_actif = Some(16 + i);
                                         self.options_texte_raccourci = self.options_raccourcis2[i].clone();
-                                        self.options_raccourci_nouveau = true;
-                                        return;
-                                    }
-                                    cy += 28.0;
-                                }
-                                // Champ corps à corps.
-                                {
-                                    let fx = px + 200.0;
-                                    let fy = cy;
-                                    let fw = pw - 216.0;
-                                    let fh = 24.0;
-                                    if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
-                                        self.options_raccourci_actif = Some(12);
-                                        self.options_texte_raccourci = self.options_raccourci_corps_a_corps.clone();
                                         self.options_raccourci_nouveau = true;
                                         return;
                                     }
@@ -3411,7 +3413,7 @@ impl ApplicationHandler for App {
                                     cy += 2.0 * 28.0 + 6.0;
                                 }
                                 if ouvert && self.options_onglet == 1 && *c == "Combat" {
-                                    cy += 1.0 * 28.0 + 6.0;
+                                    cy += 2.0 * 28.0 + 6.0;
                                 }
                                 if ouvert && self.options_onglet == 1 && *c == "Barre de raccourcis rapide" {
                                     cy += 25.0 * 28.0 + 6.0;
@@ -3506,6 +3508,23 @@ impl ApplicationHandler for App {
                                     }
                                     cy += 28.0;
                                 }
+                                // Champ Corps à corps.
+                                {
+                                    let row_y = cy;
+                                    if row_y + 24.0 > content_top && row_y < content_bottom {
+                                        m.ui_text(px + 24.0, row_y + 4.0, "Corps à corps", 13.0, [0.9, 0.9, 0.95, 1.0]);
+                                        let field_color = if self.options_raccourci_actif == Some(12) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
+                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
+                                        let texte = if self.options_raccourci_actif == Some(12) {
+                                            self.options_texte_raccourci.as_str()
+                                        } else {
+                                            self.options_raccourci_corps_a_corps.as_str()
+                                        };
+                                        let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+                                        m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                    }
+                                    cy += 28.0;
+                                }
                                 cy += 6.0;
                             }
                             if ouvert && self.options_onglet == 1 && *c == "Barre de raccourcis rapide" {
@@ -3538,23 +3557,6 @@ impl ApplicationHandler for App {
                                             self.options_texte_raccourci.as_str()
                                         } else {
                                             self.options_raccourcis2[i].as_str()
-                                        };
-                                        let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
-                                        m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
-                                    }
-                                    cy += 28.0;
-                                }
-                                // Champ corps à corps.
-                                {
-                                    let row_y = cy;
-                                    if row_y + 24.0 > content_top && row_y < content_bottom {
-                                        m.ui_text(px + 24.0, row_y + 4.0, "Corps à corps", 13.0, [0.9, 0.9, 0.95, 1.0]);
-                                        let field_color = if self.options_raccourci_actif == Some(12) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
-                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
-                                        let texte = if self.options_raccourci_actif == Some(12) {
-                                            self.options_texte_raccourci.as_str()
-                                        } else {
-                                            self.options_raccourci_corps_a_corps.as_str()
                                         };
                                         let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);

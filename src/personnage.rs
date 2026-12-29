@@ -404,6 +404,17 @@ impl Heros {
         if heros.classe == "Héro" {
             heros.classe = "Héros".to_string();
         }
+        // Migration : ajoute les sorts de la classe absents de la sauvegarde.
+        let sorts_classe = charger_classes()
+            .into_iter()
+            .find(|c| c.nom == heros.classe)
+            .map(|c| c.sorts)
+            .unwrap_or_default();
+        for s in sorts_classe {
+            if !heros.sorts.contains(&s) {
+                heros.sorts.push(s);
+            }
+        }
         Ok(heros)
     }
 

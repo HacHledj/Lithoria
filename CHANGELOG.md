@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.80] - 2026-12-29
+
+### Fixed
+
+- Migration des sorts : une sauvegarde ancienne reçoit automatiquement les sorts de sa classe (dont « Coup de Poing »).
+- Le raccourci ² sélectionne le sort « Coup de Poing » même si la partie ne le contient pas (repli sur les données).
+- Options : le champ « Corps à corps » est déplacé de « Barre de raccourcis rapide » vers « Combat ».
+
 ## [0.17.79] - 2026-12-29
 
 ### Added
