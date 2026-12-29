@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.62] - 2026-12-29
+
+### Fixed
+
+- Module Vie : le badge PA (triangle) utilise désormais les mêmes sommets du bas que le pentagone de même rayon, pour un alignement visuel avec les autres badges.
+
 ## [0.17.61] - 2026-12-29
 
 ### Fixed
