@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.72] - 2026-12-29
+
+### Fixed
+
+- Le message d'aide par défaut (« Mode JEU : ... ») n'est plus envoyé dans l'historique du module Chat ; il ne pollue plus le chat lors des changements de combat.
+
 ## [0.17.71] - 2026-12-29
 
 ### Fixed

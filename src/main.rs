@@ -9,7 +9,7 @@ use mon_jeu_dragon::modules::{ActionMenu, Module, ModuleHud, ModulesHud, Prefere
 use mon_jeu_dragon::formes;
 use mon_jeu_dragon::moteur3d::Moteur3D;
 use mon_jeu_dragon::ia::calculer_tour_ia;
-use mon_jeu_dragon::partie::{Partie, DELAI_TOUR_MONSTRE};
+use mon_jeu_dragon::partie::{Partie, DELAI_TOUR_MONSTRE, MESSAGE_JEU};
 use mon_jeu_dragon::personnage::{CHEMIN_SAUVEGARDE, Heros, POINTS_PAR_NIVEAU};
 use mon_jeu_dragon::reseau::Action;
 use mon_jeu_dragon::pathfinding::pathfinding_a_star;
@@ -509,8 +509,10 @@ impl App {
             if m.taille.1 < min.1 { m.taille.1 = min.1; }
         }
         // Synchronise le dernier message de combat vers l'historique du chat.
+        // Le message par défaut (aide) n'est pas un message de combat : on ne
+        // l'envoie pas dans le chat, mais on garde le compteur synchronisé.
         if self.partie.message_seq != self.chat_dernier_seq {
-            if !self.partie.message.is_empty() {
+            if !self.partie.message.is_empty() && self.partie.message != MESSAGE_JEU {
                 self.chat_seq_counter += 1;
                 self.chat_messages.push(MessageChat {
                     canal: CanalChat::Combat,
