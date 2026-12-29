@@ -3262,23 +3262,7 @@ impl ApplicationHandler for App {
                                 let btn_gap = 4.0f32;
                                 let btn_h = 20.0f32;
                                 let btn_w = (w - 12.0 - btn_gap * (nb_canaux as f32 - 1.0)) / nb_canaux as f32;
-                                let mut bx = x0 + 6.0;
                                 let by = y0 + etat.hauteur_barre() + 6.0;
-                                for (i, canal) in CANAUX_CHAT.iter().enumerate() {
-                                    let actif = self.chat_canaux_actifs[i];
-                                    let bg = if actif { [0.2, 0.4, 0.7, 0.95] } else { [0.18, 0.18, 0.24, 0.9] };
-                                    m.ui_rect(bx, by, btn_w, btn_h, bg);
-                                    let tc = if actif { [1.0, 1.0, 1.0, 1.0] } else { [0.55, 0.55, 0.6, 1.0] };
-                                    m.ui_text(bx + 4.0, by + 4.0, canal.nom(), 10.0, tc);
-                                    // Badge de notification si nouveaux messages sur canal masqué.
-                                    let notif = self.chat_notif[i];
-                                    if !actif && notif > 0 {
-                                        let badge = format!("{}", notif);
-                                        m.ui_rect(bx + btn_w - 16.0, by + 2.0, 14.0, 14.0, [0.9, 0.2, 0.2, 0.95]);
-                                        m.ui_text(bx + btn_w - 14.0, by + 4.0, &badge, 9.0, [1.0, 1.0, 1.0, 1.0]);
-                                    }
-                                    bx += btn_w + btn_gap;
-                                }
                                 // Zone des messages.
                                 let msg_top = by + btn_h + 6.0;
                                 let msg_h = h - (msg_top - y0) - 36.0;
@@ -3408,6 +3392,25 @@ impl ApplicationHandler for App {
                                         0.0
                                     };
                                     m.ui_rect(track_x, bar_y, 6.0, bar_h, [0.45, 0.45, 0.6, 0.95]);
+                                }
+                                // Boutons cochables des canaux (dessinés après le texte
+                                // pour que l'interface recouvre progressivement le texte).
+                                {
+                                    let mut bx = x0 + 6.0;
+                                    for (i, canal) in CANAUX_CHAT.iter().enumerate() {
+                                        let actif = self.chat_canaux_actifs[i];
+                                        let bg = if actif { [0.2, 0.4, 0.7, 0.95] } else { [0.18, 0.18, 0.24, 0.9] };
+                                        m.ui_rect(bx, by, btn_w, btn_h, bg);
+                                        let tc = if actif { [1.0, 1.0, 1.0, 1.0] } else { [0.55, 0.55, 0.6, 1.0] };
+                                        m.ui_text(bx + 4.0, by + 4.0, canal.nom(), 10.0, tc);
+                                        let notif = self.chat_notif[i];
+                                        if !actif && notif > 0 {
+                                            let badge = format!("{}", notif);
+                                            m.ui_rect(bx + btn_w - 16.0, by + 2.0, 14.0, 14.0, [0.9, 0.2, 0.2, 0.95]);
+                                            m.ui_text(bx + btn_w - 14.0, by + 4.0, &badge, 9.0, [1.0, 1.0, 1.0, 1.0]);
+                                        }
+                                        bx += btn_w + btn_gap;
+                                    }
                                 }
                                 if visibles.is_empty() {
                                     m.ui_text(x0 + 6.0, msg_top + 6.0, "(aucun message)", 12.0, [0.6, 0.6, 0.6, 1.0]);

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.87] - 2026-12-29
+
+### Changed
+
+- Module Chat : les boutons de canaux sont dessinés après le texte pour que l'interface recouvre progressivement la ligne du haut lors du défilement.
+
 ## [0.17.86] - 2026-12-29
 
 ### Added
