@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.57] - 2026-12-29
+
+### Changed
+
+- Panneau Inventaire : Torse remonte d'une case, entre Épaule G et Poignets G.
+- Panneau Inventaire : Cape remonte d'une case, entre Épaule D et Poignets D.
+
 ## [0.17.56] - 2026-12-29
 
 ### Changed
