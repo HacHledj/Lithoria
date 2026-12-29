@@ -36,6 +36,8 @@ pub struct Partie {
     pub etat_monstre: EtatCombat,
     pub pos_heros: Position,
     pub pos_monstre: Position,
+    pub nom_heros: String,
+    pub nom_monstre: String,
     pub pv_heros: i32,
     pub pv_monstre: i32,
     /// Résistance du monstre (en %), issue des données.
@@ -123,6 +125,8 @@ impl Partie {
             pos_monstre: Position::nouveau(3, 3),
             pos_heros_depart: Position::nouveau(0, 0),
             pos_monstre_depart: Position::nouveau(3, 3),
+            nom_heros: heros.nom.clone(),
+            nom_monstre: monstre.nom.clone(),
             pv_heros: stats.pv_max,
             pv_monstre: monstre.pv_max,
             resistance_monstre: monstre.resistance,
@@ -483,18 +487,31 @@ impl Partie {
             return;
         }
 
+        let critique = self.sort.chance_critique >= 100;
         let degats = calculer_degats(
             &self.sort,
             self.carac_lanceur,
             self.niveau_lanceur,
             self.resistance_monstre,
-            false,
+            critique,
         );
         self.pv_monstre -= degats as i32;
-        self.set_message(format!(
-            "{} ! {} dégâts ({} PA / {} PM restants)",
-            self.sort.nom, degats, self.etat.pa_restants, self.etat.pm_restants
-        ));
+        let element = self
+            .sort
+            .caracteristique
+            .element()
+            .map(|e| e.nom().to_string())
+            .unwrap_or_default();
+        let mut msg = format!("{} lance {}.", self.nom_heros, self.sort.nom);
+        if critique {
+            msg.push_str(" Coup critique !");
+        }
+        if element.is_empty() {
+            msg.push_str(&format!("\n{} -{} PV", self.nom_monstre, degats));
+        } else {
+            msg.push_str(&format!("\n{} -{} {} PV", self.nom_monstre, degats, element));
+        }
+        self.set_message(msg);
 
         if self.pv_monstre <= 0 {
             self.pv_monstre = 0;

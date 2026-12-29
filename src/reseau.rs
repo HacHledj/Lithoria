@@ -402,8 +402,11 @@ impl Salon {
         }
         self.combattants[index].pa -= sort.cout_pa;
         let zone = cases_dans_zone(&visee, &sort.forme, sort.taille_zone, &self.carte);
-        let degats = calculer_degats(&sort, self.regles.caracteristiques.get(sort.caracteristique), self.regles.niveau, 0, false);
+        let critique = sort.chance_critique >= 100;
+        let degats = calculer_degats(&sort, self.regles.caracteristiques.get(sort.caracteristique), self.regles.niveau, 0, critique);
+        let element = sort.caracteristique.element().map(|e| e.nom().to_string()).unwrap_or_default();
         let mut touches = 0;
+        let mut cibles_touchees: Vec<String> = Vec::new();
         for (i, c) in self.combattants.iter_mut().enumerate() {
             if i == index {
                 continue;
@@ -411,13 +414,25 @@ impl Salon {
             if zone.contains(&Position::nouveau(c.x, c.y)) {
                 c.pv = (c.pv - degats as i32).max(0);
                 touches += 1;
+                cibles_touchees.push(c.nom.clone());
             }
         }
-        self.message = if touches == 0 {
-            format!("{} lance {} mais ne touche personne.", tireur.nom, sort.nom)
+        if touches == 0 {
+            self.message = format!("{} lance {} mais ne touche personne.", tireur.nom, sort.nom);
         } else {
-            format!("{} lance {} : {} dégâts !", tireur.nom, sort.nom, degats)
-        };
+            let mut msg = format!("{} lance {}.", tireur.nom, sort.nom);
+            if critique {
+                msg.push_str(" Coup critique !");
+            }
+            for cible in &cibles_touchees {
+                if element.is_empty() {
+                    msg.push_str(&format!("\n{} -{} PV", cible, degats));
+                } else {
+                    msg.push_str(&format!("\n{} -{} {} PV", cible, degats, element));
+                }
+            }
+            self.message = msg;
+        }
         if self.combattants.iter().any(|c| c.id != tireur.id && c.pv <= 0) {
             self.termine = true;
             self.gagnant = Some(tireur.id);

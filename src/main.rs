@@ -319,9 +319,9 @@ impl App {
                 format!("Lithoria 3D | {}", self.message_panneau)
             } else if self.mode == Mode::Combat {
                 if !self.partie.placement_termine && self.placement_timer_actif {
-                    format!("Lithoria 3D | Placement: {:.0}s | {}", self.placement_timer, self.partie.message)
+                    format!("Lithoria 3D | Placement: {:.0}s | {}", self.placement_timer, self.partie.message.replace('\n', " | "))
                 } else {
-                    format!("Lithoria 3D | {}", self.partie.message)
+                    format!("Lithoria 3D | {}", self.partie.message.replace('\n', " | "))
                 }
             } else {
                 format!("Lithoria 3D | {}", self.message_jeu)

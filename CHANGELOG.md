@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.82] - 2026-12-29
+
+### Changed
+
+- Messages de combat (sorts) dans le module Chat : nouvelle norme — « NOM lance SORT. » puis « CIBLE -N dégâts ELEMENT PV » (et « Coup critique ! » si critique).
+
+
 ## [0.17.81] - 2026-12-29
 
 ### Added
