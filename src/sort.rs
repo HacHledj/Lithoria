@@ -2,8 +2,10 @@
 //!
 //! Ce module implémente les règles de combat du GDD :
 //! - Les 5 formes de zone d'effet (Mono, Croix, Carre, Ligne, Disque).
-//! - La formule de dégâts entière (base + caractéristique + niveau,
-//!   réduite par la résistance, amplifiée en cas de critique).
+//! - La formule de dégâts entière : 1 point de caractéristique = +1 % des
+//!   dégâts du sort, puis bonus de niveau, réduite par la résistance et
+//!   amplifiée en cas de critique. Le résultat est toujours un entier
+//!   (partie entière de la division entière).
 //!
 //! ÉTAPE 9 : la zone ne colorie plus les cases non praticables (murs, eau,
 //! menhirs en combat). Un mur reste donc "vide" dans la zone affichée.
@@ -203,9 +205,12 @@ pub fn cases_dans_zone(
 }
 
 /// Dégâts bruts avant résistance :
-/// d_base + ⌊carac/10⌋ + ⌊niveau/5⌋
+/// ⌊d_base × (100 + carac) / 100⌋ + ⌊niveau/5⌋
+/// Chaque point de caractéristique augmente les dégâts du sort de 1 %.
+/// La division entière garde la partie entière : le résultat est un entier.
 pub fn degats_bruts(d_base: u32, carac: u32, niveau: u32) -> u32 {
-    d_base + carac / 10 + niveau / 5
+    let base_avec_carac = (d_base as u64 * (100 + carac as u64)) / 100;
+    (base_avec_carac + (niveau / 5) as u64) as u32
 }
 
 /// Application de la résistance r (en %) : ⌈d × (1 − r/100)⌉ en arithmétique entière.
@@ -334,8 +339,18 @@ mod tests {
 
     #[test]
     fn degats_bruts_terre() {
-        // d_base=5, carac=30 -> 3, niveau=20 -> 4 => 12
-        assert_eq!(degats_bruts(5, 30, 20), 12);
+        // d_base=5, carac=30 -> 5 x 130 / 100 = 6 (partie entière), niveau=20 -> 4 => 10
+        assert_eq!(degats_bruts(5, 30, 20), 10);
+    }
+
+    #[test]
+    fn degats_bruts_un_pourcent_par_point_de_caracteristique() {
+        // d_base=5, carac=1 -> 5 x 101 / 100 = 5 (partie entière), sans niveau
+        assert_eq!(degats_bruts(5, 1, 0), 5);
+        // d_base=100, carac=1 -> 101
+        assert_eq!(degats_bruts(100, 1, 0), 101);
+        // d_base=100, carac=50 -> 150
+        assert_eq!(degats_bruts(100, 50, 0), 150);
     }
 
     #[test]
@@ -376,7 +391,7 @@ mod tests {
             effets: String::new(),
             effets_critiques: String::new(),
         };
-        assert_eq!(calculer_degats(&s, 30, 20, 25, false), 9);
+        assert_eq!(calculer_degats(&s, 30, 20, 25, false), 8);
     }
 
     #[test]
@@ -399,6 +414,6 @@ mod tests {
             effets: String::new(),
             effets_critiques: String::new(),
         };
-        assert_eq!(calculer_degats(&s, 30, 20, 25, true), 14);
+        assert_eq!(calculer_degats(&s, 30, 20, 25, true), 12);
     }
 }

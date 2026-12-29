@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.43] - 2026-12-29
+
+### Changed
+
+- Calcul des dégâts : 1 point de caractéristique augmente les dégâts du sort de 1 % (⌊base × (100 + carac) / 100⌋ + ⌊niveau / 5⌋). Le résultat est un entier (partie entière).
+
 ## [0.17.42] - 2026-12-29
 
 ### Added
