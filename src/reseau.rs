@@ -553,7 +553,7 @@ mod tests {
         let mut s = salon_test();
         s.ajouter_joueur("Alice".to_string()).unwrap();
         s.ajouter_joueur("Bob".to_string()).unwrap();
-        // Bob est en (4,0) : portée 4, max 4 + 1 PO = 5.
+        // Bob est en (4,0) : portée 4, max 4 + 0 PO = 4.
         let pa_avant = s.combattants[0].pa;
         s.appliquer(1, Action::Sort { x: 4, y: 0 }).unwrap();
         assert_eq!(s.combattants[1].pv, s.combattants[1].pv_max - 9);
@@ -566,7 +566,7 @@ mod tests {
         s.ajouter_joueur("Alice".to_string()).unwrap();
         s.ajouter_joueur("Bob".to_string()).unwrap();
         let avant = s.etat();
-        // Distance 6 : max 4 + 1 PO = 5.
+        // Distance 6 : max 4 + 0 PO = 4.
         let err = s.appliquer(1, Action::Sort { x: 6, y: 6 }).unwrap_err();
         assert!(err.starts_with("Hors portée"));
         assert_eq!(s.etat(), avant);

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.59] - 2026-12-29
+
+### Changed
+
+- Module Vie : le pentagone orange affiche désormais les PI (points d'invocation) et l'hexagone violet les PO (points de portée), conformément au game design.
+- Valeurs par défaut : PI = 1 et PO = 0 dans les classes (`data/classes.json`), le repli de chargement et `Stats`.
+- Prévisualisation de la zone de sort en combat : la surbrillance des cases à portée (PO) passe de l'orange au violet du badge PO.
+
+### Fixed
+
+- Inversion entre PI et PO sur les badges du module Vie.
+- Tests unitaires mis à jour (PI à 1, PO à 0, classes et équipement).
+
 ## [0.17.58] - 2026-12-29
 
 ### Changed

@@ -201,9 +201,12 @@ pub struct Classe {
     pub sagesse: u32,
     #[serde(default = "niveau_defaut")]
     pub niveau: u32,
-    /// Bonus de portée des sorts (+PO).
+    /// Bonus de portée des sorts (+PO), 0 par défaut.
     #[serde(default = "po_defaut")]
     pub po: u32,
+    /// Points d'initiative (PI), 1 par défaut.
+    #[serde(default = "pi_defaut")]
+    pub pi: u32,
     pub sorts: Vec<String>,
 }
 
@@ -215,6 +218,9 @@ fn niveau_defaut() -> u32 {
 }
 fn po_defaut() -> u32 {
     0
+}
+fn pi_defaut() -> u32 {
+    1
 }
 
 fn lire_ou_defaut(chemin: &str, defaut: &str) -> String {
@@ -273,6 +279,7 @@ pub fn classe_par_defaut() -> Classe {
         sagesse: 30,
         niveau: 20,
         po: 0,
+        pi: 1,
         sorts: vec![],
     })
 }
@@ -313,6 +320,17 @@ mod tests {
     fn classes_chargees() {
         let classes = charger_classes();
         assert!(!classes.is_empty());
+        // Valeurs par défaut : PI = 1 (pentagone orange), PO = 0 (hexagone violet).
+        for c in &classes {
+            assert_eq!(c.pi, 1, "PI de la classe {}", c.nom);
+            assert_eq!(c.po, 0, "PO de la classe {}", c.nom);
+        }
+        let repli = Classe {
+            nom: "Repli".to_string(),
+            ..classe_par_defaut()
+        };
+        assert_eq!(repli.pi, 1);
+        assert_eq!(repli.po, 0);
     }
 
     #[test]

@@ -11,7 +11,8 @@
     "vitalite": 0,
     "sagesse": 0,
     "niveau": 20,
-    "po": 1,
+    "po": 0,
+    "pi": 1,
     "sorts": ["Boule de Feu"]
   },
   {
@@ -26,7 +27,8 @@
     "vitalite": 0,
     "sagesse": 0,
     "niveau": 20,
-    "po": 1,
+    "po": 0,
+    "pi": 1,
     "sorts": ["Boule de Feu", "Blizzard"]
   }
 ]

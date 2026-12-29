@@ -871,7 +871,7 @@ impl App {
         let w2 = moteur.ui_text_largeur(&maximum, taille_pv_max);
         moteur.ui_text(cx - w2 / 2.0 + 1.0, ty2 + 1.0, &maximum, taille_pv_max, [0.15, 0.02, 0.04, 0.9]);
         moteur.ui_text(cx - w2 / 2.0, ty2, &maximum, taille_pv_max, [0.96, 0.92, 0.94, 1.0]);
-        // Badges en bas : PA, PM, PO, PI.
+        // Badges en bas : PA, PM, PI (pentagone orange), PO (hexagone violet).
         let premier = x0 + (w - 3.0 * ecart) / 2.0;
         let xs = [premier, premier + ecart, premier + 2.0 * ecart, premier + 3.0 * ecart];
         App::dessiner_badge(
@@ -893,14 +893,14 @@ impl App {
             &formes::polygone_regulier(xs[2], cy_b, r + 2.0 * e, 5, 0.0),
             &formes::polygone_regulier(xs[2], cy_b, r - 1.0 * e, 5, 0.0),
             [0.90, 0.48, 0.08, 1.0],
-            xs[2], cy_b, po, 11.0 * e,
+            xs[2], cy_b, pi, 11.0 * e,
         );
         App::dessiner_badge(
             moteur,
             &formes::polygone_regulier(xs[3], cy_b, r + 2.0 * e, 6, 0.0),
             &formes::polygone_regulier(xs[3], cy_b, r - 1.0 * e, 6, 0.0),
             [0.54, 0.24, 0.82, 1.0],
-            xs[3], cy_b, pi, 11.0 * e,
+            xs[3], cy_b, po, 11.0 * e,
         );
     }
 
@@ -3002,8 +3002,7 @@ impl ApplicationHandler for App {
                                 } else {
                                     (stats.pv_max, stats.pv_max, stats.pa, stats.pm, stats.po)
                                 };
-                                // PI (points d'initiative) : pas encore de stat dans le jeu.
-                                App::dessiner_module_vie(m, etat, pv, pv_max, pa, pm, po, 0);
+                                App::dessiner_module_vie(m, etat, pv, pv_max, pa, pm, po, stats.pi);
                                 let e = etat.taille_badges / 100.0;
                                 etat.enregistrer_min_contenu((99.0 * e + 4.0).max(10.0), (84.0 * e + 4.0).max(10.0));
                             }
@@ -3617,7 +3616,8 @@ impl ApplicationHandler for App {
                             for p in self.partie.cases_de_sort(&self.carte) {
                                 surbrillance.push((p.x, (h - 1) - p.y));
                             }
-                            couleur_surbrillance = [0.90, 0.48, 0.08];
+                            // Portée (PO) : violet, couleur du badge PO.
+                            couleur_surbrillance = [0.54, 0.24, 0.82];
                         } else {
                             for p in self.partie.cases_de_deplacement(&self.carte) {
                                 surbrillance.push((p.x, (h - 1) - p.y));

@@ -194,6 +194,8 @@ pub struct Stats {
     pub pa: u32,
     pub pm: u32,
     pub po: u32,
+    /// Points d'initiative (1 par défaut).
+    pub pi: u32,
     /// Caractéristiques totales : base de la classe + points répartis + équipement.
     pub caracteristiques: Caracteristiques,
 }
@@ -306,6 +308,7 @@ impl Heros {
             pa: avec_signe(classe.pa, bonus.pa),
             pm: avec_signe(classe.pm, bonus.pm),
             po: avec_signe(classe.po, bonus.po),
+            pi: classe.pi,
             caracteristiques: car,
         }
     }
@@ -433,11 +436,12 @@ mod tests {
         assert_eq!(h.points_carac, 0);
         assert!(!h.sorts.is_empty());
         let s = h.stats();
-        // Valeurs de la classe par défaut : 100 PV, 6 PA, 3 PM, 1 PO, 0 partout.
+        // Valeurs de la classe par défaut : 100 PV, 6 PA, 3 PM, 0 PO, 1 PI, 0 partout.
         assert_eq!(s.pv_max, 100);
         assert_eq!(s.pa, 6);
         assert_eq!(s.pm, 3);
-        assert_eq!(s.po, 1);
+        assert_eq!(s.po, 0);
+        assert_eq!(s.pi, 1);
         assert_eq!(s.caracteristiques.intelligence, 0);
     }
 
@@ -505,7 +509,9 @@ mod tests {
         h.equiper(0).unwrap();
         assert!(h.inventaire.is_empty());
         let s = h.stats();
-        assert_eq!(s.po, 2);
+        // 0 PO de base + 1 PO de l'objet.
+        assert_eq!(s.po, 1);
+        assert_eq!(s.pi, 1);
         assert_eq!(s.caracteristiques.intelligence, 2);
         assert_eq!(s.pv_max, 105);
     }
