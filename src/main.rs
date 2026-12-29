@@ -1282,8 +1282,8 @@ impl App {
 
     fn positions_slots_equipement(x0: f32, y0: f32) -> Vec<(Emplacement, f32, f32)> {
         let mut v = Vec::new();
-        let gauche = [Emplacement::Tete, Emplacement::EpauleG, Emplacement::PoignetG, Emplacement::MainsG, Emplacement::ArmeG, Emplacement::Torse, Emplacement::Jambe, Emplacement::PiedG, Emplacement::DoigtG];
-        let droite = [Emplacement::Cou, Emplacement::EpauleD, Emplacement::PoignetD, Emplacement::MainsD, Emplacement::ArmeD, Emplacement::Cape, Emplacement::Ceinture, Emplacement::PiedD, Emplacement::DoigtD];
+        let gauche = [Emplacement::Tete, Emplacement::EpauleG, Emplacement::PoignetG, Emplacement::Torse, Emplacement::MainsG, Emplacement::ArmeG, Emplacement::Jambe, Emplacement::PiedG, Emplacement::DoigtG];
+        let droite = [Emplacement::Cou, Emplacement::EpauleD, Emplacement::PoignetD, Emplacement::Cape, Emplacement::MainsD, Emplacement::ArmeD, Emplacement::Ceinture, Emplacement::PiedD, Emplacement::DoigtD];
         // Espacement vertical de 60 px : 45 px pour l'emplacement et 15 px
         // pour son libelle, sans chevaucher l'emplacement precedent.
         for (i, e) in gauche.iter().enumerate() {

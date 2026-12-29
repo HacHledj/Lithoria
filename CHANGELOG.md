@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.55] - 2026-12-29
+
+### Changed
+
+- Panneau Inventaire : la case Torse est placée entre Poignets G et Mains G.
+- Panneau Inventaire : la case Cape est placée entre Poignets D et Mains D.
+
 ## [0.17.54] - 2026-12-29
 
 ### Changed
