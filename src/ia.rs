@@ -45,9 +45,11 @@ pub fn calculer_tour_ia(
             if etape == pos_heros {
                 break;
             }
-            let cout = grille
+            let Some(cout) = grille
                 .cout_deplacement(&pos_courante, etape, &Contexte::Combat)
-                .unwrap_or(0);
+            else {
+                break; // pas invalide : on s'arrête
+            };
             if cout <= pm_restants {
                 pm_restants -= cout;
                 pos_courante = *etape;

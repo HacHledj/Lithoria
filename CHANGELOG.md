@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.73] - 2026-12-29
+
+### Fixed
+
+- L'IA du monstre n'utilise plus `unwrap_or(0)` pour le coût d'un pas : si un pas est invalide (coût `None`), elle s'arrête au lieu de le traiter comme gratuit. Les déplacements de l'ennemi respectent ainsi strictement la même règle que ceux du joueur en combat (coût diagonal = 2 PM, cases non praticables bloquées).
+
 ## [0.17.72] - 2026-12-29
 
 ### Fixed
