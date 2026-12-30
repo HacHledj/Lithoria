@@ -175,19 +175,10 @@ impl App {
                                 DragSource::Barre(j) => {
                                     let src_row = j / 12;
                                     let src_idx = j % 12;
-                                    if i != j {
-                                        if dst_row == src_row {
-                                            let tmp = self.barre_slot(dst_row, src_idx);
-                                            *self.barre_slot_mut(dst_row, dst_idx) =
-                                                Some(d.nom.clone());
-                                            *self.barre_slot_mut(dst_row, src_idx) = tmp;
-                                        } else {
-                                            // Cross-row move: copy and clear source.
-                                            *self.barre_slot_mut(dst_row, dst_idx) =
-                                                Some(d.nom.clone());
-                                            *self.barre_slot_mut(src_row, src_idx) = None;
-                                        }
-                                    }
+                                    // Déplace le sort vers la cible (ou l'échange si elle
+                                    // est occupée) : la source est toujours vidée si la
+                                    // cible est vide, sans duplication.
+                                    self.echanger_slots_barre(src_row, src_idx, dst_row, dst_idx);
                                 }
                             }
                         }
@@ -1682,8 +1673,8 @@ impl App {
                     }
                 }
             }
-            // Glisser-déposer : démarrer un drag si clic sur un sort du panneau Sorts ou de la barre.
-            {
+            // Glisser-déposer : démarrer un drag uniquement avec le clic gauche maintenu.
+            if matches!(button, winit::event::MouseButton::Left) {
                 let mx = self.mouse_pos.0;
                 let my = self.mouse_pos.1;
                 // Panneau Sorts.

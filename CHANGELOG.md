@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.3] - 2026-12-30
+
+### Fixed
+
+- Barre de sorts : le glisser-déposer d'un sort ne démarre plus qu'avec le clic gauche maintenu (le clic droit ne déclenche plus de glisser-déposer).
+- Barre de sorts : déposer un sort sur un emplacement vide de la même barre le déplace désormais (la source est vidée) au lieu de le dupliquer ; déposer sur un emplacement occupé échange les deux sorts.
+
 ## [0.18.2] - 2026-12-30
 
 ### Fixed

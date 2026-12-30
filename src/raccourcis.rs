@@ -185,6 +185,25 @@ impl App {
         }
     }
 
+    /// Déplace ou échange un sort entre deux emplacements de la barre de sorts.
+    /// Si l'emplacement cible est vide, le sort quitte son emplacement source
+    /// (il est déplacé, jamais dupliqué).
+    pub fn echanger_slots_barre(
+        &mut self,
+        src_row: usize,
+        src_idx: usize,
+        dst_row: usize,
+        dst_idx: usize,
+    ) {
+        if src_row == dst_row && src_idx == dst_idx {
+            return;
+        }
+        let src = self.barre_slot(src_row, src_idx);
+        let dst = self.barre_slot(dst_row, dst_idx);
+        *self.barre_slot_mut(dst_row, dst_idx) = src;
+        *self.barre_slot_mut(src_row, src_idx) = dst;
+    }
+
     /// Sauvegarde les emplacements de la barre de sorts.
     pub fn sauvegarder_barre_sorts(&self) {
         let mut vals: Vec<Option<String>> = self.barre_sorts.to_vec();
