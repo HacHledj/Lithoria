@@ -1230,285 +1230,288 @@ impl App {
         souris: (f32, f32),
         curseur_visible: bool,
     ) {
-        let (chat_messages, chat_canaux_actifs, chat_notif, chat_texte_saisi, chat_saisie_active, chat_auto_scroll) =
-            donnees;
-        let (chat_scroll, chat_msg_top, chat_msg_h, chat_max_scroll, chat_track_x, chat_track_y, chat_track_h) =
-            defilement;
-                        let (x0, y0) = etat.position;
-                        let w = etat.taille.0;
-                        let h = etat.taille.1;
-                        // Boutons cochables des canaux (en haut du module).
-                        let nb_canaux = CANAUX_CHAT.len();
-                        let btn_gap = 4.0f32;
-                        let btn_h = 20.0f32;
-                        let btn_w =
-                            (w - 12.0 - btn_gap * (nb_canaux as f32 - 1.0)) / nb_canaux as f32;
-                        let by = y0 + etat.hauteur_barre() + 6.0;
-                        // Zone des messages.
-                        let msg_top = by + btn_h + 6.0;
-                        let msg_h = h - (msg_top - y0) - 36.0;
-                        m.ui_rect(
-                            x0 + 6.0,
-                            msg_top,
-                            w - 12.0,
-                            msg_h.max(20.0),
-                            [0.08, 0.08, 0.14, 0.9],
-                        );
-                        // Filtre les messages des canaux actifs, dans l'ordre chronologique.
-                        let mut visibles: Vec<&MessageChat> = chat_messages
-                            .iter()
-                            .filter(|msg| {
-                                CANAUX_CHAT
-                                    .iter()
-                                    .enumerate()
-                                    .any(|(i, c)| *c == msg.canal && chat_canaux_actifs[i])
-                            })
-                            .collect();
-                        visibles.sort_by_key(|m| m.seq);
-                        // Tri par seq (ordre chronologique) déjà garanti par l'insertion.
-                        let line_h = 14.0f32;
-                        let text_size = 11.0f32;
-                        // Largeur utile : marge gauche + place pour la barre de défilement.
-                        let max_w = (w - 24.0).max(10.0);
-                        // Calcule les lignes visuelles de chaque message, en
-                        // tenant compte des sauts de ligne explicites et en
-                        // adaptant le texte à la largeur de la fenêtre.
-                        let mut msgs_lines: Vec<([f32; 4], Vec<String>)> = Vec::new();
-                        for msg in &visibles {
-                            let col = msg.canal.couleur();
-                            let aff = if msg.expediteur.is_empty() {
-                                msg.texte.clone()
-                            } else {
-                                format!("{} : {}", msg.expediteur, msg.texte)
-                            };
-                            let mut lines: Vec<String> = Vec::new();
-                            for para in aff.split('\n') {
-                                if para.is_empty() {
-                                    lines.push(String::new());
-                                    continue;
-                                }
-                                let mut current = String::new();
-                                for word in para.split_whitespace() {
-                                    let candidate = if current.is_empty() {
-                                        word.to_string()
-                                    } else {
-                                        format!("{} {}", current, word)
-                                    };
-                                    if m.ui_text_largeur(&candidate, text_size) <= max_w {
-                                        current = candidate;
-                                    } else {
-                                        if !current.is_empty() {
-                                            lines.push(current.clone());
-                                        }
-                                        if m.ui_text_largeur(word, text_size) > max_w {
-                                            let mut chunk = String::new();
-                                            for ch in word.chars() {
-                                                let cand = format!("{}{}", chunk, ch);
-                                                if !chunk.is_empty()
-                                                    && m.ui_text_largeur(&cand, text_size) > max_w
-                                                {
-                                                    lines.push(chunk.clone());
-                                                    chunk.clear();
-                                                    chunk.push(ch);
-                                                } else {
-                                                    chunk = cand;
-                                                }
-                                            }
-                                            current = chunk;
-                                        } else {
-                                            current = word.to_string();
-                                        }
-                                    }
-                                }
-                                if !current.is_empty() {
-                                    lines.push(current);
-                                }
-                            }
-                            if lines.is_empty() {
-                                lines.push(String::new());
-                            }
-                            msgs_lines.push((col, lines));
+        let (
+            chat_messages,
+            chat_canaux_actifs,
+            chat_notif,
+            chat_texte_saisi,
+            chat_saisie_active,
+            chat_auto_scroll,
+        ) = donnees;
+        let (
+            chat_scroll,
+            chat_msg_top,
+            chat_msg_h,
+            chat_max_scroll,
+            chat_track_x,
+            chat_track_y,
+            chat_track_h,
+        ) = defilement;
+        let (x0, y0) = etat.position;
+        let w = etat.taille.0;
+        let h = etat.taille.1;
+        // Boutons cochables des canaux (en haut du module).
+        let nb_canaux = CANAUX_CHAT.len();
+        let btn_gap = 4.0f32;
+        let btn_h = 20.0f32;
+        let btn_w = (w - 12.0 - btn_gap * (nb_canaux as f32 - 1.0)) / nb_canaux as f32;
+        let by = y0 + etat.hauteur_barre() + 6.0;
+        // Zone des messages.
+        let msg_top = by + btn_h + 6.0;
+        let msg_h = h - (msg_top - y0) - 36.0;
+        m.ui_rect(
+            x0 + 6.0,
+            msg_top,
+            w - 12.0,
+            msg_h.max(20.0),
+            [0.08, 0.08, 0.14, 0.9],
+        );
+        // Filtre les messages des canaux actifs, dans l'ordre chronologique.
+        let mut visibles: Vec<&MessageChat> = chat_messages
+            .iter()
+            .filter(|msg| {
+                CANAUX_CHAT
+                    .iter()
+                    .enumerate()
+                    .any(|(i, c)| *c == msg.canal && chat_canaux_actifs[i])
+            })
+            .collect();
+        visibles.sort_by_key(|m| m.seq);
+        // Tri par seq (ordre chronologique) déjà garanti par l'insertion.
+        let line_h = 14.0f32;
+        let text_size = 11.0f32;
+        // Largeur utile : marge gauche + place pour la barre de défilement.
+        let max_w = (w - 24.0).max(10.0);
+        // Calcule les lignes visuelles de chaque message, en
+        // tenant compte des sauts de ligne explicites et en
+        // adaptant le texte à la largeur de la fenêtre.
+        let mut msgs_lines: Vec<([f32; 4], Vec<String>)> = Vec::new();
+        for msg in &visibles {
+            let col = msg.canal.couleur();
+            let aff = if msg.expediteur.is_empty() {
+                msg.texte.clone()
+            } else {
+                format!("{} : {}", msg.expediteur, msg.texte)
+            };
+            let mut lines: Vec<String> = Vec::new();
+            for para in aff.split('\n') {
+                if para.is_empty() {
+                    lines.push(String::new());
+                    continue;
+                }
+                let mut current = String::new();
+                for word in para.split_whitespace() {
+                    let candidate = if current.is_empty() {
+                        word.to_string()
+                    } else {
+                        format!("{} {}", current, word)
+                    };
+                    if m.ui_text_largeur(&candidate, text_size) <= max_w {
+                        current = candidate;
+                    } else {
+                        if !current.is_empty() {
+                            lines.push(current.clone());
                         }
-                        // Aplatit toutes les lignes visuelles (couleur par message).
-                        let mut all_lines: Vec<([f32; 4], String)> = Vec::new();
-                        for (col, lines) in &msgs_lines {
-                            for line in lines {
-                                all_lines.push((*col, line.clone()));
-                            }
-                        }
-                        let total_h = all_lines.len() as f32 * line_h;
-                        let visible_h = msg_h.max(20.0);
-                        // Auto-défilement vers le bas si activé.
-                        if chat_auto_scroll {
-                            *chat_scroll = (total_h - visible_h).max(0.0);
-                        }
-                        let max_scroll = (total_h - visible_h).max(0.0);
-                        // Ancrage en bas : si le contenu est plus court que la zone,
-                        // les lignes commencent par le bas et montent.
-                        let bottom_anchor = (visible_h - total_h).max(0.0);
-                        if *chat_scroll < 0.0 {
-                            *chat_scroll = 0.0;
-                        }
-                        if *chat_scroll > max_scroll {
-                            *chat_scroll = max_scroll;
-                        }
-                        // Métriques pour la molette et la barre.
-                        *chat_msg_top = msg_top;
-                        *chat_msg_h = visible_h;
-                        *chat_max_scroll = max_scroll;
-                        let track_x = x0 + w - 14.0;
-                        let track_y = msg_top;
-                        let track_h = visible_h;
-                        *chat_track_x = track_x;
-                        *chat_track_y = track_y;
-                        *chat_track_h = track_h;
-                        // Dessin des lignes visibles selon le défilement.
-                        // Le texte est découpé (scissor) à la zone grise des messages :
-                        // il ne déborde jamais et disparaît progressivement en défilant.
-                        let top = *chat_scroll;
-                        let bottom = top + visible_h;
-                        let mut i = (top / line_h).floor() as usize;
-                        let mut ly = msg_top + bottom_anchor + (i as f32 * line_h - top);
-                        m.ui_clip(x0 + 6.0, msg_top, w - 12.0, visible_h);
-                        while i < all_lines.len() && (i as f32 * line_h) < bottom {
-                            let (col, line) = &all_lines[i];
-                            if ly + line_h > msg_top && ly < msg_top + visible_h {
-                                m.ui_text(x0 + 8.0, ly, line, text_size, *col);
-                            }
-                            ly += line_h;
-                            i += 1;
-                        }
-                        m.ui_clip_retirer();
-                        // Barre de défilement si le contenu dépasse.
-                        if total_h > visible_h {
-                            m.ui_rect(track_x, track_y, 6.0, track_h, [0.15, 0.15, 0.22, 0.9]);
-                            let ratio = visible_h / total_h;
-                            let bar_h = (visible_h * ratio).max(20.0);
-                            let bar_y = track_y
-                                + if max_scroll > 0.0 {
-                                    (*chat_scroll / max_scroll) * (track_h - bar_h)
+                        if m.ui_text_largeur(word, text_size) > max_w {
+                            let mut chunk = String::new();
+                            for ch in word.chars() {
+                                let cand = format!("{}{}", chunk, ch);
+                                if !chunk.is_empty() && m.ui_text_largeur(&cand, text_size) > max_w
+                                {
+                                    lines.push(chunk.clone());
+                                    chunk.clear();
+                                    chunk.push(ch);
                                 } else {
-                                    0.0
-                                };
-                            m.ui_rect(track_x, bar_y, 6.0, bar_h, [0.45, 0.45, 0.6, 0.95]);
-                        }
-                        // Boutons cochables des canaux (dessinés après le texte
-                        // pour que l'interface recouvre progressivement le texte).
-                        {
-                            let mut bx = x0 + 6.0;
-                            for (i, canal) in CANAUX_CHAT.iter().enumerate() {
-                                let actif = chat_canaux_actifs[i];
-                                let (mx, my) = souris;
-                                let survole =
-                                    mx >= bx && mx <= bx + btn_w && my >= by && my <= by + btn_h;
-                                let bg = match (actif, survole) {
-                                    (true, true) => [0.28, 0.5, 0.8, 0.98],
-                                    (true, false) => [0.2, 0.4, 0.7, 0.95],
-                                    (false, true) => [0.26, 0.26, 0.34, 0.95],
-                                    (false, false) => [0.18, 0.18, 0.24, 0.9],
-                                };
-                                m.ui_rect(bx, by, btn_w, btn_h, bg);
-                                let tc = if actif {
-                                    [1.0, 1.0, 1.0, 1.0]
-                                } else {
-                                    [0.55, 0.55, 0.6, 1.0]
-                                };
-                                m.ui_text(bx + 4.0, by + 4.0, canal.nom(), 10.0, tc);
-                                let notif = chat_notif[i];
-                                if !actif && notif > 0 {
-                                    let badge = format!("{}", notif);
-                                    m.ui_rect(
-                                        bx + btn_w - 16.0,
-                                        by + 2.0,
-                                        14.0,
-                                        14.0,
-                                        [0.9, 0.2, 0.2, 0.95],
-                                    );
-                                    m.ui_text(
-                                        bx + btn_w - 14.0,
-                                        by + 4.0,
-                                        &badge,
-                                        9.0,
-                                        [1.0, 1.0, 1.0, 1.0],
-                                    );
+                                    chunk = cand;
                                 }
-                                bx += btn_w + btn_gap;
                             }
-                            // Infobulle au survol d'un bouton de canal.
-                            let (mx, my) = souris;
-                            let mut bx2 = x0 + 6.0;
-                            for canal in CANAUX_CHAT.iter() {
-                                if mx >= bx2 && mx <= bx2 + btn_w && my >= by && my <= by + btn_h {
-                                    Self::dessiner_infobulle_survol(
-                                        m,
-                                        mx,
-                                        my,
-                                        &format!("Canal {}", canal.nom()),
-                                    );
-                                }
-                                bx2 += btn_w + btn_gap;
-                            }
-                        }
-                        if visibles.is_empty() {
-                            m.ui_text(
-                                x0 + 6.0,
-                                msg_top + 6.0,
-                                "(aucun message)",
-                                12.0,
-                                [0.6, 0.6, 0.6, 1.0],
-                            );
-                        }
-                        let (mx, my) = souris;
-                        let survol_saisie = mx >= x0 + 6.0
-                            && mx <= x0 + w - 6.0
-                            && my >= y0 + h - 30.0
-                            && my <= y0 + h - 6.0;
-                        let fond_saisie = if chat_saisie_active {
-                            [0.05, 0.05, 0.12, 0.95]
-                        } else if survol_saisie {
-                            [0.18, 0.18, 0.34, 0.98]
+                            current = chunk;
                         } else {
-                            [0.12, 0.12, 0.22, 0.9]
-                        };
-                        if chat_saisie_active {
-                            m.ui_rect(
-                                x0 + 4.0,
-                                y0 + h - 32.0,
-                                w - 8.0,
-                                28.0,
-                                [0.18, 0.18, 0.34, 0.98],
-                            );
+                            current = word.to_string();
                         }
-                        m.ui_rect(x0 + 6.0, y0 + h - 30.0, w - 12.0, 24.0, fond_saisie);
-                        if chat_saisie_active {
-                            let aff = if curseur_visible {
-                                if chat_texte_saisi.is_empty() {
-                                    "|".to_string()
-                                } else {
-                                    format!("{}|", chat_texte_saisi)
-                                }
-                            } else {
-                                chat_texte_saisi.to_string()
-                            };
-                            m.ui_text(x0 + 10.0, y0 + h - 26.0, &aff, 11.0, [1.0, 1.0, 1.0, 1.0]);
-                        } else if chat_texte_saisi.is_empty() {
-                            m.ui_text(
-                                x0 + 10.0,
-                                y0 + h - 26.0,
-                                "Cliquez pour saisir...",
-                                11.0,
-                                [0.5, 0.5, 0.5, 1.0],
-                            );
-                        } else {
-                            m.ui_text(
-                                x0 + 10.0,
-                                y0 + h - 26.0,
-                                chat_texte_saisi,
-                                11.0,
-                                [0.9, 0.9, 0.9, 1.0],
-                            );
-                        }
-                        etat.enregistrer_min_contenu(220.0, 110.0);
+                    }
+                }
+                if !current.is_empty() {
+                    lines.push(current);
+                }
+            }
+            if lines.is_empty() {
+                lines.push(String::new());
+            }
+            msgs_lines.push((col, lines));
+        }
+        // Aplatit toutes les lignes visuelles (couleur par message).
+        let mut all_lines: Vec<([f32; 4], String)> = Vec::new();
+        for (col, lines) in &msgs_lines {
+            for line in lines {
+                all_lines.push((*col, line.clone()));
+            }
+        }
+        let total_h = all_lines.len() as f32 * line_h;
+        let visible_h = msg_h.max(20.0);
+        // Auto-défilement vers le bas si activé.
+        if chat_auto_scroll {
+            *chat_scroll = (total_h - visible_h).max(0.0);
+        }
+        let max_scroll = (total_h - visible_h).max(0.0);
+        // Ancrage en bas : si le contenu est plus court que la zone,
+        // les lignes commencent par le bas et montent.
+        let bottom_anchor = (visible_h - total_h).max(0.0);
+        if *chat_scroll < 0.0 {
+            *chat_scroll = 0.0;
+        }
+        if *chat_scroll > max_scroll {
+            *chat_scroll = max_scroll;
+        }
+        // Métriques pour la molette et la barre.
+        *chat_msg_top = msg_top;
+        *chat_msg_h = visible_h;
+        *chat_max_scroll = max_scroll;
+        let track_x = x0 + w - 14.0;
+        let track_y = msg_top;
+        let track_h = visible_h;
+        *chat_track_x = track_x;
+        *chat_track_y = track_y;
+        *chat_track_h = track_h;
+        // Dessin des lignes visibles selon le défilement.
+        // Le texte est découpé (scissor) à la zone grise des messages :
+        // il ne déborde jamais et disparaît progressivement en défilant.
+        let top = *chat_scroll;
+        let bottom = top + visible_h;
+        let mut i = (top / line_h).floor() as usize;
+        let mut ly = msg_top + bottom_anchor + (i as f32 * line_h - top);
+        m.ui_clip(x0 + 6.0, msg_top, w - 12.0, visible_h);
+        while i < all_lines.len() && (i as f32 * line_h) < bottom {
+            let (col, line) = &all_lines[i];
+            if ly + line_h > msg_top && ly < msg_top + visible_h {
+                m.ui_text(x0 + 8.0, ly, line, text_size, *col);
+            }
+            ly += line_h;
+            i += 1;
+        }
+        m.ui_clip_retirer();
+        // Barre de défilement si le contenu dépasse.
+        if total_h > visible_h {
+            m.ui_rect(track_x, track_y, 6.0, track_h, [0.15, 0.15, 0.22, 0.9]);
+            let ratio = visible_h / total_h;
+            let bar_h = (visible_h * ratio).max(20.0);
+            let bar_y = track_y
+                + if max_scroll > 0.0 {
+                    (*chat_scroll / max_scroll) * (track_h - bar_h)
+                } else {
+                    0.0
+                };
+            m.ui_rect(track_x, bar_y, 6.0, bar_h, [0.45, 0.45, 0.6, 0.95]);
+        }
+        // Boutons cochables des canaux (dessinés après le texte
+        // pour que l'interface recouvre progressivement le texte).
+        {
+            let mut bx = x0 + 6.0;
+            for (i, canal) in CANAUX_CHAT.iter().enumerate() {
+                let actif = chat_canaux_actifs[i];
+                let (mx, my) = souris;
+                let survole = mx >= bx && mx <= bx + btn_w && my >= by && my <= by + btn_h;
+                let bg = match (actif, survole) {
+                    (true, true) => [0.28, 0.5, 0.8, 0.98],
+                    (true, false) => [0.2, 0.4, 0.7, 0.95],
+                    (false, true) => [0.26, 0.26, 0.34, 0.95],
+                    (false, false) => [0.18, 0.18, 0.24, 0.9],
+                };
+                m.ui_rect(bx, by, btn_w, btn_h, bg);
+                let tc = if actif {
+                    [1.0, 1.0, 1.0, 1.0]
+                } else {
+                    [0.55, 0.55, 0.6, 1.0]
+                };
+                m.ui_text(bx + 4.0, by + 4.0, canal.nom(), 10.0, tc);
+                let notif = chat_notif[i];
+                if !actif && notif > 0 {
+                    let badge = format!("{}", notif);
+                    m.ui_rect(
+                        bx + btn_w - 16.0,
+                        by + 2.0,
+                        14.0,
+                        14.0,
+                        [0.9, 0.2, 0.2, 0.95],
+                    );
+                    m.ui_text(
+                        bx + btn_w - 14.0,
+                        by + 4.0,
+                        &badge,
+                        9.0,
+                        [1.0, 1.0, 1.0, 1.0],
+                    );
+                }
+                bx += btn_w + btn_gap;
+            }
+            // Infobulle au survol d'un bouton de canal.
+            let (mx, my) = souris;
+            let mut bx2 = x0 + 6.0;
+            for canal in CANAUX_CHAT.iter() {
+                if mx >= bx2 && mx <= bx2 + btn_w && my >= by && my <= by + btn_h {
+                    Self::dessiner_infobulle_survol(m, mx, my, &format!("Canal {}", canal.nom()));
+                }
+                bx2 += btn_w + btn_gap;
+            }
+        }
+        if visibles.is_empty() {
+            m.ui_text(
+                x0 + 6.0,
+                msg_top + 6.0,
+                "(aucun message)",
+                12.0,
+                [0.6, 0.6, 0.6, 1.0],
+            );
+        }
+        let (mx, my) = souris;
+        let survol_saisie =
+            mx >= x0 + 6.0 && mx <= x0 + w - 6.0 && my >= y0 + h - 30.0 && my <= y0 + h - 6.0;
+        let fond_saisie = if chat_saisie_active {
+            [0.05, 0.05, 0.12, 0.95]
+        } else if survol_saisie {
+            [0.18, 0.18, 0.34, 0.98]
+        } else {
+            [0.12, 0.12, 0.22, 0.9]
+        };
+        if chat_saisie_active {
+            m.ui_rect(
+                x0 + 4.0,
+                y0 + h - 32.0,
+                w - 8.0,
+                28.0,
+                [0.18, 0.18, 0.34, 0.98],
+            );
+        }
+        m.ui_rect(x0 + 6.0, y0 + h - 30.0, w - 12.0, 24.0, fond_saisie);
+        if chat_saisie_active {
+            let aff = if curseur_visible {
+                if chat_texte_saisi.is_empty() {
+                    "|".to_string()
+                } else {
+                    format!("{}|", chat_texte_saisi)
+                }
+            } else {
+                chat_texte_saisi.to_string()
+            };
+            m.ui_text(x0 + 10.0, y0 + h - 26.0, &aff, 11.0, [1.0, 1.0, 1.0, 1.0]);
+        } else if chat_texte_saisi.is_empty() {
+            m.ui_text(
+                x0 + 10.0,
+                y0 + h - 26.0,
+                "Cliquez pour saisir...",
+                11.0,
+                [0.5, 0.5, 0.5, 1.0],
+            );
+        } else {
+            m.ui_text(
+                x0 + 10.0,
+                y0 + h - 26.0,
+                chat_texte_saisi,
+                11.0,
+                [0.9, 0.9, 0.9, 1.0],
+            );
+        }
+        etat.enregistrer_min_contenu(220.0, 110.0);
     }
 
     /// Module Barre de sorts/objets : rendu dedie.
@@ -1521,83 +1524,81 @@ impl App {
     ) {
         let (barre_sorts, barre_sorts2, barre_sorts3) = barres;
         let (heros, partie, drag_sort, sort_survole) = contexte;
-                        let (x0, y0) = etat.position;
-                        let cell = 30.0;
-                        let gap = 4.0;
-                        let (mx, my) = souris;
-                        for row in 0..3usize {
-                            for i in 0..12usize {
-                                let arr = match row {
-                                    0 => &barre_sorts,
-                                    1 => &barre_sorts2,
-                                    _ => &barre_sorts3,
-                                };
-                                let cx = x0 + 6.0 + i as f32 * (cell + gap);
-                                let cy =
-                                    y0 + etat.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
-                                let nom = arr[i].clone();
-                                let _idx_cell = row * 12 + i;
-                                let survole = mx >= cx
-                                    && mx <= cx + cell
-                                    && my >= cy
-                                    && my <= cy + cell
-                                    && drag_sort.is_none();
-                                let bg = if let Some(s) = &nom {
-                                    let lancable = partie
-                                        .sorts
-                                        .iter()
-                                        .find(|x| x.nom == *s)
-                                        .map(|so| partie.sort_lancable(so))
-                                        .unwrap_or(false);
-                                    if survole {
-                                        if lancable {
-                                            [0.30, 0.30, 0.55, 0.95]
-                                        } else {
-                                            [0.18, 0.18, 0.30, 0.95]
-                                        }
-                                    } else if lancable {
-                                        [0.12, 0.12, 0.22, 0.9]
-                                    } else {
-                                        [0.06, 0.06, 0.10, 0.9]
-                                    }
-                                } else if survole {
-                                    [0.12, 0.12, 0.22, 0.95]
-                                } else {
-                                    [0.04, 0.04, 0.08, 0.9]
-                                };
-                                m.ui_rect(cx, cy, cell, cell, bg);
-                                let label = format!("{}.{}", row + 1, i + 1);
-                                m.ui_text(cx + 2.0, cy + 2.0, &label, 9.0, [1.0, 0.84, 0.0, 1.0]);
-                            }
+        let (x0, y0) = etat.position;
+        let cell = 30.0;
+        let gap = 4.0;
+        let (mx, my) = souris;
+        for row in 0..3usize {
+            for i in 0..12usize {
+                let arr = match row {
+                    0 => &barre_sorts,
+                    1 => &barre_sorts2,
+                    _ => &barre_sorts3,
+                };
+                let cx = x0 + 6.0 + i as f32 * (cell + gap);
+                let cy = y0 + etat.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
+                let nom = arr[i].clone();
+                let _idx_cell = row * 12 + i;
+                let survole = mx >= cx
+                    && mx <= cx + cell
+                    && my >= cy
+                    && my <= cy + cell
+                    && drag_sort.is_none();
+                let bg = if let Some(s) = &nom {
+                    let lancable = partie
+                        .sorts
+                        .iter()
+                        .find(|x| x.nom == *s)
+                        .map(|so| partie.sort_lancable(so))
+                        .unwrap_or(false);
+                    if survole {
+                        if lancable {
+                            [0.30, 0.30, 0.55, 0.95]
+                        } else {
+                            [0.18, 0.18, 0.30, 0.95]
                         }
-                        if heros.sorts.is_empty() {
-                            m.ui_text(
-                                x0 + 6.0,
-                                y0 + etat.hauteur_barre() + 42.0,
-                                "(aucun sort)",
-                                12.0,
-                                [0.6, 0.6, 0.6, 1.0],
-                            );
-                        }
-                        // L'infobulle ne fait pas partie du contenu du module.
-                        m.ui_mesure_pause();
-                        if let Some(idx) = sort_survole.filter(|_| drag_sort.is_none()) {
-                            let (row, i) = (idx / 12, idx % 12);
-                            let arr = match row {
-                                0 => &barre_sorts,
-                                1 => &barre_sorts2,
-                                _ => &barre_sorts3,
-                            };
-                            if let Some(nom) = &arr[i]
-                                && let Some(so) = Self::sort_par_nom(&partie.sorts, nom)
-                            {
-                                let cx = x0 + 8.0 + i as f32 * (cell + gap);
-                                let cy =
-                                    y0 + etat.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
-                                Self::dessiner_infobulle_sort(m, cx, cy, cell, &so.infobulle());
-                            }
-                        }
-                        m.ui_mesure_reprendre();
+                    } else if lancable {
+                        [0.12, 0.12, 0.22, 0.9]
+                    } else {
+                        [0.06, 0.06, 0.10, 0.9]
+                    }
+                } else if survole {
+                    [0.12, 0.12, 0.22, 0.95]
+                } else {
+                    [0.04, 0.04, 0.08, 0.9]
+                };
+                m.ui_rect(cx, cy, cell, cell, bg);
+                let label = format!("{}.{}", row + 1, i + 1);
+                m.ui_text(cx + 2.0, cy + 2.0, &label, 9.0, [1.0, 0.84, 0.0, 1.0]);
+            }
+        }
+        if heros.sorts.is_empty() {
+            m.ui_text(
+                x0 + 6.0,
+                y0 + etat.hauteur_barre() + 42.0,
+                "(aucun sort)",
+                12.0,
+                [0.6, 0.6, 0.6, 1.0],
+            );
+        }
+        // L'infobulle ne fait pas partie du contenu du module.
+        m.ui_mesure_pause();
+        if let Some(idx) = sort_survole.filter(|_| drag_sort.is_none()) {
+            let (row, i) = (idx / 12, idx % 12);
+            let arr = match row {
+                0 => &barre_sorts,
+                1 => &barre_sorts2,
+                _ => &barre_sorts3,
+            };
+            if let Some(nom) = &arr[i]
+                && let Some(so) = Self::sort_par_nom(&partie.sorts, nom)
+            {
+                let cx = x0 + 8.0 + i as f32 * (cell + gap);
+                let cy = y0 + etat.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
+                Self::dessiner_infobulle_sort(m, cx, cy, cell, &so.infobulle());
+            }
+        }
+        m.ui_mesure_reprendre();
     }
 
     pub fn dessiner_module_micro_menu(m: &mut Moteur3D, etat: &ModuleHud, mouse_pos: (f32, f32)) {
@@ -1635,7 +1636,11 @@ impl App {
         );
     }
 
-    pub fn dessiner_module_mini_carte(m: &mut Moteur3D, etat: &mut ModuleHud, pos_joueur: &Position) {
+    pub fn dessiner_module_mini_carte(
+        m: &mut Moteur3D,
+        etat: &mut ModuleHud,
+        pos_joueur: &Position,
+    ) {
         let (x0, y0) = etat.position;
         m.ui_text(
             x0 + 8.0,
@@ -1775,120 +1780,105 @@ impl App {
         } else {
             (stats.pv_max, stats.pv_max, stats.pa, stats.pm, stats.po)
         };
-        App::dessiner_module_vie(
-            m,
-            etat,
-            (pv, pv_max),
-            (pa, pm, po, stats.pi),
-            mouse_pos,
-        );
+        App::dessiner_module_vie(m, etat, (pv, pv_max), (pa, pm, po, stats.pi), mouse_pos);
         let e = etat.taille_badges / 100.0;
-        etat.enregistrer_min_contenu(
-            (99.0 * e + 4.0).max(10.0),
-            (84.0 * e + 4.0).max(10.0),
-        );
+        etat.enregistrer_min_contenu((99.0 * e + 4.0).max(10.0), (84.0 * e + 4.0).max(10.0));
     }
 
-    pub fn dessiner_module_ordre_combattants(
-        m: &mut Moteur3D,
-        etat: &ModuleHud,
-        partie: &Partie,
-    ) {
-                        let (x0, y0) = etat.position;
-                        let tour = partie.etat.num_tour;
-                        // La barre de titre est verticale à gauche : le contenu
-                        // commence à droite de cette barre.
-                        let barre_gauche = etat.largeur_barre_gauche();
-                        let box_size = 55.0f32;
-                        let gap = 8.0f32;
-                        // Même marge de 6 px en haut que sur les autres côtés.
-                        // Le décalage de 7 px du combattant actif est un effet de
-                        // style : il ne compte pas dans la taille minimale et peut
-                        // déborder du cadre.
-                        let base_y = y0 + 6.0;
-                        m.ui_mesure_plancher_haut(base_y);
-                        // Zone rectangle 20 x 55 entre la barre de titre et les
-                        // combattants : petits pictogrammes avec numéros.
-                        let rx = x0 + barre_gauche + 6.0;
-                        m.ui_rect(rx, base_y, 20.0, box_size, [0.12, 0.12, 0.2, 0.95]);
-                        // Pictogramme sablier (numéro de tour).
-                        let or = [1.0, 0.8, 0.3, 1.0];
-                        m.ui_polygone(
-                            &[
-                                (rx + 4.0, base_y + 5.0),
-                                (rx + 16.0, base_y + 5.0),
-                                (rx + 10.0, base_y + 14.0),
-                            ],
-                            or,
-                        );
-                        m.ui_polygone(
-                            &[
-                                (rx + 4.0, base_y + 23.0),
-                                (rx + 16.0, base_y + 23.0),
-                                (rx + 10.0, base_y + 14.0),
-                            ],
-                            or,
-                        );
-                        let num = tour.to_string();
-                        let num_w = m.ui_text_largeur(&num, 14.0);
-                        m.ui_text(
-                            rx + (20.0 - num_w) / 2.0,
-                            base_y + 31.0,
-                            &num,
-                            14.0,
-                            [1.0, 1.0, 1.0, 1.0],
-                        );
-                        let x = rx + 20.0 + 6.0;
-                        let joueur_actif = partie.etat.est_tour_joueur();
-                        let monstre_actif = partie.placement_termine && !joueur_actif;
-                        // Encadré du héros (allié : bleu).
-                        let hero_y = if joueur_actif && partie.placement_termine {
-                            base_y - 7.0
-                        } else {
-                            base_y
-                        };
-                        m.ui_rect(x, hero_y, box_size, box_size, [0.2, 0.4, 0.7, 0.95]);
-                        // Barre de vie du héros (6 px, pleine hauteur, se vide par le haut).
-                        let ratio_h = if partie.pv_heros_max > 0 {
-                            (partie.pv_heros as f32 / partie.pv_heros_max as f32)
-                                .clamp(0.0, 1.0)
-                        } else {
-                            1.0
-                        };
-                        m.ui_rect(x, hero_y, 6.0, box_size, [0.15, 0.15, 0.2, 0.9]);
-                        let fill_h = box_size * ratio_h;
-                        m.ui_rect(
-                            x,
-                            hero_y + (box_size - fill_h),
-                            6.0,
-                            fill_h,
-                            [0.2, 0.8, 0.3, 0.95],
-                        );
-                        // Encadré du monstre (ennemi : rouge).
-                        let monstre_x = x + box_size + gap;
-                        let monstre_y = if monstre_actif { base_y - 7.0 } else { base_y };
-                        m.ui_rect(
-                            monstre_x,
-                            monstre_y,
-                            box_size,
-                            box_size,
-                            [0.7, 0.2, 0.2, 0.95],
-                        );
-                        let ratio_m = if partie.pv_monstre_max > 0 {
-                            (partie.pv_monstre as f32 / partie.pv_monstre_max as f32)
-                                .clamp(0.0, 1.0)
-                        } else {
-                            1.0
-                        };
-                        m.ui_rect(monstre_x, monstre_y, 6.0, box_size, [0.15, 0.15, 0.2, 0.9]);
-                        let fill_m = box_size * ratio_m;
-                        m.ui_rect(
-                            monstre_x,
-                            monstre_y + (box_size - fill_m),
-                            6.0,
-                            fill_m,
-                            [0.2, 0.8, 0.3, 0.95],
-                        );
+    pub fn dessiner_module_ordre_combattants(m: &mut Moteur3D, etat: &ModuleHud, partie: &Partie) {
+        let (x0, y0) = etat.position;
+        let tour = partie.etat.num_tour;
+        // La barre de titre est verticale à gauche : le contenu
+        // commence à droite de cette barre.
+        let barre_gauche = etat.largeur_barre_gauche();
+        let box_size = 55.0f32;
+        let gap = 8.0f32;
+        // Même marge de 6 px en haut que sur les autres côtés.
+        // Le décalage de 7 px du combattant actif est un effet de
+        // style : il ne compte pas dans la taille minimale et peut
+        // déborder du cadre.
+        let base_y = y0 + 6.0;
+        m.ui_mesure_plancher_haut(base_y);
+        // Zone rectangle 20 x 55 entre la barre de titre et les
+        // combattants : petits pictogrammes avec numéros.
+        let rx = x0 + barre_gauche + 6.0;
+        m.ui_rect(rx, base_y, 20.0, box_size, [0.12, 0.12, 0.2, 0.95]);
+        // Pictogramme sablier (numéro de tour).
+        let or = [1.0, 0.8, 0.3, 1.0];
+        m.ui_polygone(
+            &[
+                (rx + 4.0, base_y + 5.0),
+                (rx + 16.0, base_y + 5.0),
+                (rx + 10.0, base_y + 14.0),
+            ],
+            or,
+        );
+        m.ui_polygone(
+            &[
+                (rx + 4.0, base_y + 23.0),
+                (rx + 16.0, base_y + 23.0),
+                (rx + 10.0, base_y + 14.0),
+            ],
+            or,
+        );
+        let num = tour.to_string();
+        let num_w = m.ui_text_largeur(&num, 14.0);
+        m.ui_text(
+            rx + (20.0 - num_w) / 2.0,
+            base_y + 31.0,
+            &num,
+            14.0,
+            [1.0, 1.0, 1.0, 1.0],
+        );
+        let x = rx + 20.0 + 6.0;
+        let joueur_actif = partie.etat.est_tour_joueur();
+        let monstre_actif = partie.placement_termine && !joueur_actif;
+        // Encadré du héros (allié : bleu).
+        let hero_y = if joueur_actif && partie.placement_termine {
+            base_y - 7.0
+        } else {
+            base_y
+        };
+        m.ui_rect(x, hero_y, box_size, box_size, [0.2, 0.4, 0.7, 0.95]);
+        // Barre de vie du héros (6 px, pleine hauteur, se vide par le haut).
+        let ratio_h = if partie.pv_heros_max > 0 {
+            (partie.pv_heros as f32 / partie.pv_heros_max as f32).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        m.ui_rect(x, hero_y, 6.0, box_size, [0.15, 0.15, 0.2, 0.9]);
+        let fill_h = box_size * ratio_h;
+        m.ui_rect(
+            x,
+            hero_y + (box_size - fill_h),
+            6.0,
+            fill_h,
+            [0.2, 0.8, 0.3, 0.95],
+        );
+        // Encadré du monstre (ennemi : rouge).
+        let monstre_x = x + box_size + gap;
+        let monstre_y = if monstre_actif { base_y - 7.0 } else { base_y };
+        m.ui_rect(
+            monstre_x,
+            monstre_y,
+            box_size,
+            box_size,
+            [0.7, 0.2, 0.2, 0.95],
+        );
+        let ratio_m = if partie.pv_monstre_max > 0 {
+            (partie.pv_monstre as f32 / partie.pv_monstre_max as f32).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        m.ui_rect(monstre_x, monstre_y, 6.0, box_size, [0.15, 0.15, 0.2, 0.9]);
+        let fill_m = box_size * ratio_m;
+        m.ui_rect(
+            monstre_x,
+            monstre_y + (box_size - fill_m),
+            6.0,
+            fill_m,
+            [0.2, 0.8, 0.3, 0.95],
+        );
     }
 
     pub fn dessiner_module_fin_de_tour(
@@ -1897,59 +1887,86 @@ impl App {
         partie: &Partie,
         mouse_pos: (f32, f32),
     ) {
-                        let (x0, y0) = etat.position;
-                        let w = etat.taille.0;
-                        let label = if partie.placement_termine {
-                            "Fin de tour"
-                        } else {
-                            "Prêt"
-                        };
-                        let bx = x0 + 12.0;
-                        let by = y0 + etat.hauteur_barre() + 12.0;
-                        let bw = (w - 24.0).max(40.0);
-                        let bh = 32.0;
-                        let (mx, my) = mouse_pos;
-                        let survol = mx >= bx && mx <= bx + bw && my >= by && my <= by + bh;
-                        let est_son_tour = !partie.combat_termine
-                            && (if partie.placement_termine {
-                                partie.etat.est_tour_joueur()
-                            } else {
-                                true
-                            });
-                        let couleur_fond = if !est_son_tour {
-                            [0.35, 0.35, 0.35, 0.95]
-                        } else if survol {
-                            [0.32, 0.62, 0.38, 0.95]
-                        } else {
-                            [0.2, 0.45, 0.25, 0.95]
-                        };
-                        m.ui_rect(bx, by, bw, bh, couleur_fond);
-                        let tw = m.ui_text_largeur(label, 14.0);
-                        let tx = bx + (bw - tw) / 2.0;
-                        let ty = by + m.ui_decalage_vertical(14.0, bh);
-                        m.ui_text(tx, ty, label, 14.0, [1.0, 1.0, 1.0, 1.0]);
-                        etat.enregistrer_min_contenu(90.0, 56.0);
+        let (x0, y0) = etat.position;
+        let w = etat.taille.0;
+        let label = if partie.placement_termine {
+            "Fin de tour"
+        } else {
+            "Prêt"
+        };
+        let bx = x0 + 12.0;
+        let by = y0 + etat.hauteur_barre() + 12.0;
+        let bw = (w - 24.0).max(40.0);
+        let bh = 32.0;
+        let (mx, my) = mouse_pos;
+        let survol = mx >= bx && mx <= bx + bw && my >= by && my <= by + bh;
+        let est_son_tour = !partie.combat_termine
+            && (if partie.placement_termine {
+                partie.etat.est_tour_joueur()
+            } else {
+                true
+            });
+        let couleur_fond = if !est_son_tour {
+            [0.35, 0.35, 0.35, 0.95]
+        } else if survol {
+            [0.32, 0.62, 0.38, 0.95]
+        } else {
+            [0.2, 0.45, 0.25, 0.95]
+        };
+        m.ui_rect(bx, by, bw, bh, couleur_fond);
+        let tw = m.ui_text_largeur(label, 14.0);
+        let tx = bx + (bw - tw) / 2.0;
+        let ty = by + m.ui_decalage_vertical(14.0, bh);
+        m.ui_text(tx, ty, label, 14.0, [1.0, 1.0, 1.0, 1.0]);
+        // Petits boutons carrés sous le bouton principal.
+        let cell = 20.0f32;
+        let gap = 4.0f32;
+        let nbtn = 6usize;
+        let row_w = nbtn as f32 * cell + (nbtn - 1) as f32 * gap;
+        let start_x = bx + (bw - row_w) / 2.0;
+        let row_y = by + bh + 8.0;
+        let symboles = ["X", "P", "P+", "S", "B", "G"];
+        for (i, sym) in symboles.iter().enumerate() {
+            let cx = start_x + i as f32 * (cell + gap);
+            let cy = row_y;
+            let survol = mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell;
+            let fond = if survol {
+                [0.32, 0.38, 0.58, 0.95]
+            } else {
+                [0.18, 0.2, 0.3, 0.95]
+            };
+            m.ui_rect(cx, cy, cell, cell, fond);
+            let tws = m.ui_text_largeur(sym, 11.0);
+            m.ui_text(
+                cx + (cell - tws) / 2.0,
+                cy + m.ui_decalage_vertical(11.0, cell),
+                sym,
+                11.0,
+                [1.0, 1.0, 1.0, 1.0],
+            );
+        }
+        etat.enregistrer_min_contenu(164.0, 84.0);
     }
 
     pub fn dessiner_module_panneau_generique(m: &mut Moteur3D, etat: &ModuleHud) {
-                        let (x0, y0) = etat.position;
-                        let (titre, ligne) = match etat.module {
-                            Module::Quetes => ("Quêtes en cours", "(aucune quête pour le moment)"),
-                            Module::Metiers => ("Métiers", "(aucun métier appris)"),
-                            Module::Succes => ("Succès", "(aucun succès débloqué)"),
-                            Module::Encyclopedie => ("Encyclopédie", "(contenu à venir)"),
-                            Module::Contacts => ("Contacts", "(aucun contact)"),
-                            Module::Guilde => ("Guilde", "(aucune guilde)"),
-                            Module::Boutique => ("Boutique", "(bientôt disponible)"),
-                            _ => ("Cosmétiques", "(bientôt disponible)"),
-                        };
-                        m.ui_text(
-                            x0 + 24.0,
-                            y0 + etat.hauteur_barre() + 12.0,
-                            titre,
-                            18.0,
-                            [1.0, 0.84, 0.0, 1.0],
-                        );
-                        m.ui_text(x0 + 24.0, y0 + 70.0, ligne, 14.0, [0.6, 0.6, 0.6, 1.0]);
+        let (x0, y0) = etat.position;
+        let (titre, ligne) = match etat.module {
+            Module::Quetes => ("Quêtes en cours", "(aucune quête pour le moment)"),
+            Module::Metiers => ("Métiers", "(aucun métier appris)"),
+            Module::Succes => ("Succès", "(aucun succès débloqué)"),
+            Module::Encyclopedie => ("Encyclopédie", "(contenu à venir)"),
+            Module::Contacts => ("Contacts", "(aucun contact)"),
+            Module::Guilde => ("Guilde", "(aucune guilde)"),
+            Module::Boutique => ("Boutique", "(bientôt disponible)"),
+            _ => ("Cosmétiques", "(bientôt disponible)"),
+        };
+        m.ui_text(
+            x0 + 24.0,
+            y0 + etat.hauteur_barre() + 12.0,
+            titre,
+            18.0,
+            [1.0, 0.84, 0.0, 1.0],
+        );
+        m.ui_text(x0 + 24.0, y0 + 70.0, ligne, 14.0, [0.6, 0.6, 0.6, 1.0]);
     }
 }

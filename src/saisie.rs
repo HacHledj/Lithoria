@@ -92,6 +92,10 @@ impl App {
                 return;
             }
         }
+        // Le zoom à la molette est ignoré si un modificateur est maintenu.
+        if self.ctrl_down || self.shift_down || self.alt_down {
+            return;
+        }
         self.zoomer_camera(dy);
         if let Some(m) = self.moteur.as_mut() {
             let px = self.hero_visuel.0;
@@ -828,6 +832,75 @@ impl App {
                         }
                         cy += 6.0;
                     }
+                    if ouvert && self.options_onglet == 1 && *c == "Divers" {
+                        // Champ Zoom avant.
+                        {
+                            let fx = px + 200.0;
+                            let fy = cy;
+                            let fw = pw - 272.0;
+                            let fh = 24.0;
+                            if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
+                                self.options_raccourci_actif = Some(40);
+                                self.options_texte_raccourci =
+                                    self.options_raccourci_zoom_avant.clone();
+                                self.options_raccourci_nouveau = true;
+                                return true;
+                            }
+                            let b1x = px + pw - 68.0;
+                            let b2x = px + pw - 40.0;
+                            if mx >= b1x && mx <= b1x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                self.options_raccourci_zoom_avant = self.raccourci_par_defaut(40);
+                                self.sauvegarder_raccourcis();
+                                self.options_raccourci_actif = None;
+                                self.options_texte_raccourci.clear();
+                                self.options_raccourci_nouveau = false;
+                                return true;
+                            }
+                            if mx >= b2x && mx <= b2x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                self.options_raccourci_zoom_avant.clear();
+                                self.sauvegarder_raccourcis();
+                                self.options_raccourci_actif = None;
+                                self.options_texte_raccourci.clear();
+                                self.options_raccourci_nouveau = false;
+                                return true;
+                            }
+                            cy += 28.0;
+                        }
+                        // Champ Zoom arrière.
+                        {
+                            let fx = px + 200.0;
+                            let fy = cy;
+                            let fw = pw - 272.0;
+                            let fh = 24.0;
+                            if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
+                                self.options_raccourci_actif = Some(41);
+                                self.options_texte_raccourci =
+                                    self.options_raccourci_zoom_arriere.clone();
+                                self.options_raccourci_nouveau = true;
+                                return true;
+                            }
+                            let b1x = px + pw - 68.0;
+                            let b2x = px + pw - 40.0;
+                            if mx >= b1x && mx <= b1x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                self.options_raccourci_zoom_arriere = self.raccourci_par_defaut(41);
+                                self.sauvegarder_raccourcis();
+                                self.options_raccourci_actif = None;
+                                self.options_texte_raccourci.clear();
+                                self.options_raccourci_nouveau = false;
+                                return true;
+                            }
+                            if mx >= b2x && mx <= b2x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                self.options_raccourci_zoom_arriere.clear();
+                                self.sauvegarder_raccourcis();
+                                self.options_raccourci_actif = None;
+                                self.options_texte_raccourci.clear();
+                                self.options_raccourci_nouveau = false;
+                                return true;
+                            }
+                            cy += 28.0;
+                        }
+                        cy += 6.0;
+                    }
                     if ouvert && self.options_onglet == 1 && *c == "Barre de raccourcis rapide" {
                         for i in 0..12usize {
                             let fx = px + 200.0;
@@ -1193,6 +1266,23 @@ impl App {
                     }
                     self.mettre_a_jour_titre();
                     return true;
+                }
+                // Petits boutons carrés sous le bouton principal (abandon, ping, ...).
+                {
+                    let cell = 20.0f32;
+                    let gap = 4.0f32;
+                    let nbtn = 6usize;
+                    let row_w = nbtn as f32 * cell + (nbtn - 1) as f32 * gap;
+                    let start_x = bx + (bw - row_w) / 2.0;
+                    let row_y = by + bh + 8.0;
+                    for i in 0..nbtn {
+                        let cx = start_x + i as f32 * (cell + gap);
+                        let cy = row_y;
+                        if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
+                            self.mettre_a_jour_titre();
+                            return true;
+                        }
+                    }
                 }
             }
 
@@ -1717,6 +1807,17 @@ impl App {
         code: winit::keyboard::KeyCode,
         text: Option<winit::keyboard::SmolStr>,
     ) -> bool {
+        // Raccourci Entrée : focus l'input du chat s'il n'est pas actif.
+        if code == KeyCode::Enter
+            && !self.chat_saisie_active
+            && !self.options_ouvert
+            && !self.menu_principal_ouvert
+            && self.modules.get(Module::Chat).visible
+        {
+            self.chat_saisie_active = true;
+            self.mettre_a_jour_titre();
+            return true;
+        }
         if self.chat_saisie_active
             && !self.options_ouvert
             && !self.menu_principal_ouvert
@@ -1759,9 +1860,9 @@ impl App {
                             self.chat_notif[i] += 1;
                         }
                     }
+                    self.chat_texte_saisi.clear();
                 }
-                self.chat_texte_saisi.clear();
-                self.chat_saisie_active = false;
+                // Le focus est conservé après l'envoi ; l'envoi est bloqué si le message est vide.
                 self.mettre_a_jour_titre();
                 return true;
             }
@@ -1999,6 +2100,34 @@ impl App {
         code: winit::keyboard::KeyCode,
         text: Option<winit::keyboard::SmolStr>,
     ) {
+        // Raccourcis de zoom (clavier).
+        let modif = self.ctrl_down || self.shift_down || self.alt_down;
+        if !modif {
+            if self.est_raccourci_cfg(code, text.as_deref(), &self.options_raccourci_zoom_avant) {
+                self.zoomer_camera(-120.0);
+                if let Some(m) = self.moteur.as_mut() {
+                    let px = self.hero_visuel.0;
+                    let pz = (self.carte.hauteur as f32 - 1.0) - self.hero_visuel.1;
+                    m.camera.target = Vec3::new(px, 0.0, pz);
+                    let d = 8.0 * self.zoom_camera;
+                    m.camera.position = Vec3::new(px, d, pz + d);
+                }
+                self.mettre_a_jour_titre();
+                return;
+            }
+            if self.est_raccourci_cfg(code, text.as_deref(), &self.options_raccourci_zoom_arriere) {
+                self.zoomer_camera(120.0);
+                if let Some(m) = self.moteur.as_mut() {
+                    let px = self.hero_visuel.0;
+                    let pz = (self.carte.hauteur as f32 - 1.0) - self.hero_visuel.1;
+                    m.camera.target = Vec3::new(px, 0.0, pz);
+                    let d = 8.0 * self.zoom_camera;
+                    m.camera.position = Vec3::new(px, d, pz + d);
+                }
+                self.mettre_a_jour_titre();
+                return;
+            }
+        }
         let panneau_ouvert = self.panneau_ouvert();
         // Raccourci « Fin de tour » : pendant la phase de placement, valide
         // le placement (bouton « Prêt ») ; sinon passe le tour.
@@ -2266,31 +2395,6 @@ impl App {
                             .caracteristiques
                             .get(self.partie.sort.caracteristique);
                         self.sort_selectionne = true;
-                    }
-                    self.mettre_a_jour_titre();
-                    return;
-                }
-                let delta = match code {
-                    KeyCode::ArrowUp => Some((0, -1)),
-                    KeyCode::ArrowDown => Some((0, 1)),
-                    KeyCode::ArrowLeft => Some((-1, 0)),
-                    KeyCode::ArrowRight => Some((1, 0)),
-                    _ => None,
-                };
-                if let Some((dx, dy)) = delta {
-                    if self.partie.etat.est_tour_joueur() && !self.sort_selectionne {
-                        if self.anim_en_cours {
-                            self.anim_en_cours = false;
-                            self.progression_anim = 0.0;
-                            self.chemin_anim.clear();
-                            self.hero_visuel = (
-                                self.partie.pos_heros.x as f32,
-                                self.partie.pos_heros.y as f32,
-                            );
-                        }
-                        let depuis = self.partie.pos_heros;
-                        let vers = Position::nouveau(depuis.x + dx, depuis.y + dy);
-                        self.partie.avancer_sur(&self.carte, &depuis, &vers);
                     }
                     self.mettre_a_jour_titre();
                     return;

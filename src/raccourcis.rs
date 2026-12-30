@@ -82,6 +82,8 @@ impl App {
         vals.push(self.options_raccourci_fin_de_tour.clone());
         vals.push(self.options_raccourci_fiche_carac.clone());
         vals.push(self.options_raccourci_ouvrir_inventaire.clone());
+        vals.push(self.options_raccourci_zoom_avant.clone());
+        vals.push(self.options_raccourci_zoom_arriere.clone());
         if let Ok(contenu) = serde_json::to_string_pretty(&vals) {
             let _ = std::fs::write("raccourcis.json", contenu);
         }
@@ -94,6 +96,8 @@ impl App {
             13 => "Espace".to_string(),
             14 => "C".to_string(),
             15 => "I".to_string(),
+            40 => "+".to_string(),
+            41 => "-".to_string(),
             x if x < 12 => {
                 let n = x + 1;
                 if n <= 9 {
@@ -136,6 +140,10 @@ impl App {
                 self.options_raccourci_fiche_carac = val;
             } else if i == 15 {
                 self.options_raccourci_ouvrir_inventaire = val;
+            } else if i == 40 {
+                self.options_raccourci_zoom_avant = val;
+            } else if i == 41 {
+                self.options_raccourci_zoom_arriere = val;
             }
             self.sauvegarder_raccourcis();
         }

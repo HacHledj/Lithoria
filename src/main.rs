@@ -251,6 +251,8 @@ struct App {
     options_raccourci_fin_de_tour: String,
     options_raccourci_fiche_carac: String,
     options_raccourci_ouvrir_inventaire: String,
+    options_raccourci_zoom_avant: String,
+    options_raccourci_zoom_arriere: String,
     // Index de l'emplacement en cours d'édition (fenêtre Options).
     options_raccourci_actif: Option<usize>,
     // Texte en cours de saisie pour l'emplacement actif.
@@ -862,6 +864,8 @@ fn main() {
     let mut options_raccourci_fin_de_tour: String = "Espace".to_string();
     let mut options_raccourci_fiche_carac: String = "C".to_string();
     let mut options_raccourci_ouvrir_inventaire: String = "I".to_string();
+    let mut options_raccourci_zoom_avant: String = "+".to_string();
+    let mut options_raccourci_zoom_arriere: String = "-".to_string();
     if let Ok(contenu) = std::fs::read_to_string("raccourcis.json")
         && let Ok(vals) = serde_json::from_str::<Vec<String>>(&contenu)
     {
@@ -895,6 +899,16 @@ fn main() {
                 && !v.trim().is_empty()
             {
                 options_raccourci_ouvrir_inventaire = v.clone();
+            }
+            if let Some(v) = vals.get(40)
+                && !v.trim().is_empty()
+            {
+                options_raccourci_zoom_avant = v.clone();
+            }
+            if let Some(v) = vals.get(41)
+                && !v.trim().is_empty()
+            {
+                options_raccourci_zoom_arriere = v.clone();
             }
         } else if vals.len() >= 28 {
             // Format 12 + 12 + 4.
@@ -1120,6 +1134,8 @@ fn main() {
         options_raccourci_fin_de_tour,
         options_raccourci_fiche_carac,
         options_raccourci_ouvrir_inventaire,
+        options_raccourci_zoom_avant,
+        options_raccourci_zoom_arriere,
         barre_sorts,
         barre_sorts2,
         barre_sorts3,

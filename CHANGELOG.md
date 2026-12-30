@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.133] - 2026-12-30
+
+### Fixed
+
+- Combat : les flèches ne déplacent plus le personnage (déplacement uniquement au clic).
+- Zoom à la molette ignoré si Ctrl, Maj ou Alt est maintenu.
+- Surbrillance des boutons en arrière-plan désactivée quand une fenêtre ou un module est au premier plan.
+- Barre de défilement : (déjà corrigé) clic page / glissement sans saut.
+
+### Added
+
+- Entrée focus l'input du chat s'il n'est pas actif ; envoi conservé et focus conservé après envoi ; envoi bloqué si message vide.
+- Module Fin de tour : 6 petits boutons carrés 20x20 (abandon, ping, ping permanent, spectateur, blocage, accès groupe).
+- Options : raccourcis de zoom avant/arrière ajoutés (catégorie Divers).
+
 ## [0.17.132] - 2026-12-30
 
 ### Fixed

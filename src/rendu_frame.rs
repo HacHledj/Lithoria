@@ -556,8 +556,12 @@ impl App {
             let boutons_fixes = self.modules.boutons_fixes(m.size.width as f32);
             let mut survole_fixe: Option<mon_jeu_dragon::modules::Module> = None;
             for (module, bouton, actif) in &boutons_fixes {
-                bouton.dessiner_etat(m, *actif, bouton.contient(mx, my));
-                if bouton.contient(mx, my) {
+                let survol = bouton.contient(mx, my)
+                    && !self.options_ouvert
+                    && !self.menu_principal_ouvert
+                    && self.modules.sous(mx, my).is_none();
+                bouton.dessiner_etat(m, *actif, survol);
+                if survol {
                     survole_fixe = Some(*module);
                 }
             }
@@ -578,7 +582,13 @@ impl App {
             let btn_h = 30.0f32;
             let bx = sw - btn_w - 10.0;
             let by = 10.0f32;
-            let survol_menu = mx >= bx && mx <= bx + btn_w && my >= by && my <= by + btn_h;
+            let survol_menu = mx >= bx
+                && mx <= bx + btn_w
+                && my >= by
+                && my <= by + btn_h
+                && !self.options_ouvert
+                && !self.menu_principal_ouvert
+                && self.modules.sous(mx, my).is_none();
             let fond_menu = if survol_menu {
                 [0.26, 0.3, 0.52, 0.95]
             } else {
@@ -740,6 +750,9 @@ impl App {
                         if ouvert && self.options_onglet == 1 && *c == "Barre de raccourcis rapide"
                         {
                             cy += 37.0 * 28.0 + 6.0;
+                        }
+                        if ouvert && self.options_onglet == 1 && *c == "Divers" {
+                            cy += 2.0 * 28.0 + 6.0;
                         }
                     }
                     cy
@@ -1173,6 +1186,159 @@ impl App {
                                         "Supprimer le raccourci",
                                     );
                                 }
+                            }
+                            cy += 28.0;
+                        }
+                        cy += 6.0;
+                    }
+                    if ouvert && self.options_onglet == 1 && *c == "Divers" {
+                        // Champ Zoom avant.
+                        {
+                            let row_y = cy;
+                            if row_y + 24.0 > content_top && row_y < content_bottom {
+                                m.ui_text(
+                                    px + 24.0,
+                                    row_y + 4.0,
+                                    "Zoom avant",
+                                    13.0,
+                                    [0.9, 0.9, 0.95, 1.0],
+                                );
+                                let survole_champ = self.mouse_pos.0 >= px + 200.0
+                                    && self.mouse_pos.0 <= px + 200.0 + (pw - 272.0)
+                                    && self.mouse_pos.1 >= row_y
+                                    && self.mouse_pos.1 <= row_y + 24.0;
+                                let champ_actif = self.options_raccourci_actif == Some(40);
+                                let field_color = Self::couleur_champ(champ_actif, survole_champ);
+                                if champ_actif {
+                                    m.ui_rect(
+                                        px + 198.0,
+                                        row_y - 2.0,
+                                        pw - 212.0,
+                                        28.0,
+                                        [0.18, 0.18, 0.34, 0.98],
+                                    );
+                                }
+                                m.ui_rect(px + 200.0, row_y, pw - 272.0, 24.0, field_color);
+                                let texte = if champ_actif {
+                                    self.options_texte_raccourci.as_str()
+                                } else {
+                                    self.options_raccourci_zoom_avant.as_str()
+                                };
+                                let mut affiche = if texte.is_empty() {
+                                    "...".to_string()
+                                } else {
+                                    texte.to_string()
+                                };
+                                if champ_actif && curseur_visible {
+                                    affiche.push('|');
+                                }
+                                m.ui_text(
+                                    px + 208.0,
+                                    row_y + 4.0,
+                                    &affiche,
+                                    13.0,
+                                    [1.0, 1.0, 1.0, 1.0],
+                                );
+                                let b1x = px + pw - 68.0;
+                                let b2x = px + pw - 40.0;
+                                let (mmx, mmy) = self.mouse_pos;
+                                let survol_b1 = mmx >= b1x
+                                    && mmx <= b1x + 24.0
+                                    && mmy >= row_y
+                                    && mmy <= row_y + 24.0;
+                                let survol_b2 = mmx >= b2x
+                                    && mmx <= b2x + 24.0
+                                    && mmy >= row_y
+                                    && mmy <= row_y + 24.0;
+                                let fond_b1 = if survol_b1 {
+                                    [0.3, 0.34, 0.52, 1.0]
+                                } else {
+                                    [0.22, 0.22, 0.32, 0.95]
+                                };
+                                let fond_b2 = if survol_b2 {
+                                    [0.45, 0.25, 0.25, 1.0]
+                                } else {
+                                    [0.28, 0.15, 0.15, 0.95]
+                                };
+                                m.ui_rect(b1x, row_y, 24.0, 24.0, fond_b1);
+                                m.ui_rect(b2x, row_y, 24.0, 24.0, fond_b2);
+                                m.ui_text(b1x + 7.0, row_y + 4.0, "R", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                m.ui_text(b2x + 7.0, row_y + 4.0, "X", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                            }
+                            cy += 28.0;
+                        }
+                        // Champ Zoom arrière.
+                        {
+                            let row_y = cy;
+                            if row_y + 24.0 > content_top && row_y < content_bottom {
+                                m.ui_text(
+                                    px + 24.0,
+                                    row_y + 4.0,
+                                    "Zoom arrière",
+                                    13.0,
+                                    [0.9, 0.9, 0.95, 1.0],
+                                );
+                                let survole_champ = self.mouse_pos.0 >= px + 200.0
+                                    && self.mouse_pos.0 <= px + 200.0 + (pw - 272.0)
+                                    && self.mouse_pos.1 >= row_y
+                                    && self.mouse_pos.1 <= row_y + 24.0;
+                                let champ_actif = self.options_raccourci_actif == Some(41);
+                                let field_color = Self::couleur_champ(champ_actif, survole_champ);
+                                if champ_actif {
+                                    m.ui_rect(
+                                        px + 198.0,
+                                        row_y - 2.0,
+                                        pw - 212.0,
+                                        28.0,
+                                        [0.18, 0.18, 0.34, 0.98],
+                                    );
+                                }
+                                m.ui_rect(px + 200.0, row_y, pw - 272.0, 24.0, field_color);
+                                let texte = if champ_actif {
+                                    self.options_texte_raccourci.as_str()
+                                } else {
+                                    self.options_raccourci_zoom_arriere.as_str()
+                                };
+                                let mut affiche = if texte.is_empty() {
+                                    "...".to_string()
+                                } else {
+                                    texte.to_string()
+                                };
+                                if champ_actif && curseur_visible {
+                                    affiche.push('|');
+                                }
+                                m.ui_text(
+                                    px + 208.0,
+                                    row_y + 4.0,
+                                    &affiche,
+                                    13.0,
+                                    [1.0, 1.0, 1.0, 1.0],
+                                );
+                                let b1x = px + pw - 68.0;
+                                let b2x = px + pw - 40.0;
+                                let (mmx, mmy) = self.mouse_pos;
+                                let survol_b1 = mmx >= b1x
+                                    && mmx <= b1x + 24.0
+                                    && mmy >= row_y
+                                    && mmy <= row_y + 24.0;
+                                let survol_b2 = mmx >= b2x
+                                    && mmx <= b2x + 24.0
+                                    && mmy >= row_y
+                                    && mmy <= row_y + 24.0;
+                                let fond_b1 = if survol_b1 {
+                                    [0.3, 0.34, 0.52, 1.0]
+                                } else {
+                                    [0.22, 0.22, 0.32, 0.95]
+                                };
+                                let fond_b2 = if survol_b2 {
+                                    [0.45, 0.25, 0.25, 1.0]
+                                } else {
+                                    [0.28, 0.15, 0.15, 0.95]
+                                };
+                                m.ui_rect(b1x, row_y, 24.0, 24.0, fond_b1);
+                                m.ui_rect(b2x, row_y, 24.0, 24.0, fond_b2);
+                                m.ui_text(b1x + 7.0, row_y + 4.0, "R", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                m.ui_text(b2x + 7.0, row_y + 4.0, "X", 13.0, [1.0, 1.0, 1.0, 1.0]);
                             }
                             cy += 28.0;
                         }
