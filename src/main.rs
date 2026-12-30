@@ -2327,6 +2327,16 @@ impl ApplicationHandler for App {
             }
             WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => {
                 let (mx, my) = self.mouse_pos;
+                // Clic en dehors d'un champ de saisie de texte : perte de focus (blur).
+                if matches!(button, winit::event::MouseButton::Left) {
+                    self.chat_saisie_active = false;
+                    self.champ_carac = None;
+                    self.texte_champ.clear();
+                    self.champ_nouveau = false;
+                    self.options_raccourci_actif = None;
+                    self.options_texte_raccourci.clear();
+                    self.options_raccourci_nouveau = false;
+                }
                 // Désélection du sort si le clic n'est pas sur une case valide de lancement.
                 if matches!(button, winit::event::MouseButton::Left) && self.sort_selectionne {
                     let mut case_valide = false;

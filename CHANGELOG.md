@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.111] - 2026-12-30
+
+### Added
+
+- Perte de focus (blur) de tout champ de saisie de texte lors d'un clic en dehors de ce champ : le curseur disparaît et les frappes clavier ne sont plus capturées.
+
 ## [0.17.110] - 2026-12-30
 
 ### Added
