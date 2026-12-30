@@ -123,7 +123,16 @@ impl App {
                         let (x0, y0) = etat_barre.position;
                         let cell = 30.0_f32;
                         let gap = 4.0_f32;
-                        for row in 0..3usize {
+                        let nb_rows = if self
+                            .modules
+                            .get(Module::BarreSortsObjets)
+                            .barre_sorts_seconde
+                        {
+                            6usize
+                        } else {
+                            3usize
+                        };
+                        for row in 0..nb_rows {
                             for i in 0..12usize {
                                 let cx = x0 + 8.0 + i as f32 * (cell + gap);
                                 let cy = y0
@@ -277,7 +286,16 @@ impl App {
                 let (x0, y0) = etat.position;
                 let cell = 30.0_f32;
                 let gap = 4.0_f32;
-                for row in 0..3usize {
+                let nb_rows = if self
+                    .modules
+                    .get(Module::BarreSortsObjets)
+                    .barre_sorts_seconde
+                {
+                    6usize
+                } else {
+                    3usize
+                };
+                for row in 0..nb_rows {
                     for i in 0..12usize {
                         let cx = x0 + 8.0 + i as f32 * (cell + gap);
                         let cy = y0 + etat.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
@@ -286,7 +304,10 @@ impl App {
                         let arr = match row {
                             0 => &self.barre_sorts,
                             1 => &self.barre_sorts2,
-                            _ => &self.barre_sorts3,
+                            2 => &self.barre_sorts3,
+                            3 => &self.barre_sorts4,
+                            4 => &self.barre_sorts5,
+                            _ => &self.barre_sorts6,
                         };
                         if mx >= cx
                             && mx <= cx + cell
@@ -989,6 +1010,103 @@ impl App {
                             }
                             if mx >= b2x && mx <= b2x + 24.0 && my >= fy && my <= fy + 24.0 {
                                 self.options_raccourcis3[i].clear();
+                                self.sauvegarder_raccourcis();
+                                self.options_raccourci_actif = None;
+                                self.options_texte_raccourci.clear();
+                                self.options_raccourci_nouveau = false;
+                                return true;
+                            }
+                            cy += 28.0;
+                        }
+                        cy += 28.0;
+                        // Ligne 4 : emplacements 4.1 à 4.12.
+                        for i in 0..12usize {
+                            let fx = px + 200.0;
+                            let fy = cy;
+                            let fw = pw - 272.0;
+                            let fh = 24.0;
+                            if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
+                                self.options_raccourci_actif = Some(48 + i);
+                                self.options_texte_raccourci = self.options_raccourcis4[i].clone();
+                                self.options_raccourci_nouveau = true;
+                                return true;
+                            }
+                            let b1x = px + pw - 68.0;
+                            let b2x = px + pw - 40.0;
+                            if mx >= b1x && mx <= b1x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                self.options_raccourcis4[i] = self.raccourci_par_defaut(48 + i);
+                                self.sauvegarder_raccourcis();
+                                self.options_raccourci_actif = None;
+                                self.options_texte_raccourci.clear();
+                                self.options_raccourci_nouveau = false;
+                                return true;
+                            }
+                            if mx >= b2x && mx <= b2x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                self.options_raccourcis4[i].clear();
+                                self.sauvegarder_raccourcis();
+                                self.options_raccourci_actif = None;
+                                self.options_texte_raccourci.clear();
+                                self.options_raccourci_nouveau = false;
+                                return true;
+                            }
+                            cy += 28.0;
+                        }
+                        // Ligne 5 : emplacements 5.1 à 5.12.
+                        for i in 0..12usize {
+                            let fx = px + 200.0;
+                            let fy = cy;
+                            let fw = pw - 272.0;
+                            let fh = 24.0;
+                            if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
+                                self.options_raccourci_actif = Some(60 + i);
+                                self.options_texte_raccourci = self.options_raccourcis5[i].clone();
+                                self.options_raccourci_nouveau = true;
+                                return true;
+                            }
+                            let b1x = px + pw - 68.0;
+                            let b2x = px + pw - 40.0;
+                            if mx >= b1x && mx <= b1x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                self.options_raccourcis5[i] = self.raccourci_par_defaut(60 + i);
+                                self.sauvegarder_raccourcis();
+                                self.options_raccourci_actif = None;
+                                self.options_texte_raccourci.clear();
+                                self.options_raccourci_nouveau = false;
+                                return true;
+                            }
+                            if mx >= b2x && mx <= b2x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                self.options_raccourcis5[i].clear();
+                                self.sauvegarder_raccourcis();
+                                self.options_raccourci_actif = None;
+                                self.options_texte_raccourci.clear();
+                                self.options_raccourci_nouveau = false;
+                                return true;
+                            }
+                            cy += 28.0;
+                        }
+                        // Ligne 6 : emplacements 6.1 à 6.12.
+                        for i in 0..12usize {
+                            let fx = px + 200.0;
+                            let fy = cy;
+                            let fw = pw - 272.0;
+                            let fh = 24.0;
+                            if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
+                                self.options_raccourci_actif = Some(72 + i);
+                                self.options_texte_raccourci = self.options_raccourcis6[i].clone();
+                                self.options_raccourci_nouveau = true;
+                                return true;
+                            }
+                            let b1x = px + pw - 68.0;
+                            let b2x = px + pw - 40.0;
+                            if mx >= b1x && mx <= b1x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                self.options_raccourcis6[i] = self.raccourci_par_defaut(72 + i);
+                                self.sauvegarder_raccourcis();
+                                self.options_raccourci_actif = None;
+                                self.options_texte_raccourci.clear();
+                                self.options_raccourci_nouveau = false;
+                                return true;
+                            }
+                            if mx >= b2x && mx <= b2x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                self.options_raccourcis6[i].clear();
                                 self.sauvegarder_raccourcis();
                                 self.options_raccourci_actif = None;
                                 self.options_texte_raccourci.clear();
@@ -2296,6 +2414,51 @@ impl App {
                             }
                         }
                     }
+                    if slot_raccourci.is_none() {
+                        for (i, r) in self.options_raccourcis4.iter().enumerate() {
+                            let rc = r.trim();
+                            if !rc.is_empty() {
+                                let canon_r = match rc.to_uppercase().as_str() {
+                                    "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
+                                    s => s.to_string(),
+                                };
+                                if canon_r == canon_t {
+                                    slot_raccourci = Some(300 + i);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if slot_raccourci.is_none() {
+                        for (i, r) in self.options_raccourcis5.iter().enumerate() {
+                            let rc = r.trim();
+                            if !rc.is_empty() {
+                                let canon_r = match rc.to_uppercase().as_str() {
+                                    "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
+                                    s => s.to_string(),
+                                };
+                                if canon_r == canon_t {
+                                    slot_raccourci = Some(400 + i);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if slot_raccourci.is_none() {
+                        for (i, r) in self.options_raccourcis6.iter().enumerate() {
+                            let rc = r.trim();
+                            if !rc.is_empty() {
+                                let canon_r = match rc.to_uppercase().as_str() {
+                                    "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
+                                    s => s.to_string(),
+                                };
+                                if canon_r == canon_t {
+                                    slot_raccourci = Some(500 + i);
+                                    break;
+                                }
+                            }
+                        }
+                    }
                 }
                 // Coup de poing : sélectionne le sort comme les autres sorts.
                 let modificateur = self.ctrl_down || self.shift_down || self.alt_down;
@@ -2347,8 +2510,14 @@ impl App {
                         self.barre_sorts[i].clone()
                     } else if i < 200 {
                         self.barre_sorts2[i - 100].clone()
-                    } else {
+                    } else if i < 300 {
                         self.barre_sorts3[i - 200].clone()
+                    } else if i < 400 {
+                        self.barre_sorts4[i - 300].clone()
+                    } else if i < 500 {
+                        self.barre_sorts5[i - 400].clone()
+                    } else {
+                        self.barre_sorts6[i - 500].clone()
                     };
                     if let Some(nom) = nom_sort
                         && let Some(so) = self.partie.sorts.iter().find(|x| x.nom == nom)

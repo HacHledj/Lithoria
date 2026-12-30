@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-30
+
+### Added
+
+- Deuxième barre de sorts activable/désactivable via le menu d'options du module Barre de sorts (engrenage), avec les emplacements 4.1 à 6.12 et leurs champs de raccourcis dans Options > Raccourcis > « Barre de raccourcis rapide », sans raccourci par défaut.
+
 ## [0.17.136] - 2026-12-30
 
 ### Fixed

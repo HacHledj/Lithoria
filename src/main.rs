@@ -214,6 +214,12 @@ struct App {
     barre_sorts2: [Option<String>; 12],
     // Emplacements de la barre de sorts — ligne 3.
     barre_sorts3: [Option<String>; 12],
+    // Emplacements de la barre de sorts — deuxième barre, ligne 4.
+    barre_sorts4: [Option<String>; 12],
+    // Emplacements de la barre de sorts — deuxième barre, ligne 5.
+    barre_sorts5: [Option<String>; 12],
+    // Emplacements de la barre de sorts — deuxième barre, ligne 6.
+    barre_sorts6: [Option<String>; 12],
     // Glisser-déposer d'un sort en cours.
     drag_sort: Option<DragSort>,
     sort_dragging: bool,
@@ -247,6 +253,12 @@ struct App {
     options_raccourcis2: [String; 12],
     // Raccourcis des 12 emplacements de la barre rapide — ligne 3.
     options_raccourcis3: [String; 12],
+    // Raccourcis des 12 emplacements de la barre rapide — deuxième barre, ligne 4.
+    options_raccourcis4: [String; 12],
+    // Raccourcis des 12 emplacements de la barre rapide — deuxième barre, ligne 5.
+    options_raccourcis5: [String; 12],
+    // Raccourcis des 12 emplacements de la barre rapide — deuxième barre, ligne 6.
+    options_raccourcis6: [String; 12],
     options_raccourci_corps_a_corps: String,
     options_raccourci_fin_de_tour: String,
     options_raccourci_fiche_carac: String,
@@ -273,6 +285,11 @@ impl App {
             ActionMenu::BasculerVerrou => {
                 let m = self.modules.get_mut(module);
                 m.verrouille = !m.verrouille;
+            }
+            ActionMenu::BasculerDeuxiemeBarreSorts => {
+                let m = self.modules.get_mut(Module::BarreSortsObjets);
+                m.barre_sorts_seconde = !m.barre_sorts_seconde;
+                self.sauvegarder_preferences();
             }
             ActionMenu::BasculerBarreReduite => {
                 let m = self.modules.get_mut(module);
@@ -860,6 +877,9 @@ fn main() {
     let mut options_raccourcis: [String; 12] = Default::default();
     let mut options_raccourcis2: [String; 12] = Default::default();
     let mut options_raccourcis3: [String; 12] = Default::default();
+    let options_raccourcis4: [String; 12] = Default::default();
+    let options_raccourcis5: [String; 12] = Default::default();
+    let options_raccourcis6: [String; 12] = Default::default();
     let mut options_raccourci_corps_a_corps: String = "²".to_string();
     let mut options_raccourci_fin_de_tour: String = "Espace".to_string();
     let mut options_raccourci_fiche_carac: String = "C".to_string();
@@ -1008,6 +1028,9 @@ fn main() {
     let mut barre_sorts: [Option<String>; 12] = [const { None }; 12];
     let mut barre_sorts2: [Option<String>; 12] = [const { None }; 12];
     let mut barre_sorts3: [Option<String>; 12] = [const { None }; 12];
+    let barre_sorts4: [Option<String>; 12] = [const { None }; 12];
+    let barre_sorts5: [Option<String>; 12] = [const { None }; 12];
+    let barre_sorts6: [Option<String>; 12] = [const { None }; 12];
     let mut barre_sorts_charge = false;
     if let Ok(contenu) = std::fs::read_to_string("barre_sorts.json")
         && let Ok(vals) = serde_json::from_str::<Vec<Option<String>>>(&contenu)
@@ -1130,6 +1153,9 @@ fn main() {
         options_raccourcis,
         options_raccourcis2,
         options_raccourcis3,
+        options_raccourcis4,
+        options_raccourcis5,
+        options_raccourcis6,
         options_raccourci_corps_a_corps,
         options_raccourci_fin_de_tour,
         options_raccourci_fiche_carac,
@@ -1139,6 +1165,9 @@ fn main() {
         barre_sorts,
         barre_sorts2,
         barre_sorts3,
+        barre_sorts4,
+        barre_sorts5,
+        barre_sorts6,
         drag_sort: None,
         sort_dragging: false,
         drag_start: (0.0, 0.0),

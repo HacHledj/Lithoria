@@ -21,6 +21,9 @@ type BarresSorts<'a> = (
     &'a [Option<String>; 12],
     &'a [Option<String>; 12],
     &'a [Option<String>; 12],
+    &'a [Option<String>; 12],
+    &'a [Option<String>; 12],
+    &'a [Option<String>; 12],
 );
 type ContexteBarreSorts<'a> = (&'a Heros, &'a Partie, Option<&'a DragSort>, Option<usize>);
 
@@ -1521,19 +1524,25 @@ impl App {
         barres: BarresSorts<'_>,
         contexte: ContexteBarreSorts<'_>,
         souris: (f32, f32),
+        seconde_active: bool,
     ) {
-        let (barre_sorts, barre_sorts2, barre_sorts3) = barres;
+        let (barre_sorts, barre_sorts2, barre_sorts3, barre_sorts4, barre_sorts5, barre_sorts6) =
+            barres;
         let (heros, partie, drag_sort, sort_survole) = contexte;
         let (x0, y0) = etat.position;
         let cell = 30.0;
         let gap = 4.0;
         let (mx, my) = souris;
-        for row in 0..3usize {
+        let nb_rows = if seconde_active { 6usize } else { 3usize };
+        for row in 0..nb_rows {
             for i in 0..12usize {
                 let arr = match row {
                     0 => &barre_sorts,
                     1 => &barre_sorts2,
-                    _ => &barre_sorts3,
+                    2 => &barre_sorts3,
+                    3 => &barre_sorts4,
+                    4 => &barre_sorts5,
+                    _ => &barre_sorts6,
                 };
                 let cx = x0 + 6.0 + i as f32 * (cell + gap);
                 let cy = y0 + etat.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
@@ -1588,7 +1597,10 @@ impl App {
             let arr = match row {
                 0 => &barre_sorts,
                 1 => &barre_sorts2,
-                _ => &barre_sorts3,
+                2 => &barre_sorts3,
+                3 => &barre_sorts4,
+                4 => &barre_sorts5,
+                _ => &barre_sorts6,
             };
             if let Some(nom) = &arr[i]
                 && let Some(so) = Self::sort_par_nom(&partie.sorts, nom)

@@ -78,6 +78,9 @@ impl App {
         let mut vals: Vec<String> = self.options_raccourcis.to_vec();
         vals.extend(self.options_raccourcis2.to_vec());
         vals.extend(self.options_raccourcis3.to_vec());
+        vals.extend(self.options_raccourcis4.to_vec());
+        vals.extend(self.options_raccourcis5.to_vec());
+        vals.extend(self.options_raccourcis6.to_vec());
         vals.push(self.options_raccourci_corps_a_corps.clone());
         vals.push(self.options_raccourci_fin_de_tour.clone());
         vals.push(self.options_raccourci_fiche_carac.clone());
@@ -132,6 +135,12 @@ impl App {
                 self.options_raccourcis2[i - 16] = val;
             } else if (28..40).contains(&i) {
                 self.options_raccourcis3[i - 28] = val;
+            } else if (48..60).contains(&i) {
+                self.options_raccourcis4[i - 48] = val;
+            } else if (60..72).contains(&i) {
+                self.options_raccourcis5[i - 60] = val;
+            } else if (72..84).contains(&i) {
+                self.options_raccourcis6[i - 72] = val;
             } else if i == 12 {
                 self.options_raccourci_corps_a_corps = val;
             } else if i == 13 {
@@ -157,16 +166,22 @@ impl App {
         match row {
             0 => self.barre_sorts[i].clone(),
             1 => self.barre_sorts2[i].clone(),
-            _ => self.barre_sorts3[i].clone(),
+            2 => self.barre_sorts3[i].clone(),
+            3 => self.barre_sorts4[i].clone(),
+            4 => self.barre_sorts5[i].clone(),
+            _ => self.barre_sorts6[i].clone(),
         }
     }
 
-    /// Accès mutable à l'emplacement `i` de la ligne `row` (0, 1 ou 2).
+    /// Accès mutable à l'emplacement `i` de la ligne `row`.
     pub fn barre_slot_mut(&mut self, row: usize, i: usize) -> &mut Option<String> {
         match row {
             0 => &mut self.barre_sorts[i],
             1 => &mut self.barre_sorts2[i],
-            _ => &mut self.barre_sorts3[i],
+            2 => &mut self.barre_sorts3[i],
+            3 => &mut self.barre_sorts4[i],
+            4 => &mut self.barre_sorts5[i],
+            _ => &mut self.barre_sorts6[i],
         }
     }
 
@@ -175,6 +190,9 @@ impl App {
         let mut vals: Vec<Option<String>> = self.barre_sorts.to_vec();
         vals.extend(self.barre_sorts2.to_vec());
         vals.extend(self.barre_sorts3.to_vec());
+        vals.extend(self.barre_sorts4.to_vec());
+        vals.extend(self.barre_sorts5.to_vec());
+        vals.extend(self.barre_sorts6.to_vec());
         if let Ok(contenu) = serde_json::to_string_pretty(&vals) {
             let _ = std::fs::write("barre_sorts.json", contenu);
         }

@@ -237,6 +237,7 @@ pub enum PoigneeRedimensionnement {
 pub enum ActionMenu {
     BasculerVerrou,
     BasculerBarreReduite,
+    BasculerDeuxiemeBarreSorts,
     ReinitialiserPosition,
     ReinitialiserTaille,
     Fermer,
@@ -261,6 +262,8 @@ pub struct ModuleHud {
     pub min_contenu: (f32, f32),
     /// Taille des badges du module Vie, en pourcentage (100 = taille de base).
     pub taille_badges: f32,
+    /// Vrai si la deuxième barre de sorts est activée pour ce module.
+    pub barre_sorts_seconde: bool,
 }
 
 // État de redimensionnement conservé dans ModulesHud (pas dans ModuleHud).
@@ -285,6 +288,7 @@ impl ModuleHud {
             barre_reduite: false,
             min_contenu: (0.0, 0.0),
             taille_badges: TAILLE_BADGES_DEFAUT,
+            barre_sorts_seconde: false,
         }
     }
 
@@ -666,6 +670,19 @@ impl ModuleHud {
             "Réinitialiser la position",
         ));
         items.push((ActionMenu::ReinitialiserTaille, "Réinitialiser la taille"));
+        if self.module == Module::BarreSortsObjets {
+            if self.barre_sorts_seconde {
+                items.push((
+                    ActionMenu::BasculerDeuxiemeBarreSorts,
+                    "Désactiver la deuxième barre de sorts",
+                ));
+            } else {
+                items.push((
+                    ActionMenu::BasculerDeuxiemeBarreSorts,
+                    "Activer la deuxième barre de sorts",
+                ));
+            }
+        }
         if self.module.est_panneau() {
             items.push((ActionMenu::Fermer, "Fermer"));
         }
@@ -799,6 +816,8 @@ pub struct ModulePrefs {
     pub barre_reduite: bool,
     #[serde(default = "taille_badges_par_defaut")]
     pub taille_badges: f32,
+    #[serde(default)]
+    pub barre_sorts_seconde: bool,
 }
 
 /// Préférences complètes du HUD.
@@ -1260,6 +1279,7 @@ impl ModulesHud {
                     verrouille: m.verrouille,
                     barre_reduite: m.barre_reduite,
                     taille_badges: m.taille_badges,
+                    barre_sorts_seconde: m.barre_sorts_seconde,
                 })
                 .collect(),
         }
@@ -1282,6 +1302,7 @@ impl ModulesHud {
                 // redimensionner le module au chargement.
                 m.taille = saved.taille;
                 m.regler_taille_badges(saved.taille_badges);
+                m.barre_sorts_seconde = saved.barre_sorts_seconde;
             }
         }
     }

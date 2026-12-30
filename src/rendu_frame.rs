@@ -446,7 +446,14 @@ impl App {
                         App::dessiner_module_barre_sorts(
                             m,
                             etat,
-                            (&self.barre_sorts, &self.barre_sorts2, &self.barre_sorts3),
+                            (
+                                &self.barre_sorts,
+                                &self.barre_sorts2,
+                                &self.barre_sorts3,
+                                &self.barre_sorts4,
+                                &self.barre_sorts5,
+                                &self.barre_sorts6,
+                            ),
                             (
                                 &self.heros,
                                 &self.partie,
@@ -454,6 +461,7 @@ impl App {
                                 self.sort_survole,
                             ),
                             self.mouse_pos,
+                            etat.barre_sorts_seconde,
                         );
                     }
 
@@ -749,7 +757,7 @@ impl App {
                         }
                         if ouvert && self.options_onglet == 1 && *c == "Barre de raccourcis rapide"
                         {
-                            cy += 37.0 * 28.0 + 6.0;
+                            cy += 73.0 * 28.0 + 6.0;
                         }
                         if ouvert && self.options_onglet == 1 && *c == "Divers" {
                             cy += 2.0 * 28.0 + 6.0;
@@ -1623,6 +1631,289 @@ impl App {
                             }
                             cy += 28.0;
                         }
+                        cy += 28.0;
+                        // Ligne 4.
+                        for i in 0..12usize {
+                            let row_y = cy;
+                            if row_y + 24.0 > content_top && row_y < content_bottom {
+                                let label = format!("Emplacement 4.{}", i + 1);
+                                m.ui_text(
+                                    px + 24.0,
+                                    row_y + 4.0,
+                                    &label,
+                                    13.0,
+                                    [0.9, 0.9, 0.95, 1.0],
+                                );
+                                let survole_champ = self.mouse_pos.0 >= px + 200.0
+                                    && self.mouse_pos.0 <= px + 200.0 + (pw - 272.0)
+                                    && self.mouse_pos.1 >= row_y
+                                    && self.mouse_pos.1 <= row_y + 24.0;
+                                let champ_actif = self.options_raccourci_actif == Some(28 + i);
+                                let field_color = Self::couleur_champ(champ_actif, survole_champ);
+                                if champ_actif {
+                                    m.ui_rect(
+                                        px + 198.0,
+                                        row_y - 2.0,
+                                        pw - 212.0,
+                                        28.0,
+                                        [0.18, 0.18, 0.34, 0.98],
+                                    );
+                                }
+                                m.ui_rect(px + 200.0, row_y, pw - 272.0, 24.0, field_color);
+                                let texte = if champ_actif {
+                                    self.options_texte_raccourci.as_str()
+                                } else {
+                                    self.options_raccourcis4[i].as_str()
+                                };
+                                let mut affiche = if texte.is_empty() {
+                                    "...".to_string()
+                                } else {
+                                    texte.to_string()
+                                };
+                                if champ_actif && curseur_visible {
+                                    affiche.push('|');
+                                }
+                                m.ui_text(
+                                    px + 208.0,
+                                    row_y + 4.0,
+                                    &affiche,
+                                    13.0,
+                                    [1.0, 1.0, 1.0, 1.0],
+                                );
+                                // Boutons : remettre par défaut / supprimer.
+                                let b1x = px + pw - 68.0;
+                                let b2x = px + pw - 40.0;
+                                let (mmx, mmy) = self.mouse_pos;
+                                let survol_b1 = mmx >= b1x
+                                    && mmx <= b1x + 24.0
+                                    && mmy >= row_y
+                                    && mmy <= row_y + 24.0;
+                                let survol_b2 = mmx >= b2x
+                                    && mmx <= b2x + 24.0
+                                    && mmy >= row_y
+                                    && mmy <= row_y + 24.0;
+                                let fond_b1 = if survol_b1 {
+                                    [0.3, 0.34, 0.52, 1.0]
+                                } else {
+                                    [0.22, 0.22, 0.32, 0.95]
+                                };
+                                let fond_b2 = if survol_b2 {
+                                    [0.45, 0.25, 0.25, 1.0]
+                                } else {
+                                    [0.28, 0.15, 0.15, 0.95]
+                                };
+                                m.ui_rect(b1x, row_y, 24.0, 24.0, fond_b1);
+                                m.ui_rect(b2x, row_y, 24.0, 24.0, fond_b2);
+                                m.ui_text(b1x + 7.0, row_y + 4.0, "R", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                m.ui_text(b2x + 7.0, row_y + 4.0, "X", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                if survol_b1 {
+                                    Self::dessiner_infobulle_survol(
+                                        m,
+                                        mmx,
+                                        mmy,
+                                        "Mettre le raccourci par défaut",
+                                    );
+                                }
+                                if survol_b2 {
+                                    Self::dessiner_infobulle_survol(
+                                        m,
+                                        mmx,
+                                        mmy,
+                                        "Supprimer le raccourci",
+                                    );
+                                }
+                            }
+                            cy += 28.0;
+                        }
+                        cy += 28.0;
+                        // Ligne 5.
+                        for i in 0..12usize {
+                            let row_y = cy;
+                            if row_y + 24.0 > content_top && row_y < content_bottom {
+                                let label = format!("Emplacement 5.{}", i + 1);
+                                m.ui_text(
+                                    px + 24.0,
+                                    row_y + 4.0,
+                                    &label,
+                                    13.0,
+                                    [0.9, 0.9, 0.95, 1.0],
+                                );
+                                let survole_champ = self.mouse_pos.0 >= px + 200.0
+                                    && self.mouse_pos.0 <= px + 200.0 + (pw - 272.0)
+                                    && self.mouse_pos.1 >= row_y
+                                    && self.mouse_pos.1 <= row_y + 24.0;
+                                let champ_actif = self.options_raccourci_actif == Some(28 + i);
+                                let field_color = Self::couleur_champ(champ_actif, survole_champ);
+                                if champ_actif {
+                                    m.ui_rect(
+                                        px + 198.0,
+                                        row_y - 2.0,
+                                        pw - 212.0,
+                                        28.0,
+                                        [0.18, 0.18, 0.34, 0.98],
+                                    );
+                                }
+                                m.ui_rect(px + 200.0, row_y, pw - 272.0, 24.0, field_color);
+                                let texte = if champ_actif {
+                                    self.options_texte_raccourci.as_str()
+                                } else {
+                                    self.options_raccourcis5[i].as_str()
+                                };
+                                let mut affiche = if texte.is_empty() {
+                                    "...".to_string()
+                                } else {
+                                    texte.to_string()
+                                };
+                                if champ_actif && curseur_visible {
+                                    affiche.push('|');
+                                }
+                                m.ui_text(
+                                    px + 208.0,
+                                    row_y + 4.0,
+                                    &affiche,
+                                    13.0,
+                                    [1.0, 1.0, 1.0, 1.0],
+                                );
+                                // Boutons : remettre par défaut / supprimer.
+                                let b1x = px + pw - 68.0;
+                                let b2x = px + pw - 40.0;
+                                let (mmx, mmy) = self.mouse_pos;
+                                let survol_b1 = mmx >= b1x
+                                    && mmx <= b1x + 24.0
+                                    && mmy >= row_y
+                                    && mmy <= row_y + 24.0;
+                                let survol_b2 = mmx >= b2x
+                                    && mmx <= b2x + 24.0
+                                    && mmy >= row_y
+                                    && mmy <= row_y + 24.0;
+                                let fond_b1 = if survol_b1 {
+                                    [0.3, 0.34, 0.52, 1.0]
+                                } else {
+                                    [0.22, 0.22, 0.32, 0.95]
+                                };
+                                let fond_b2 = if survol_b2 {
+                                    [0.45, 0.25, 0.25, 1.0]
+                                } else {
+                                    [0.28, 0.15, 0.15, 0.95]
+                                };
+                                m.ui_rect(b1x, row_y, 24.0, 24.0, fond_b1);
+                                m.ui_rect(b2x, row_y, 24.0, 24.0, fond_b2);
+                                m.ui_text(b1x + 7.0, row_y + 4.0, "R", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                m.ui_text(b2x + 7.0, row_y + 4.0, "X", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                if survol_b1 {
+                                    Self::dessiner_infobulle_survol(
+                                        m,
+                                        mmx,
+                                        mmy,
+                                        "Mettre le raccourci par défaut",
+                                    );
+                                }
+                                if survol_b2 {
+                                    Self::dessiner_infobulle_survol(
+                                        m,
+                                        mmx,
+                                        mmy,
+                                        "Supprimer le raccourci",
+                                    );
+                                }
+                            }
+                            cy += 28.0;
+                        }
+                        cy += 28.0;
+                        // Ligne 6.
+                        for i in 0..12usize {
+                            let row_y = cy;
+                            if row_y + 24.0 > content_top && row_y < content_bottom {
+                                let label = format!("Emplacement 6.{}", i + 1);
+                                m.ui_text(
+                                    px + 24.0,
+                                    row_y + 4.0,
+                                    &label,
+                                    13.0,
+                                    [0.9, 0.9, 0.95, 1.0],
+                                );
+                                let survole_champ = self.mouse_pos.0 >= px + 200.0
+                                    && self.mouse_pos.0 <= px + 200.0 + (pw - 272.0)
+                                    && self.mouse_pos.1 >= row_y
+                                    && self.mouse_pos.1 <= row_y + 24.0;
+                                let champ_actif = self.options_raccourci_actif == Some(28 + i);
+                                let field_color = Self::couleur_champ(champ_actif, survole_champ);
+                                if champ_actif {
+                                    m.ui_rect(
+                                        px + 198.0,
+                                        row_y - 2.0,
+                                        pw - 212.0,
+                                        28.0,
+                                        [0.18, 0.18, 0.34, 0.98],
+                                    );
+                                }
+                                m.ui_rect(px + 200.0, row_y, pw - 272.0, 24.0, field_color);
+                                let texte = if champ_actif {
+                                    self.options_texte_raccourci.as_str()
+                                } else {
+                                    self.options_raccourcis6[i].as_str()
+                                };
+                                let mut affiche = if texte.is_empty() {
+                                    "...".to_string()
+                                } else {
+                                    texte.to_string()
+                                };
+                                if champ_actif && curseur_visible {
+                                    affiche.push('|');
+                                }
+                                m.ui_text(
+                                    px + 208.0,
+                                    row_y + 4.0,
+                                    &affiche,
+                                    13.0,
+                                    [1.0, 1.0, 1.0, 1.0],
+                                );
+                                // Boutons : remettre par défaut / supprimer.
+                                let b1x = px + pw - 68.0;
+                                let b2x = px + pw - 40.0;
+                                let (mmx, mmy) = self.mouse_pos;
+                                let survol_b1 = mmx >= b1x
+                                    && mmx <= b1x + 24.0
+                                    && mmy >= row_y
+                                    && mmy <= row_y + 24.0;
+                                let survol_b2 = mmx >= b2x
+                                    && mmx <= b2x + 24.0
+                                    && mmy >= row_y
+                                    && mmy <= row_y + 24.0;
+                                let fond_b1 = if survol_b1 {
+                                    [0.3, 0.34, 0.52, 1.0]
+                                } else {
+                                    [0.22, 0.22, 0.32, 0.95]
+                                };
+                                let fond_b2 = if survol_b2 {
+                                    [0.45, 0.25, 0.25, 1.0]
+                                } else {
+                                    [0.28, 0.15, 0.15, 0.95]
+                                };
+                                m.ui_rect(b1x, row_y, 24.0, 24.0, fond_b1);
+                                m.ui_rect(b2x, row_y, 24.0, 24.0, fond_b2);
+                                m.ui_text(b1x + 7.0, row_y + 4.0, "R", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                m.ui_text(b2x + 7.0, row_y + 4.0, "X", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                if survol_b1 {
+                                    Self::dessiner_infobulle_survol(
+                                        m,
+                                        mmx,
+                                        mmy,
+                                        "Mettre le raccourci par défaut",
+                                    );
+                                }
+                                if survol_b2 {
+                                    Self::dessiner_infobulle_survol(
+                                        m,
+                                        mmx,
+                                        mmy,
+                                        "Supprimer le raccourci",
+                                    );
+                                }
+                            }
+                            cy += 28.0;
+                        }
+                        cy += 28.0;
                         cy += 6.0;
                     }
                 }
