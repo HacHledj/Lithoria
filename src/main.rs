@@ -179,6 +179,8 @@ struct App {
     chat_auto_scroll: bool,
     // Vrai pendant le glissement de la barre de défilement du chat.
     chat_scroll_dragging: bool,
+    // Décalage de saisie sur la barre lors du glissement (pour éviter le saut).
+    chat_scroll_grab_offset: f32,
     // Métriques du dernier rendu du chat (pour la molette et la barre).
     chat_msg_top: f32,
     chat_msg_h: f32,
@@ -230,6 +232,8 @@ struct App {
     options_contenu_hauteur: f32,
     // Vrai pendant le glissement de la barre de défilement des Options.
     options_scroll_dragging: bool,
+    // Décalage de saisie sur la barre lors du glissement (pour éviter le saut).
+    options_scroll_grab_offset: f32,
     // Métriques de la barre de défilement des Options (dernier rendu).
     options_track_x: f32,
     options_track_y: f32,
@@ -1076,6 +1080,7 @@ fn main() {
         chat_scroll: 0.0,
         chat_auto_scroll: true,
         chat_scroll_dragging: false,
+        chat_scroll_grab_offset: 0.0,
         chat_msg_top: 0.0,
         chat_msg_h: 0.0,
         chat_max_scroll: 0.0,
@@ -1102,6 +1107,7 @@ fn main() {
         options_scroll: 0.0,
         options_contenu_hauteur: 0.0,
         options_scroll_dragging: false,
+        options_scroll_grab_offset: 0.0,
         options_track_x: 0.0,
         options_track_y: 0.0,
         options_track_h: 0.0,

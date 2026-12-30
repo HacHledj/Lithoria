@@ -234,8 +234,8 @@ impl App {
             if total_h > 0.0 && self.chat_track_h > 0.0 {
                 let thumb_h = (self.chat_msg_h / total_h * self.chat_track_h).max(20.0);
                 if self.chat_track_h > thumb_h && self.chat_max_scroll > 0.0 {
-                    let rel = (self.mouse_pos.1 - self.chat_track_y - thumb_h / 2.0)
-                        / (self.chat_track_h - thumb_h);
+                    let thumb_top = self.mouse_pos.1 - self.chat_scroll_grab_offset;
+                    let rel = (thumb_top - self.chat_track_y) / (self.chat_track_h - thumb_h);
                     let rel = rel.clamp(0.0, 1.0);
                     self.chat_scroll = rel * self.chat_max_scroll;
                     self.chat_auto_scroll = self.chat_scroll >= self.chat_max_scroll - 0.5;
@@ -251,8 +251,8 @@ impl App {
                 let ratio = visible_h / total_h;
                 let bar_h = (visible_h * ratio).max(20.0);
                 if visible_h > bar_h {
-                    let rel = (self.mouse_pos.1 - self.options_track_y - bar_h / 2.0)
-                        / (visible_h - bar_h);
+                    let thumb_top = self.mouse_pos.1 - self.options_scroll_grab_offset;
+                    let rel = (thumb_top - self.options_track_y) / (visible_h - bar_h);
                     let rel = rel.clamp(0.0, 1.0);
                     self.options_scroll = rel * max_scroll;
                 }
@@ -613,13 +613,25 @@ impl App {
                     && my <= track_y + track_h
                     && max_scroll > 0.0
                 {
-                    self.options_scroll_dragging = true;
                     let ratio = visible_h / total_h;
                     let bar_h = (visible_h * ratio).max(20.0);
-                    if track_h > bar_h {
-                        let rel = (my - track_y) / (track_h - bar_h);
-                        let rel = rel.clamp(0.0, 1.0);
-                        self.options_scroll = rel * max_scroll;
+                    let bar_y = track_y
+                        + if max_scroll > 0.0 {
+                            (self.options_scroll / max_scroll) * (visible_h - bar_h)
+                        } else {
+                            0.0
+                        };
+                    if my >= bar_y && my <= bar_y + bar_h {
+                        // Saisie sur la barre : on conserve le décalage pour éviter le saut.
+                        self.options_scroll_grab_offset = my - bar_y;
+                        self.options_scroll_dragging = true;
+                    } else {
+                        // Clic sur la piste : défilement d'une page.
+                        if my < bar_y {
+                            self.options_scroll = (self.options_scroll - visible_h).max(0.0);
+                        } else {
+                            self.options_scroll = (self.options_scroll + visible_h).min(max_scroll);
+                        }
                     }
                     return true;
                 }
@@ -970,13 +982,27 @@ impl App {
                     && self.chat_max_scroll > 0.0
                 {
                     self.chat_auto_scroll = false;
-                    self.chat_scroll_dragging = true;
                     let total_h = self.chat_msg_h + self.chat_max_scroll;
                     let thumb_h = (self.chat_msg_h / total_h * track_h).max(20.0);
-                    if track_h > thumb_h {
-                        let rel = (my - track_y) / (track_h - thumb_h);
-                        let rel = rel.clamp(0.0, 1.0);
-                        self.chat_scroll = rel * self.chat_max_scroll;
+                    let thumb_top = track_y
+                        + if self.chat_max_scroll > 0.0 {
+                            (self.chat_scroll / self.chat_max_scroll) * (track_h - thumb_h)
+                        } else {
+                            0.0
+                        };
+                    if my >= thumb_top && my <= thumb_top + thumb_h {
+                        // Saisie sur la barre : on conserve le décalage pour éviter le saut.
+                        self.chat_scroll_grab_offset = my - thumb_top;
+                        self.chat_scroll_dragging = true;
+                    } else {
+                        // Clic sur la piste : défilement d'une page.
+                        let visible_h = self.chat_msg_h;
+                        if my < thumb_top {
+                            self.chat_scroll = (self.chat_scroll - visible_h).max(0.0);
+                        } else {
+                            self.chat_scroll =
+                                (self.chat_scroll + visible_h).min(self.chat_max_scroll);
+                        }
                         if self.chat_scroll >= self.chat_max_scroll - 0.5 {
                             self.chat_auto_scroll = true;
                         }

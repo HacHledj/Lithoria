@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.132] - 2026-12-30
+
+### Fixed
+
+- Barre de defilement : le clic sur la barre ne force plus la souris en haut de la barre ; le clic sur la piste fait defiler d une page.
+- Barre de defilement : le glissement conserve le point de saisie, la barre ne se centre plus sur la souris.
+
 ## [0.17.131] - 2026-12-30
 
 ### Fixed
