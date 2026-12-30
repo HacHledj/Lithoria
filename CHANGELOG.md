@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.119] - 2026-12-30
+
+### Added
+
+- Module Vie : infobulle au survol de la vie (cœur et PV) affichant « Points de vie : X / Y ».
+
 ## [0.17.118] - 2026-12-30
 
 ### Changed

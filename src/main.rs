@@ -973,6 +973,14 @@ impl App {
             [0.54, 0.24, 0.82, 1.0],
             xs[3], cy_b, po, 11.0 * e,
         );
+        // Infobulle au survol de la vie (cœur et PV).
+        let vie_x0 = cx - hw / 2.0 - 8.0 * e;
+        let vie_x1 = cx + hw / 2.0 + 8.0 * e;
+        let vie_y0 = ty1 - 4.0 * e;
+        let vie_y1 = ty2 + 16.0 * e;
+        if souris.0 >= vie_x0 && souris.0 <= vie_x1 && souris.1 >= vie_y0 && souris.1 <= vie_y1 {
+            Self::dessiner_infobulle_survol(moteur, souris.0, souris.1, &format!("Points de vie : {} / {}", pv, pv_max));
+        }
         // Infobulles au survol des badges.
         let labels = ["Points d'action", "Points de mouvement", "Points d'initiative", "Points de portée"];
         let r_badge = r + bord;
