@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.116] - 2026-12-30
+
+### Fixed
+
+- Module Emotes : l'infobulle au survol s'affiche désormais au-dessus des boutons d'emote (dessinée après la boucle des boutons).
+
 ## [0.17.115] - 2026-12-30
 
 ### Changed

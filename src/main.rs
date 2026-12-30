@@ -3487,6 +3487,7 @@ impl ApplicationHandler for App {
                                 let emotes = ["Salut", "Bravo", "Rire", "Triste", "Colère", "Merci"];
                                 // Boutons d'emote de 20 x 20 px, libellé centré en dessous.
                                 let cell = 20.0; let col_pitch = 26.0; let row_pitch = 26.0;
+                                let mut emote_survole: Option<&str> = None;
                                 for (i, e) in emotes.iter().enumerate() {
                                     let col = i % 3; let row = i / 3;
                                     let cx = x0 + 6.0 + col as f32 * col_pitch;
@@ -3495,8 +3496,11 @@ impl ApplicationHandler for App {
                                     let fond = if survole { [0.26, 0.3, 0.52, 0.98] } else { [0.15, 0.15, 0.3, 0.9] };
                                     m.ui_rect(cx, cy, cell, cell, fond);
                                     if survole {
-                                        Self::dessiner_infobulle_survol(m, mx, my, e);
+                                        emote_survole = Some(e);
                                     }
+                                }
+                                if let Some(e) = emote_survole {
+                                    Self::dessiner_infobulle_survol(m, mx, my, e);
                                 }
                             }
                             Module::Chat => {
