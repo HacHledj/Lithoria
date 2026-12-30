@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.135] - 2026-12-30
+
+### Fixed
+
+- Module Fin de tour : infobulle au survol du bouton principal ("Terminer le tour" / "Se déclarer prêt").
+
 ## [0.17.134] - 2026-12-30
 
 ### Fixed

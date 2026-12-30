@@ -1900,6 +1900,14 @@ impl App {
         let bh = 32.0;
         let (mx, my) = mouse_pos;
         let survol = mx >= bx && mx <= bx + bw && my >= by && my <= by + bh;
+        if survol {
+            let texte = if partie.placement_termine {
+                "Terminer le tour"
+            } else {
+                "Se déclarer prêt"
+            };
+            Self::dessiner_infobulle_survol(m, mx, my, texte);
+        }
         let est_son_tour = !partie.combat_termine
             && (if partie.placement_termine {
                 partie.etat.est_tour_joueur()
