@@ -511,6 +511,17 @@ impl ModuleHud {
         self.deplace = false;
     }
 
+    /// Place le module juste à gauche d'un autre module, en alignant les bas.
+    pub fn placer_a_gauche_de(&mut self, autre_position: (f32, f32), autre_taille: (f32, f32), largeur_fenetre: f32, hauteur_fenetre: f32) {
+        let x = autre_position.0 - self.taille.0;
+        let y = autre_position.1 + autre_taille.1 - self.taille.1;
+        let max_x = (largeur_fenetre - self.taille.0).max(0.0);
+        let max_y = (hauteur_fenetre - self.taille.1).max(0.0);
+        self.position = (x.clamp(0.0, max_x), y.clamp(0.0, max_y));
+        self.positionnee = true;
+        self.deplace = false;
+    }
+
     /// Dessine le fond, la barre de titre (titre centré), le bouton d'options
     /// et la croix de fermeture du module. Le bouton sous la souris est mis en
     /// surbrillance.
@@ -1200,7 +1211,7 @@ impl ModulesHud {
         match module {
             Module::MicroMenu => etat.placer_a_droite(largeur, hauteur),
             Module::VieCaracteristiques => etat.placer_en_bas_centre(largeur, hauteur),
-            Module::BarreSortsObjets => etat.placer_a_droite_de(vie.0, vie.1, largeur, hauteur),
+            Module::BarreSortsObjets => etat.placer_a_gauche_de(vie.0, vie.1, largeur, hauteur),
             Module::Emotes => etat.placer_a_droite_de(chat.0, chat.1, largeur, hauteur),
             Module::MiniCarte => etat.placer_en_bas_droite(largeur, hauteur),
             Module::Chat => etat.placer_en_bas_gauche(largeur, hauteur),
@@ -1594,7 +1605,7 @@ mod tests {
     }
 
     #[test]
-    fn barre_de_sort_se_place_a_droite_de_la_vie_deplacee() {
+    fn barre_de_sort_se_place_a_gauche_de_la_vie_deplacee() {
         let mut hud = ModulesHud::nouveau();
         let v = hud.get_mut(Module::VieCaracteristiques);
         v.position = (500.0, 400.0);
@@ -1605,7 +1616,7 @@ mod tests {
         b.position = (10.0, 10.0);
         hud.placer_par_defaut(Module::BarreSortsObjets, 1400.0, 800.0);
         let b = hud.get(Module::BarreSortsObjets);
-        assert_eq!(b.position, (650.0, 400.0 + 120.0 - b.taille.1));
+        assert_eq!(b.position, (500.0 - b.taille.0, 400.0 + 120.0 - b.taille.1));
         assert!(!b.deplace);
     }
 

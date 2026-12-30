@@ -1562,7 +1562,7 @@ impl ApplicationHandler for App {
                                 vie_pos = etat.position;
                                 vie_taille = etat.taille;
                             }
-                            Module::BarreSortsObjets => etat.placer_a_droite_de(vie_pos, vie_taille, sw, sh),
+                            Module::BarreSortsObjets => etat.placer_a_gauche_de(vie_pos, vie_taille, sw, sh),
                             Module::Emotes => {}
                             Module::MiniCarte => etat.placer_en_bas_droite(sw, sh),
                             Module::Chat => etat.placer_en_bas_gauche(sw, sh),
@@ -3282,7 +3282,7 @@ impl ApplicationHandler for App {
                             let v = self.modules.get(Module::VieCaracteristiques);
                             (v.position, v.taille)
                         };
-                        self.modules.get_mut(Module::BarreSortsObjets).placer_a_droite_de(vie_pos, vie_taille, sw, sh);
+                        self.modules.get_mut(Module::BarreSortsObjets).placer_a_gauche_de(vie_pos, vie_taille, sw, sh);
                     }
                     if self.modules.get(Module::MiniCarte).visible
                         && !self.modules.get(Module::MiniCarte).positionnee

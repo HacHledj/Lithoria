@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.113] - 2026-12-30
+
+### Changed
+
+- Position par défaut de la barre de sorts : elle se place désormais à gauche du module Vie (au lieu de la droite).
+
 ## [0.17.112] - 2026-12-30
 
 ### Fixed
