@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.129] - 2026-12-30
+
+### Changed
+
+- Decoupage de `traiter_clavier_jeu` en `traiter_clavier_modules`, `traiter_clavier_jeu` et `traiter_clavier_deplacement` avec dispatcher (`traiter_clavier_jeu_dispatcher`), conversion des `return;` en `return true;` dans les helpers et court-circuit dans le dispatcher.
+
 ## [0.17.128] - 2026-12-30
 
 ### Changed

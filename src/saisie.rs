@@ -21,7 +21,7 @@ impl App {
         if self.traiter_clavier_raccourci(code, text.clone()) {
             return;
         }
-        self.traiter_clavier_jeu(code, text);
+        self.traiter_clavier_jeu_dispatcher(code, text);
     }
 
     pub fn traiter_clavier_relache(&mut self, code: winit::keyboard::KeyCode) {
@@ -1795,11 +1795,17 @@ impl App {
         false
     }
 
-    fn traiter_clavier_jeu(
-        &mut self,
-        code: winit::keyboard::KeyCode,
-        text: Option<winit::keyboard::SmolStr>,
-    ) {
+    fn traiter_clavier_jeu_dispatcher(&mut self, code: winit::keyboard::KeyCode, text: Option<winit::keyboard::SmolStr>) {
+        if self.traiter_clavier_modules(code, text.as_deref()) {
+            return;
+        }
+        if self.traiter_clavier_deplacement(code) {
+            return;
+        }
+        self.traiter_clavier_jeu(code, text);
+    }
+
+    fn traiter_clavier_modules(&mut self, code: winit::keyboard::KeyCode, text: Option<&str>) -> bool {
         // Track ctrl via key too
         if code == KeyCode::ControlLeft || code == KeyCode::ControlRight {
             self.ctrl_down = true;
@@ -1820,7 +1826,7 @@ impl App {
             }
             if self.panneau_ouvert() {
                 self.fermer_panneaux();
-                return;
+                return true;
             }
             if self.mode == Mode::Multijoueur {
                 if let Some(c) = self.client.as_mut() {
@@ -1830,7 +1836,7 @@ impl App {
                 self.mode = Mode::Exploration;
                 self.message_jeu = "Multijoueur quitté.".to_string();
                 self.mettre_a_jour_titre();
-                return;
+                return true;
             }
         }
         if code == KeyCode::ControlLeft || code == KeyCode::ControlRight { /* handled */ }
@@ -1839,26 +1845,26 @@ impl App {
         if code == KeyCode::KeyE && !self.ctrl_down {
             self.mode_editeur = !self.mode_editeur;
             self.mettre_a_jour_titre();
-            return;
+            return true;
         }
 
         // Panneaux
         if !self.mode_editeur && self.mode == Mode::Exploration {
-            if self.est_raccourci_cfg(code, text.as_deref(), &self.options_raccourci_fiche_carac) {
+            if self.est_raccourci_cfg(code, text, &self.options_raccourci_fiche_carac) {
                 self.basculer_panneau(Module::FicheHeros);
-                return;
+                return true;
             }
             if code == KeyCode::KeyS {
                 self.basculer_panneau(Module::Sorts);
-                return;
+                return true;
             }
             if self.est_raccourci_cfg(
                 code,
-                text.as_deref(),
+                text,
                 &self.options_raccourci_ouvrir_inventaire,
             ) {
                 self.basculer_panneau(Module::Inventaire);
-                return;
+                return true;
             }
         }
 
@@ -1891,19 +1897,19 @@ impl App {
                     }
                     if modifie {
                         self.mettre_a_jour_titre();
-                        return;
+                        return true;
                     }
                 }
                 if code == KeyCode::Backspace {
                     self.texte_champ.pop();
                     self.champ_nouveau = false;
                     self.mettre_a_jour_titre();
-                    return;
+                    return true;
                 }
                 if code == KeyCode::Enter {
                     let Some(i) = self.champ_carac else {
                         self.mettre_a_jour_titre();
-                        return;
+                        return true;
                     };
                     if let Ok(v) = self.texte_champ.parse::<i32>() {
                         let spent = [
@@ -1930,11 +1936,15 @@ impl App {
                     self.champ_carac = None;
                     self.champ_nouveau = false;
                     self.mettre_a_jour_titre();
-                    return;
+                    return true;
                 }
             }
         }
+        false
+    }
 
+    fn traiter_clavier_jeu(&mut self, code: winit::keyboard::KeyCode, text: Option<winit::keyboard::SmolStr>) {
+        let panneau_ouvert = self.panneau_ouvert();
         // Raccourci « Fin de tour » : pendant la phase de placement, valide
         // le placement (bouton « Prêt ») ; sinon passe le tour.
         if self.mode == Mode::Combat
@@ -2026,48 +2036,9 @@ impl App {
                 return;
             }
 
-            // Exploration
-            if self.mode == Mode::Exploration {
-                let delta = match code {
-                    KeyCode::ArrowUp => Some((0, -1)),
-                    KeyCode::ArrowDown => Some((0, 1)),
-                    KeyCode::ArrowLeft => Some((-1, 0)),
-                    KeyCode::ArrowRight => Some((1, 0)),
-                    _ => None,
-                };
-                if let Some((dx, dy)) = delta {
-                    let np = Position::nouveau(self.pos_joueur.x + dx, self.pos_joueur.y + dy);
-                    if self.carte.est_dans(&np) {
-                        let ok = self
-                            .carte
-                            .case(&np)
-                            .map(|t| t.est_praticable_dans(&Contexte::Exploration))
-                            .unwrap_or(false);
-                        if ok {
-                            self.pos_joueur = np;
-                            if let Some(mp) = self.monstre_pos
-                                && self.pos_joueur.distance_chebyshev(&mp) <= 1
-                            {
-                                self.partie
-                                    .demarrer_combat(&self.heros, self.pos_joueur, mp);
-                                self.partie.placer_heros_aleatoire(&self.carte);
-                                self.partie.placer_monstre_placement(&self.carte);
-                                self.placement_timer = 30.0;
-                                self.mode = Mode::Combat;
-                                self.monstre_attente = 0.0;
-                                self.combat_retourne = false;
-                                self.message_jeu = "Combat !".to_string();
-                            }
-                            if self.mode == Mode::Exploration {
-                                self.verifier_sortie();
-                            }
-                        }
-                    }
-                    self.mettre_a_jour_titre();
-                    return;
-                }
+            if self.traiter_clavier_deplacement(code) {
+                return;
             }
-
             // Combat
             if self.mode == Mode::Combat
                 && !self.partie.combat_termine
@@ -2320,4 +2291,49 @@ impl App {
         }
         self.mettre_a_jour_titre();
     }
+
+    fn traiter_clavier_deplacement(&mut self, code: winit::keyboard::KeyCode) -> bool {
+        if self.mode == Mode::Exploration {
+                let delta = match code {
+                    KeyCode::ArrowUp => Some((0, -1)),
+                    KeyCode::ArrowDown => Some((0, 1)),
+                    KeyCode::ArrowLeft => Some((-1, 0)),
+                    KeyCode::ArrowRight => Some((1, 0)),
+                    _ => None,
+                };
+                if let Some((dx, dy)) = delta {
+                    let np = Position::nouveau(self.pos_joueur.x + dx, self.pos_joueur.y + dy);
+                    if self.carte.est_dans(&np) {
+                        let ok = self
+                            .carte
+                            .case(&np)
+                            .map(|t| t.est_praticable_dans(&Contexte::Exploration))
+                            .unwrap_or(false);
+                        if ok {
+                            self.pos_joueur = np;
+                            if let Some(mp) = self.monstre_pos
+                                && self.pos_joueur.distance_chebyshev(&mp) <= 1
+                            {
+                                self.partie
+                                    .demarrer_combat(&self.heros, self.pos_joueur, mp);
+                                self.partie.placer_heros_aleatoire(&self.carte);
+                                self.partie.placer_monstre_placement(&self.carte);
+                                self.placement_timer = 30.0;
+                                self.mode = Mode::Combat;
+                                self.monstre_attente = 0.0;
+                                self.combat_retourne = false;
+                                self.message_jeu = "Combat !".to_string();
+                            }
+                            if self.mode == Mode::Exploration {
+                                self.verifier_sortie();
+                            }
+                        }
+                    }
+                    self.mettre_a_jour_titre();
+                    return true;
+                }
+        }
+        false
+    }
+
 }
