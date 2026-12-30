@@ -27,11 +27,11 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::Window;
 mod carte;
+mod mise_a_jour;
 mod raccourcis;
 mod rendu;
-mod mise_a_jour;
-mod saisie;
 mod rendu_frame;
+mod saisie;
 
 #[derive(PartialEq, Clone, Copy)]
 enum Mode {
@@ -771,14 +771,14 @@ impl ApplicationHandler for App {
     ) {
         match event {
             WindowEvent::CloseRequested => {
-                        self.traiter_fermeture(event_loop);
-                    }
+                self.traiter_fermeture(event_loop);
+            }
             WindowEvent::Resized(size) => {
-                        self.traiter_redimensionnement(size);
-                    }
+                self.traiter_redimensionnement(size);
+            }
             WindowEvent::ModifiersChanged(m) => {
-                        self.traiter_modifiers(m);
-                    }
+                self.traiter_modifiers(m);
+            }
             WindowEvent::KeyboardInput {
                 event:
                     KeyEvent {
@@ -789,8 +789,8 @@ impl ApplicationHandler for App {
                     },
                 ..
             } => {
-                        self.traiter_clavier_presse(code, text);
-                    }
+                self.traiter_clavier_presse(code, text);
+            }
             WindowEvent::KeyboardInput {
                 event:
                     KeyEvent {
@@ -800,31 +800,31 @@ impl ApplicationHandler for App {
                     },
                 ..
             } => {
-                        self.traiter_clavier_relache(code);
-                    }
+                self.traiter_clavier_relache(code);
+            }
             WindowEvent::MouseWheel { delta, .. } => {
-                        self.traiter_molette(delta);
-                    }
+                self.traiter_molette(delta);
+            }
             WindowEvent::MouseInput {
                 state: ElementState::Released,
                 button,
                 ..
             } => {
-                        self.traiter_clic_souris_relache(button);
-                    }
+                self.traiter_clic_souris_relache(button);
+            }
             WindowEvent::CursorMoved { position, .. } => {
-                        self.traiter_mouvement_souris(position);
-                    }
+                self.traiter_mouvement_souris(position);
+            }
             WindowEvent::MouseInput {
                 state: ElementState::Pressed,
                 button,
                 ..
             } => {
-                        self.traiter_clic_souris_presse(button, event_loop);
-                    }
+                self.traiter_clic_souris_presse(button, event_loop);
+            }
             WindowEvent::RedrawRequested => {
-                        self.traiter_redraw();
-                    }
+                self.traiter_redraw();
+            }
             _ => {}
         }
     }

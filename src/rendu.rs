@@ -150,8 +150,8 @@ impl App {
         App::dessiner_badge(
             moteur,
             (
-            &formes::triangle(xs[0], cy_b, r + bord),
-            &formes::triangle(xs[0], cy_b, r),
+                &formes::triangle(xs[0], cy_b, r + bord),
+                &formes::triangle(xs[0], cy_b, r),
             ),
             [0.16, 0.38, 0.86, 1.0],
             xs[0],
@@ -162,8 +162,8 @@ impl App {
         App::dessiner_badge(
             moteur,
             (
-            &formes::losange(xs[1], cy_b, r + 2.0 * e, r + 2.5 * e),
-            &formes::losange(xs[1], cy_b, r - 1.0 * e, r + 0.5 * e),
+                &formes::losange(xs[1], cy_b, r + 2.0 * e, r + 2.5 * e),
+                &formes::losange(xs[1], cy_b, r - 1.0 * e, r + 0.5 * e),
             ),
             [0.30, 0.62, 0.16, 1.0],
             xs[1],
@@ -174,8 +174,8 @@ impl App {
         App::dessiner_badge(
             moteur,
             (
-            &formes::polygone_regulier(xs[2], cy_b, r + 2.0 * e, 5, 0.0),
-            &formes::polygone_regulier(xs[2], cy_b, r - 1.0 * e, 5, 0.0),
+                &formes::polygone_regulier(xs[2], cy_b, r + 2.0 * e, 5, 0.0),
+                &formes::polygone_regulier(xs[2], cy_b, r - 1.0 * e, 5, 0.0),
             ),
             [0.90, 0.48, 0.08, 1.0],
             xs[2],
@@ -186,8 +186,8 @@ impl App {
         App::dessiner_badge(
             moteur,
             (
-            &formes::polygone_regulier(xs[3], cy_b, r + 2.0 * e, 6, 0.0),
-            &formes::polygone_regulier(xs[3], cy_b, r - 1.0 * e, 6, 0.0),
+                &formes::polygone_regulier(xs[3], cy_b, r + 2.0 * e, 6, 0.0),
+                &formes::polygone_regulier(xs[3], cy_b, r - 1.0 * e, 6, 0.0),
             ),
             [0.54, 0.24, 0.82, 1.0],
             xs[3],

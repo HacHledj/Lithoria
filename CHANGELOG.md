@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.125] - 2026-12-30
+
+### Changed
+
+- Formatage du code avec `cargo fmt` après le découpage de `main.rs`.
+
 ## [0.17.124] - 2026-12-30
 
 ### Changed
