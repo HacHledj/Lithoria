@@ -1019,27 +1019,46 @@ impl App {
     }
 
     /// Infobule discrète au survol d'un bouton : petit encadré sombre près du curseur.
+    /// Le dessin est différé pour passer au-dessus de tous les modules.
     fn dessiner_infobulle_survol(moteur: &mut Moteur3D, mx: f32, my: f32, texte: &str) {
         if texte.is_empty() { return; }
-        let size = 11.0_f32;
-        let pad_x = 6.0_f32;
-        let pad_y = 4.0_f32;
-        let tw = moteur.ui_text_largeur(texte, size) + pad_x * 2.0;
-        let th = size * 1.2 + pad_y * 2.0;
-        let sw = moteur.size.width as f32;
-        let sh = moteur.size.height as f32;
-        let mut tx = mx + 14.0;
-        if tx + tw > sw { tx = (mx - tw - 8.0).max(0.0); }
-        if tx < 0.0 { tx = 0.0; }
-        let mut ty = my + 18.0;
-        if ty + th > sh { ty = (my - th - 8.0).max(0.0); }
-        if ty < 0.0 { ty = 0.0; }
-        // L'infobulle ne doit pas agrandir la taille minimale des modules.
-        moteur.ui_mesure_pause();
-        moteur.ui_rect(tx, ty, tw, th, [0.06, 0.06, 0.1, 0.85]);
-        moteur.ui_rect(tx, ty, tw, 1.0, [0.4, 0.6, 1.0, 0.8]);
-        moteur.ui_text(tx + pad_x, ty + pad_y, texte, size, [0.85, 0.88, 0.95, 1.0]);
-        moteur.ui_mesure_reprendre();
+        let texte = texte.to_string();
+        moteur.ui_post_draws.push(Box::new(move |m| {
+            let size = 11.0_f32;
+            let pad_x = 6.0_f32;
+            let pad_y = 4.0_f32;
+            let tw = m.ui_text_largeur(&texte, size) + pad_x * 2.0;
+            let th = size * 1.2 + pad_y * 2.0;
+            let sw = m.size.width as f32;
+            let sh = m.size.height as f32;
+            let mut tx = mx + 14.0;
+            if tx + tw > sw { tx = (mx - tw - 8.0).max(0.0); }
+            if tx < 0.0 { tx = 0.0; }
+            let mut ty = my + 18.0;
+            if ty + th > sh { ty = (my - th - 8.0).max(0.0); }
+            if ty < 0.0 { ty = 0.0; }
+            m.ui_mesure_pause();
+            m.ui_rect(tx, ty, tw, th, [0.06, 0.06, 0.1, 0.85]);
+            m.ui_rect(tx, ty, tw, 1.0, [0.4, 0.6, 1.0, 0.8]);
+            m.ui_text(tx + pad_x, ty + pad_y, &texte, size, [0.85, 0.88, 0.95, 1.0]);
+            m.ui_mesure_reprendre();
+        }));
+    }
+
+    /// Diffère l'affichage de l'infobulle d'un sort (au-dessus de tout).
+    fn dessiner_infobulle_sort(moteur: &mut Moteur3D, cx: f32, cy: f32, cell: f32, so: &mon_jeu_dragon::sort::InfobulleSort) {
+        let so = so.clone();
+        moteur.ui_post_draws.push(Box::new(move |m| {
+            Self::dessiner_infobulle_sort_imm(m, cx, cy, cell, &so);
+        }));
+    }
+
+    /// Diffère l'affichage de l'infobulle d'un objet (au-dessus de tout).
+    fn dessiner_infobulle_objet(moteur: &mut Moteur3D, cx: f32, cy: f32, cell: f32, oi: &mon_jeu_dragon::donnees::InfobulleObjet) {
+        let oi = oi.clone();
+        moteur.ui_post_draws.push(Box::new(move |m| {
+            Self::dessiner_infobulle_objet_imm(m, cx, cy, cell, &oi);
+        }));
     }
 
     fn dessiner_panneau_fiche(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, modif_carac: &[i32; 6], champ_carac: Option<usize>, texte_champ: &str, message_panneau: &str, souris: (f32, f32), curseur_visible: bool) {
@@ -1267,7 +1286,7 @@ impl App {
     /// Dessine une infobulle de sort à partir de son contenu abstrait,
     /// à droite de la case (cx,cy) de taille cell.
     /// Largeur fixe ; hauteur adaptée au contenu (retour à la ligne automatique).
-    fn dessiner_infobulle_sort(moteur: &mut Moteur3D, cx: f32, cy: f32, cell: f32, so: &mon_jeu_dragon::sort::InfobulleSort) {
+    fn dessiner_infobulle_sort_imm(moteur: &mut Moteur3D, cx: f32, cy: f32, cell: f32, so: &mon_jeu_dragon::sort::InfobulleSort) {
         let tw = 260.0_f32;
         let margin = 6.0_f32;
         let usable = tw - 2.0 * margin;
@@ -1389,7 +1408,7 @@ impl App {
     /// Dessine une infobulle d'objet à partir de son contenu abstrait,
     /// à droite de la case (cx,cy) de taille cell.
     /// Largeur fixe ; hauteur adaptée au contenu (retour à la ligne automatique).
-    fn dessiner_infobulle_objet(moteur: &mut Moteur3D, cx: f32, cy: f32, cell: f32, oi: &mon_jeu_dragon::donnees::InfobulleObjet) {
+    fn dessiner_infobulle_objet_imm(moteur: &mut Moteur3D, cx: f32, cy: f32, cell: f32, oi: &mon_jeu_dragon::donnees::InfobulleObjet) {
         let tw = 260.0_f32;
         let margin = 6.0_f32;
         let usable = tw - 2.0 * margin;
@@ -4276,6 +4295,14 @@ if champ_actif && curseur_visible { affiche.push('|'); }
                         let fy = d.my - d.grab_y;
                         m.ui_rect(fx, fy, cell, cell, [0.15, 0.15, 0.3, 0.95]);
                         m.ui_text(fx + 2.0, fy + 14.0, &d.nom, 8.0, [1.0, 1.0, 1.0, 1.0]);
+                    }
+                }
+
+                // Dessin différé des infobulles (au-dessus de tout).
+                if let Some(m) = self.moteur.as_mut() {
+                    let draws = std::mem::take(&mut m.ui_post_draws);
+                    for draw in draws {
+                        draw(m);
                     }
                 }
 

@@ -180,6 +180,8 @@ pub struct Moteur3D {
     mesure_max: (f32, f32),
     // Plancher vertical : les éléments dessinés plus haut sont comptés à partir de ce y.
     mesure_plancher_haut: f32,
+    // Dessins différés (infobulles) pour qu'ils passent au-dessus de tout.
+    pub ui_post_draws: Vec<Box<dyn FnOnce(&mut Moteur3D)>>,
 }
 
 impl Moteur3D {
@@ -323,6 +325,7 @@ impl Moteur3D {
             mesure_min: (f32::INFINITY, f32::INFINITY),
             mesure_max: (f32::NEG_INFINITY, f32::NEG_INFINITY),
             mesure_plancher_haut: f32::NEG_INFINITY,
+            ui_post_draws: Vec::new(),
         }
     }
 
