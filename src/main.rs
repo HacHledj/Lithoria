@@ -863,6 +863,17 @@ impl App {
     }
 
     /// Dessine le badge d'une caractéristique (PA, PM, PO, PI).
+    /// Couleur d'un champ de saisie de texte selon qu'il est actif ou survolé.
+    fn couleur_champ(actif: bool, survole: bool) -> [f32; 4] {
+        if actif {
+            [0.2, 0.2, 0.45, 0.95]
+        } else if survole {
+            [0.18, 0.18, 0.34, 0.98]
+        } else {
+            [0.1, 0.1, 0.2, 0.95]
+        }
+    }
+
     fn dessiner_badge(moteur: &mut Moteur3D, contour: &[(f32, f32)], fond: &[(f32, f32)], couleur: [f32; 4], cx: f32, cy: f32, valeur: u32, taille: f32) {
         moteur.ui_polygone(contour, [couleur[0] * 0.45, couleur[1] * 0.45, couleur[2] * 0.45, 1.0]);
         moteur.ui_polygone(fond, couleur);
@@ -1046,23 +1057,34 @@ impl App {
             let by = y + i as f32 * 40.0;
             let val_affiche = (vals[i] as i32 - spent[i] + modif_carac[i]).max(0) as u32;
             moteur.ui_text(x, by + 6.0, &format!("{} : {}", noms[i], val_affiche), 16.0, [1.0,1.0,1.0,1.0]);
+            let dans_ligne = souris.1 >= by && souris.1 <= by + 28.0;
+            let sur_bouton = |bx: f32, bw: f32| dans_ligne && souris.0 >= x + bx && souris.0 <= x + bx + bw;
+            let survol_min = sur_bouton(150.0, 50.0);
+            let survol_moins = sur_bouton(210.0, 40.0);
+            let survol_champ = sur_bouton(260.0, 60.0);
+            let survol_plus = sur_bouton(330.0, 40.0);
+            let survol_max = sur_bouton(380.0, 50.0);
             // MIN
-            moteur.ui_rect(x + 150.0, by, 50.0, 28.0, [0.3, 0.15, 0.15, 0.9]);
+            let fond_min = if survol_min { [0.45, 0.25, 0.25, 0.98] } else { [0.3, 0.15, 0.15, 0.9] };
+            moteur.ui_rect(x + 150.0, by, 50.0, 28.0, fond_min);
             moteur.ui_text(x + 160.0, by + 6.0, "MIN", 14.0, [1.0,1.0,1.0,1.0]);
             // -1
-            moteur.ui_rect(x + 210.0, by, 40.0, 28.0, [0.3, 0.15, 0.15, 0.9]);
+            let fond_moins = if survol_moins { [0.45, 0.25, 0.25, 0.98] } else { [0.3, 0.15, 0.15, 0.9] };
+            moteur.ui_rect(x + 210.0, by, 40.0, 28.0, fond_moins);
             moteur.ui_text(x + 222.0, by + 6.0, "-1", 14.0, [1.0,1.0,1.0,1.0]);
             // Champ quantite.
-            let field_color = if champ_carac == Some(i) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
+            let field_color = if champ_carac == Some(i) { [0.2, 0.2, 0.45, 0.95] } else if survol_champ { [0.18, 0.18, 0.34, 0.98] } else { [0.1, 0.1, 0.2, 0.95] };
             moteur.ui_rect(x + 260.0, by, 60.0, 28.0, field_color);
             let texte = if champ_carac == Some(i) { texte_champ } else { "" };
             let affiche = if texte.is_empty() { modif_carac[i].to_string() } else { texte.to_string() };
             moteur.ui_text(x + 268.0, by + 6.0, &affiche, 14.0, [1.0,1.0,1.0,1.0]);
             // +1
-            moteur.ui_rect(x + 330.0, by, 40.0, 28.0, [0.15, 0.3, 0.15, 0.9]);
+            let fond_plus = if survol_plus { [0.25, 0.45, 0.25, 0.98] } else { [0.15, 0.3, 0.15, 0.9] };
+            moteur.ui_rect(x + 330.0, by, 40.0, 28.0, fond_plus);
             moteur.ui_text(x + 342.0, by + 6.0, "+1", 14.0, [1.0,1.0,1.0,1.0]);
             // MAX
-            moteur.ui_rect(x + 380.0, by, 50.0, 28.0, [0.15, 0.3, 0.15, 0.9]);
+            let fond_max = if survol_max { [0.25, 0.45, 0.25, 0.98] } else { [0.15, 0.3, 0.15, 0.9] };
+            moteur.ui_rect(x + 380.0, by, 50.0, 28.0, fond_max);
             moteur.ui_text(x + 390.0, by + 6.0, "MAX", 14.0, [1.0,1.0,1.0,1.0]);
         }
         y += 6.0 * 40.0 + 10.0;
@@ -1098,10 +1120,11 @@ impl App {
         }
     }
 
-    fn dessiner_panneau_sorts(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, onglet_actif: usize, message_panneau: &str) {
+    fn dessiner_panneau_sorts(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, onglet_actif: usize, message_panneau: &str, souris: (f32, f32)) {
         let (x0, y0) = module.position;
         let etat = module;
         let hauteur = module.taille.1;
+        // Marges uniformes de 24 px à gauche et à droite, comme les autres panneaux.
         let x = x0 + 24.0; let y = y0 + etat.hauteur_barre() + 12.0;
         // Onglets.
         let tab_y = y + 4.0;
@@ -1110,9 +1133,16 @@ impl App {
         let nom_classe = heros.classe.to_uppercase();
         let onglets = [nom_classe.as_str(), "COMMUNS"];
         for (k, label) in onglets.iter().enumerate() {
-            let tx = x + 16.0 + k as f32 * (tab_w + 4.0);
+            let tx = x + k as f32 * (tab_w + 4.0);
             let actif = k == onglet_actif;
-            let col = if actif { [0.25, 0.35, 0.55, 0.95] } else { [0.15, 0.15, 0.2, 0.9] };
+            let survole = souris.0 >= tx && souris.0 <= tx + tab_w && souris.1 >= tab_y && souris.1 <= tab_y + tab_h;
+            let col = if actif {
+                if survole { [0.32, 0.44, 0.68, 0.98] } else { [0.25, 0.35, 0.55, 0.95] }
+            } else if survole {
+                [0.24, 0.26, 0.36, 0.95]
+            } else {
+                [0.15, 0.15, 0.2, 0.9]
+            };
             moteur.ui_rect(tx, tab_y, tab_w, tab_h, col);
             let tw = moteur.ui_text_largeur(label, 12.0);
             moteur.ui_text(tx + (tab_w - tw) / 2.0, tab_y + moteur.ui_decalage_vertical(12.0, tab_h), label, 12.0, [1.0, 1.0, 1.0, 1.0]);
@@ -1134,9 +1164,12 @@ impl App {
             for (i, sort) in liste.iter().enumerate() {
                 let col = i % cols;
                 let row = i / cols;
-                let cx = x + 16.0 + col as f32 * (entry_w + gap);
+                let cx = x + col as f32 * (entry_w + gap);
                 let cy = y + 40.0 + row as f32 * (entry_h + gap);
-                moteur.ui_rect(cx, cy, icon, icon, [0.12, 0.12, 0.22, 0.8]);
+                let survole = souris.0 >= cx && souris.0 <= cx + entry_w && souris.1 >= cy && souris.1 <= cy + entry_h;
+                let fond_entree = if survole { [0.18, 0.22, 0.38, 0.75] } else { [0.1, 0.1, 0.18, 0.35] };
+                moteur.ui_rect(cx, cy, entry_w, entry_h, fond_entree);
+                moteur.ui_rect(cx, cy, icon, icon, if survole { [0.22, 0.22, 0.38, 0.9] } else { [0.12, 0.12, 0.22, 0.8] });
                 moteur.ui_text(cx + icon + 6.0, cy + moteur.ui_decalage_vertical(11.0, icon), sort, 11.0, [1.0, 1.0, 1.0, 1.0]);
             }
         }
@@ -1382,7 +1415,7 @@ impl App {
         }
     }
 
-    fn dessiner_panneau_inventaire(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, message_panneau: &str) {
+    fn dessiner_panneau_inventaire(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, message_panneau: &str, souris: (f32, f32)) {
         let (x0, y0) = module.position;
         let etat = module;
         let hauteur = module.taille.1;
@@ -1392,7 +1425,9 @@ impl App {
         moteur.ui_text(left_x, y0 + etat.hauteur_barre() + 12.0, "Équipement", 20.0, [1.0, 0.84, 0.0, 1.0]);
         let slot_size = 45.0;
         for (empl, sx, sy) in App::positions_slots_equipement(x0, y0) {
-            moteur.ui_rect(sx, sy, slot_size, slot_size, [0.12, 0.12, 0.22, 0.8]);
+            let survole = souris.0 >= sx && souris.0 <= sx + slot_size && souris.1 >= sy && souris.1 <= sy + slot_size;
+            let fond = if survole { [0.2, 0.22, 0.38, 0.9] } else { [0.12, 0.12, 0.22, 0.8] };
+            moteur.ui_rect(sx, sy, slot_size, slot_size, fond);
             moteur.ui_text(sx, sy - 14.0, empl.nom(), 10.0, [0.83, 0.83, 0.83, 1.0]);
             if let Some(obj) = heros.equipement.lire(empl) {
                 moteur.ui_text(sx + 3.0, sy + 6.0, &obj.nom, 9.0, [1.0, 1.0, 1.0, 1.0]);
@@ -1415,7 +1450,9 @@ impl App {
             let row = i / cols;
             let cx = grid_x + col as f32 * (cell + gap);
             let cy = y0 + 70.0 + row as f32 * (cell + gap);
-            moteur.ui_rect(cx, cy, cell, cell, [0.12, 0.12, 0.22, 0.8]);
+            let survole = souris.0 >= cx && souris.0 <= cx + cell && souris.1 >= cy && souris.1 <= cy + cell;
+            let fond = if survole { [0.2, 0.22, 0.38, 0.9] } else { [0.12, 0.12, 0.22, 0.8] };
+            moteur.ui_rect(cx, cy, cell, cell, fond);
             moteur.ui_text(cx + 2.0, cy + 2.0, &objet.nom, 10.0, [1.0, 1.0, 1.0, 1.0]);
             moteur.ui_text(cx + 2.0, cy + 22.0, &objet.emplacement.nom(), 9.0, [0.83, 0.83, 0.83, 1.0]);
         }
@@ -2206,7 +2243,7 @@ impl ApplicationHandler for App {
                     for (i, _s) in liste.iter().enumerate() {
                         let col = i % cols;
                         let row = i / cols;
-                        let cx = x0 + 24.0 + 16.0 + col as f32 * (entry_w + gap);
+                        let cx = x0 + 24.0 + col as f32 * (entry_w + gap);
                         let cy = y0 + etat_panneau.hauteur_barre() + 12.0 + 40.0 + row as f32 * (entry_h + gap);
                         let mx = self.mouse_pos.0; let my = self.mouse_pos.1;
                         if mx >= cx && mx <= cx + entry_w && my >= cy && my <= cy + entry_h {
@@ -2870,7 +2907,7 @@ impl ApplicationHandler for App {
                             let tab_h = 28.0_f32;
                             let tab_w = (etat_panneau.taille.0 - 48.0 - 4.0) / 2.0;
                             for k in 0..2usize {
-                                let tx = x0 + 24.0 + 16.0 + k as f32 * (tab_w + 4.0);
+                                let tx = x0 + 24.0 + k as f32 * (tab_w + 4.0);
                                 if mx >= tx && mx <= tx + tab_w && my >= tab_y && my <= tab_y + tab_h {
                                     self.sorts_onglet = k;
                                     self.sort_survole_panneau = None;
@@ -2892,7 +2929,7 @@ impl ApplicationHandler for App {
                             for (i, s) in liste.iter().enumerate() {
                                 let col = i % cols;
                                 let row = i / cols;
-                                let cx = x0 + 24.0 + 16.0 + col as f32 * (entry_w + gap);
+                                let cx = x0 + 24.0 + col as f32 * (entry_w + gap);
                                 let cy = y0 + etat_panneau.hauteur_barre() + 12.0 + 40.0 + row as f32 * (entry_h + gap);
                                 if mx >= cx && mx <= cx + entry_w && my >= cy && my <= cy + entry_h {
                                     self.drag_sort = Some(DragSort { source: DragSource::Panneau, nom: s.clone(), mx, my, grab_x: mx - cx, grab_y: my - cy });
@@ -3261,7 +3298,7 @@ impl ApplicationHandler for App {
                     }
                     for etat in self.modules.visibles_mut() {
                         if self.mode_editeur && etat.module.est_panneau() { continue; }
-                        etat.dessiner_cadre(m);
+                        etat.dessiner_cadre(m, self.mouse_pos);
                         m.ui_mesure_debut();
                         match etat.module {
                             Module::MicroMenu => {
@@ -3323,9 +3360,9 @@ impl ApplicationHandler for App {
                                 etat.enregistrer_min_contenu(6.0 + 40.0 + 6.0 + niv_w + 6.0, 24.0);
                             }
                             Module::Sorts => {
-                                App::dessiner_panneau_sorts(m, etat, &self.heros, self.sorts_onglet, &self.message_panneau);
+                                App::dessiner_panneau_sorts(m, etat, &self.heros, self.sorts_onglet, &self.message_panneau, self.mouse_pos);
                                 let lignes = sorts_panneau_lignes;
-                                etat.enregistrer_min_contenu(432.0, 64.0 + lignes as f32 * 38.0);
+                                etat.enregistrer_min_contenu(416.0, 60.0 + lignes as f32 * 38.0);
                                 // Infobulle au survol dans le panneau Sorts.
                                 if let Some(idx) = self.sort_survole_panneau.filter(|_| self.drag_sort.is_none()) {
                                     let liste = &sorts_panneau_actifs_liste;
@@ -3335,7 +3372,7 @@ impl ApplicationHandler for App {
                                             let (x0, y0) = etat.position;
                                             let entry_w = 120.0_f32; let entry_h = 34.0_f32; let gap = 4.0_f32; let cols = 3usize;
                                             let col = idx % cols; let row = idx / cols;
-                                            let cx = x0 + 24.0 + 16.0 + col as f32 * (entry_w + gap);
+                                            let cx = x0 + 24.0 + col as f32 * (entry_w + gap);
                                             let cy = y0 + etat.hauteur_barre() + 12.0 + 40.0 + row as f32 * (entry_h + gap);
                                             Self::dessiner_infobulle_sort(m, cx, cy, 30.0_f32, &so.infobulle());
                                         }
@@ -3343,7 +3380,7 @@ impl ApplicationHandler for App {
                                 }
                             }
                             Module::Inventaire => {
-                                App::dessiner_panneau_inventaire(m, etat, &self.heros, &self.message_panneau);
+                                App::dessiner_panneau_inventaire(m, etat, &self.heros, &self.message_panneau, self.mouse_pos);
                                 etat.enregistrer_min_contenu(625.0, 675.0);
                                 // Infobulle au survol d'un objet du sac ou équipé.
                                 if self.drag_sort.is_none() {
@@ -3377,14 +3414,19 @@ impl ApplicationHandler for App {
                             }
                             Module::Emotes => {
                                 let (x0, y0) = etat.position;
+                                let (mx, my) = self.mouse_pos;
                                 let emotes = ["Salut", "Bravo", "Rire", "Triste", "Colère", "Merci"];
-                                let cell = 60.0; let gap = 6.0;
+                                // Boutons d'emote de 20 x 20 px, libellé centré en dessous.
+                                let cell = 20.0; let col_pitch = 60.0; let row_pitch = 40.0;
                                 for (i, e) in emotes.iter().enumerate() {
                                     let col = i % 3; let row = i / 3;
-                                    let cx = x0 + 6.0 + col as f32 * (cell + gap);
-                                    let cy = y0 + etat.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
-                                    m.ui_rect(cx, cy, cell, cell, [0.15, 0.15, 0.3, 0.9]);
-                                    m.ui_text(cx + 6.0, cy + 22.0, e, 11.0, [1.0, 1.0, 1.0, 1.0]);
+                                    let cx = x0 + 6.0 + col as f32 * col_pitch;
+                                    let cy = y0 + etat.hauteur_barre() + 6.0 + row as f32 * row_pitch;
+                                    let survole = mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell;
+                                    let fond = if survole { [0.26, 0.3, 0.52, 0.98] } else { [0.15, 0.15, 0.3, 0.9] };
+                                    m.ui_rect(cx, cy, cell, cell, fond);
+                                    let tw = m.ui_text_largeur(e, 8.0);
+                                    m.ui_text(cx + (cell - tw) / 2.0, cy + cell + 3.0, e, 8.0, [1.0, 1.0, 1.0, 1.0]);
                                 }
                             }
                             Module::Chat => {
@@ -3541,7 +3583,14 @@ impl ApplicationHandler for App {
                                     let mut bx = x0 + 6.0;
                                     for (i, canal) in CANAUX_CHAT.iter().enumerate() {
                                         let actif = self.chat_canaux_actifs[i];
-                                        let bg = if actif { [0.2, 0.4, 0.7, 0.95] } else { [0.18, 0.18, 0.24, 0.9] };
+                                        let (mx, my) = self.mouse_pos;
+                                        let survole = mx >= bx && mx <= bx + btn_w && my >= by && my <= by + btn_h;
+                                        let bg = match (actif, survole) {
+                                            (true, true) => [0.28, 0.5, 0.8, 0.98],
+                                            (true, false) => [0.2, 0.4, 0.7, 0.95],
+                                            (false, true) => [0.26, 0.26, 0.34, 0.95],
+                                            (false, false) => [0.18, 0.18, 0.24, 0.9],
+                                        };
                                         m.ui_rect(bx, by, btn_w, btn_h, bg);
                                         let tc = if actif { [1.0, 1.0, 1.0, 1.0] } else { [0.55, 0.55, 0.6, 1.0] };
                                         m.ui_text(bx + 4.0, by + 4.0, canal.nom(), 10.0, tc);
@@ -3557,7 +3606,15 @@ impl ApplicationHandler for App {
                                 if visibles.is_empty() {
                                     m.ui_text(x0 + 6.0, msg_top + 6.0, "(aucun message)", 12.0, [0.6, 0.6, 0.6, 1.0]);
                                 }
-                                m.ui_rect(x0 + 6.0, y0 + h - 30.0, w - 12.0, 24.0, [0.12, 0.12, 0.22, 0.9]);
+                                let (mx, my) = self.mouse_pos;
+                                let survol_saisie = mx >= x0 + 6.0 && mx <= x0 + w - 6.0
+                                    && my >= y0 + h - 30.0 && my <= y0 + h - 6.0;
+                                let fond_saisie = match (self.chat_saisie_active, survol_saisie) {
+                                    (true, _) => [0.2, 0.2, 0.45, 0.95],
+                                    (false, true) => [0.18, 0.18, 0.34, 0.98],
+                                    (false, false) => [0.12, 0.12, 0.22, 0.9],
+                                };
+                                m.ui_rect(x0 + 6.0, y0 + h - 30.0, w - 12.0, 24.0, fond_saisie);
                                 if self.chat_saisie_active {
                                     let aff = if self.chat_texte_saisi.is_empty() {
                                         "|".to_string()
@@ -3767,15 +3824,21 @@ impl ApplicationHandler for App {
                         }
                         let items = self.modules.get(module).options_menu();
                         let item_h = 24.0;
+                        let (sx, sy) = self.mouse_pos;
                         for (i, (_, label)) in items.iter().enumerate() {
                             let iy = my + 4.0 + extra + i as f32 * item_h;
+                            let survole = sx >= mx && sx <= mx + mw && sy >= iy && sy <= iy + item_h;
+                            if survole {
+                                m.ui_rect(mx + 2.0, iy, mw - 4.0, item_h - 2.0, [0.24, 0.26, 0.4, 0.95]);
+                            }
                             m.ui_text(mx + 8.0, iy + m.ui_decalage_vertical(14.0, item_h), label, 13.0, [1.0, 1.0, 1.0, 1.0]);
                         }
                     }
                     // Boutons fixes des modules, en haut à droite.
+                    let (mx, my) = self.mouse_pos;
                     let boutons_fixes = self.modules.boutons_fixes(m.size.width as f32);
                     for (_, bouton, actif) in &boutons_fixes {
-                        bouton.dessiner_etat(m, *actif);
+                        bouton.dessiner_etat(m, *actif, bouton.contient(mx, my));
                     }
                     // Bouton Menu Principal en haut à droite.
                     let sw = m.size.width as f32;
@@ -3784,7 +3847,9 @@ impl ApplicationHandler for App {
                     let btn_h = 30.0f32;
                     let bx = sw - btn_w - 10.0;
                     let by = 10.0f32;
-                    m.ui_rect(bx, by, btn_w, btn_h, [0.18, 0.18, 0.28, 0.95]);
+                    let survol_menu = mx >= bx && mx <= bx + btn_w && my >= by && my <= by + btn_h;
+                    let fond_menu = if survol_menu { [0.26, 0.3, 0.52, 0.95] } else { [0.18, 0.18, 0.28, 0.95] };
+                    m.ui_rect(bx, by, btn_w, btn_h, fond_menu);
                     let tw = m.ui_text_largeur("Menu Principal", 14.0);
                     m.ui_text(bx + (btn_w - tw) / 2.0, by + m.ui_decalage_vertical(14.0, btn_h), "Menu Principal", 14.0, [1.0, 1.0, 1.0, 1.0]);
                     // Overlay du menu principal.
@@ -3801,7 +3866,9 @@ impl ApplicationHandler for App {
                         m.ui_rect(px, py, pw, ph, [0.12, 0.12, 0.18, 0.98]);
                         for (i, label) in labels.iter().enumerate() {
                             let byb = py + 10.0 + i as f32 * (bth + gap);
-                            m.ui_rect(px + 10.0, byb, pw - 20.0, bth, [0.22, 0.22, 0.32, 1.0]);
+                            let survole = mx >= px + 10.0 && mx <= px + pw - 10.0 && my >= byb && my <= byb + bth;
+                            let fond_bouton = if survole { [0.3, 0.34, 0.52, 1.0] } else { [0.22, 0.22, 0.32, 1.0] };
+                            m.ui_rect(px + 10.0, byb, pw - 20.0, bth, fond_bouton);
                             let twl = m.ui_text_largeur(label, 16.0);
                             m.ui_text(px + 10.0 + (pw - 20.0 - twl) / 2.0, byb + m.ui_decalage_vertical(16.0, bth), label, 16.0, [1.0, 1.0, 1.0, 1.0]);
                         }
@@ -3832,7 +3899,15 @@ impl ApplicationHandler for App {
                         for i in 0..2usize {
                             let tx = px + 10.0 + i as f32 * tab_w;
                             let actif = self.options_onglet == i;
-                            let bg = if actif { [0.28, 0.28, 0.42, 1.0] } else { [0.20, 0.20, 0.30, 1.0] };
+                            let (mmx, mmy) = self.mouse_pos;
+                            let survole = mmx >= tx && mmx <= tx + tab_w && mmy >= tab_y && mmy <= tab_y + tab_h;
+                            let bg = if actif {
+                                if survole { [0.35, 0.35, 0.52, 1.0] } else { [0.28, 0.28, 0.42, 1.0] }
+                            } else if survole {
+                                [0.28, 0.28, 0.40, 1.0]
+                            } else {
+                                [0.20, 0.20, 0.30, 1.0]
+                            };
                             m.ui_rect(tx, tab_y, tab_w, tab_h, bg);
                             let tw = m.ui_text_largeur(onglets[i], 14.0);
                             m.ui_text(tx + (tab_w - tw) / 2.0, tab_y + m.ui_decalage_vertical(14.0, tab_h), onglets[i], 14.0, [1.0, 1.0, 1.0, 1.0]);
@@ -3879,7 +3954,10 @@ impl ApplicationHandler for App {
                             // En-tête de catégorie.
                             let header_y = cy;
                             if header_y + 24.0 > content_top && header_y < content_bottom {
-                                m.ui_rect(px + 16.0, header_y, pw - 32.0, 24.0, [0.18, 0.18, 0.26, 0.9]);
+                                let (mmx, mmy) = self.mouse_pos;
+                                let survole = mmx >= px + 16.0 && mmx <= px + pw - 16.0 && mmy >= header_y && mmy <= header_y + 24.0;
+                                let fond_cat = if survole { [0.25, 0.25, 0.36, 0.95] } else { [0.18, 0.18, 0.26, 0.9] };
+                                m.ui_rect(px + 16.0, header_y, pw - 32.0, 24.0, fond_cat);
                                 let twc = m.ui_text_largeur(c, 13.0);
                                 m.ui_text(px + 24.0, header_y + m.ui_decalage_vertical(13.0, 24.0), c, 13.0, [0.9, 0.9, 0.95, 1.0]);
                                 let _ = twc;
@@ -3905,7 +3983,8 @@ impl ApplicationHandler for App {
                                     let row_y = cy;
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         m.ui_text(px + 24.0, row_y + 4.0, "Ouvrir Inventaire", 13.0, [0.9, 0.9, 0.95, 1.0]);
-                                        let field_color = if self.options_raccourci_actif == Some(15) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
+                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
+                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(15), survole_champ);
                                         m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
                                         let texte = if self.options_raccourci_actif == Some(15) {
                                             self.options_texte_raccourci.as_str()
@@ -3922,7 +4001,8 @@ impl ApplicationHandler for App {
                                     let row_y = cy;
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         m.ui_text(px + 24.0, row_y + 4.0, "Fiche Caractéristiques", 13.0, [0.9, 0.9, 0.95, 1.0]);
-                                        let field_color = if self.options_raccourci_actif == Some(14) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
+                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
+                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(14), survole_champ);
                                         m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
                                         let texte = if self.options_raccourci_actif == Some(14) {
                                             self.options_texte_raccourci.as_str()
@@ -3942,7 +4022,8 @@ impl ApplicationHandler for App {
                                     let row_y = cy;
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         m.ui_text(px + 24.0, row_y + 4.0, "Fin de tour", 13.0, [0.9, 0.9, 0.95, 1.0]);
-                                        let field_color = if self.options_raccourci_actif == Some(13) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
+                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
+                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(13), survole_champ);
                                         m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
                                         let texte = if self.options_raccourci_actif == Some(13) {
                                             self.options_texte_raccourci.as_str()
@@ -3959,7 +4040,8 @@ impl ApplicationHandler for App {
                                     let row_y = cy;
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         m.ui_text(px + 24.0, row_y + 4.0, "Corps à corps", 13.0, [0.9, 0.9, 0.95, 1.0]);
-                                        let field_color = if self.options_raccourci_actif == Some(12) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
+                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
+                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(12), survole_champ);
                                         m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
                                         let texte = if self.options_raccourci_actif == Some(12) {
                                             self.options_texte_raccourci.as_str()
@@ -3979,7 +4061,8 @@ impl ApplicationHandler for App {
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         let label = format!("Emplacement 1.{}", i + 1);
                                         m.ui_text(px + 24.0, row_y + 4.0, &label, 13.0, [0.9, 0.9, 0.95, 1.0]);
-                                        let field_color = if self.options_raccourci_actif == Some(i) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
+                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
+                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(i), survole_champ);
                                         m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
                                         let texte = if self.options_raccourci_actif == Some(i) {
                                             self.options_texte_raccourci.as_str()
@@ -3997,7 +4080,8 @@ impl ApplicationHandler for App {
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         let label = format!("Emplacement 2.{}", i + 1);
                                         m.ui_text(px + 24.0, row_y + 4.0, &label, 13.0, [0.9, 0.9, 0.95, 1.0]);
-                                        let field_color = if self.options_raccourci_actif == Some(16 + i) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
+                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
+                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(16 + i), survole_champ);
                                         m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
                                         let texte = if self.options_raccourci_actif == Some(16 + i) {
                                             self.options_texte_raccourci.as_str()
@@ -4015,7 +4099,8 @@ impl ApplicationHandler for App {
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         let label = format!("Emplacement 3.{}", i + 1);
                                         m.ui_text(px + 24.0, row_y + 4.0, &label, 13.0, [0.9, 0.9, 0.95, 1.0]);
-                                        let field_color = if self.options_raccourci_actif == Some(28 + i) { [0.2, 0.2, 0.45, 0.95] } else { [0.1, 0.1, 0.2, 0.95] };
+                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
+                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(28 + i), survole_champ);
                                         m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
                                         let texte = if self.options_raccourci_actif == Some(28 + i) {
                                             self.options_texte_raccourci.as_str()
@@ -4044,7 +4129,10 @@ impl ApplicationHandler for App {
                         let bh = 32.0f32;
                         let bx = px + (pw - bw) / 2.0;
                         let by = py + ph - bh - 16.0;
-                        m.ui_rect(bx, by, bw, bh, [0.22, 0.22, 0.32, 1.0]);
+                        let (mmx, mmy) = self.mouse_pos;
+                        let survol_fermer = mmx >= bx && mmx <= bx + bw && mmy >= by && mmy <= by + bh;
+                        let fond_fermer = if survol_fermer { [0.3, 0.34, 0.52, 1.0] } else { [0.22, 0.22, 0.32, 1.0] };
+                        m.ui_rect(bx, by, bw, bh, fond_fermer);
                         let twf = m.ui_text_largeur("Fermer", 14.0);
                         m.ui_text(bx + (bw - twf) / 2.0, by + m.ui_decalage_vertical(14.0, bh), "Fermer", 14.0, [1.0, 1.0, 1.0, 1.0]);
                     }

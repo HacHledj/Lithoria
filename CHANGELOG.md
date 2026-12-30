@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.104] - 2026-12-30
+
+### Added
+
+- Surbrillance au survol des boutons fixes en haut à droite (Micro menu, Expériences, etc.) et du bouton Menu Principal, ainsi que des boutons de son menu.
+- Surbrillance au survol des onglets et des sorts du panneau Sorts, des emplacements de l'Inventaire, des boutons d'options et de fermeture des modules, des entrées du menu d'options des modules et des boutons de la fenêtre Options.
+- Surbrillance au survol des boutons MIN, -1, +1, MAX, Réinitialiser et Valider de la Fiche Caractéristiques.
+- Surbrillance au survol de tous les champs de saisie de texte (chat, caractéristiques, raccourcis dans Options).
+
+### Changed
+
+- Boutons du module Emotes : taille 20 x 20 px, libellé centré en dessous, surbrillance au survol.
+- Panneau Sorts : marges uniformes de 24 px à gauche et à droite ; onglets et entrées alignés sur cette marge.
+
 ## [0.17.103] - 2026-12-30
 
 ### Added

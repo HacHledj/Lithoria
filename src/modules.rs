@@ -501,25 +501,28 @@ impl ModuleHud {
         self.deplace = false;
     }
 
-    /// Dessine le fond, la barre de titre (titre centré) et la croix de
-    /// fermeture du module.
-    pub fn dessiner_cadre(&self, moteur: &mut Moteur3D) {
+    /// Dessine le fond, la barre de titre (titre centré), le bouton d'options
+    /// et la croix de fermeture du module. Le bouton sous la souris est mis en
+    /// surbrillance.
+    pub fn dessiner_cadre(&self, moteur: &mut Moteur3D, souris: (f32, f32)) {
         let (x, y, w, h) = self.rect();
         let hb = self.hauteur_barre();
+        let options = self.bouton_options();
+        let survol_options = options.contient(souris.0, souris.1);
         moteur.ui_rect(x, y, w, h, [0.05, 0.05, 0.1, 0.95]);
         if self.barre_a_gauche() {
             // Barre de titre verticale à gauche, sans titre.
             moteur.ui_rect(x, y, hb, h, [0.15, 0.15, 0.3, 0.95]);
-            self.bouton_options().dessiner_options_vertical(moteur);
+            options.dessiner_options_vertical_survol(moteur, survol_options);
             if let Some(croix) = self.bouton_fermer() {
-                croix.dessiner(moteur);
+                croix.dessiner_survol(moteur, croix.contient(souris.0, souris.1));
             }
             return;
         }
         moteur.ui_rect(x, y, w, hb, [0.15, 0.15, 0.3, 0.95]);
-        self.bouton_options().dessiner(moteur);
+        options.dessiner_survol(moteur, survol_options);
         if let Some(croix) = self.bouton_fermer() {
-            croix.dessiner(moteur);
+            croix.dessiner_survol(moteur, croix.contient(souris.0, souris.1));
         }
         if !self.barre_reduite {
             let ty = y + moteur.ui_decalage_vertical(14.0, hb);
@@ -650,8 +653,14 @@ impl Bouton {
     /// Dessine le bouton d'options avec trois points alignés verticalement,
     /// à la même taille que les autres modules (police 14).
     pub fn dessiner_options_vertical(&self, moteur: &mut Moteur3D) {
+        self.dessiner_options_vertical_survol(moteur, false);
+    }
+
+    /// Variante avec surbrillance au survol du bouton d'options vertical.
+    pub fn dessiner_options_vertical_survol(&self, moteur: &mut Moteur3D, survole: bool) {
         let (x, y, w, h) = self.rect;
-        moteur.ui_rect(x, y, w, h, [0.15, 0.15, 0.3, 0.9]);
+        let fond = if survole { [0.26, 0.3, 0.52, 0.95] } else { [0.15, 0.15, 0.3, 0.9] };
+        moteur.ui_rect(x, y, w, h, fond);
         let cx = x + w / 2.0;
         for i in 0..3 {
             let ty = y + h / 2.0 - 18.5 + i as f32 * 6.0;
@@ -659,10 +668,16 @@ impl Bouton {
         }
     }
 
-    /// Dessine le bouton d'un module, coloré selon son état actif.
-    pub fn dessiner_etat(&self, moteur: &mut Moteur3D, actif: bool) {
+    /// Dessine le bouton d'un module, coloré selon son état actif ; le fond
+    /// est éclairci si `survole`.
+    pub fn dessiner_etat(&self, moteur: &mut Moteur3D, actif: bool, survole: bool) {
         let (x, y, w, h) = self.rect;
-        let fond = if actif { [0.2, 0.45, 0.25, 0.95] } else { [0.2, 0.2, 0.25, 0.95] };
+        let fond = match (actif, survole) {
+            (true, true) => [0.28, 0.58, 0.34, 0.98],
+            (true, false) => [0.2, 0.45, 0.25, 0.95],
+            (false, true) => [0.3, 0.3, 0.38, 0.98],
+            (false, false) => [0.2, 0.2, 0.25, 0.95],
+        };
         let texte = if actif { [1.0, 1.0, 1.0, 1.0] } else { [0.6, 0.6, 0.6, 1.0] };
         moteur.ui_rect(x, y, w, h, fond);
         let ty = y + moteur.ui_decalage_vertical(12.0, h);
