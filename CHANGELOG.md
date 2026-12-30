@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.131] - 2026-12-30
+
+### Fixed
+
+- Echap ferme desormais le Menu principal et la fenetre Options.
+- Suppression de la fermeture du Menu principal et des Options par clic en dehors (fermeture uniquement par la touche Echap).
+- Bouton Fermer de la fenetre Options desormais cliquable quel que soit le defilement.
+- Clic sur la barre de defilement : la position n est plus centree sur la souris.
+- La phase de placement en combat replace desormais le personnage aleatoirement au debut (mise a jour de la position et du visuel).
+- Les infobulles ne se declenchent plus pour les boutons situes derriere une fenetre ou un module UI au premier plan.
+- Suppression du deplacement du heros a l aide des fleches (deplacement uniquement au clic).
+
 ## [0.17.130] - 2026-12-30
 
 ### Changed

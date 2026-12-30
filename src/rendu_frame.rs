@@ -318,7 +318,12 @@ impl App {
                         );
                     }
                     Module::JaugesExperiences => {
-                        App::dessiner_module_jauges_experience(m, etat, &self.heros, self.mouse_pos);
+                        App::dessiner_module_jauges_experience(
+                            m,
+                            etat,
+                            &self.heros,
+                            self.mouse_pos,
+                        );
                     }
                     Module::Sorts => {
                         App::dessiner_panneau_sorts(
@@ -556,7 +561,11 @@ impl App {
                     survole_fixe = Some(*module);
                 }
             }
-            if let Some(module) = survole_fixe {
+            if let Some(module) = survole_fixe
+                && !self.options_ouvert
+                && !self.menu_principal_ouvert
+                && self.modules.sous(mx, my).is_none()
+            {
                 let texte = module.description_bouton();
                 if !texte.is_empty() {
                     Self::dessiner_infobulle_survol(m, mx, my, texte);
@@ -576,7 +585,11 @@ impl App {
                 [0.18, 0.18, 0.28, 0.95]
             };
             m.ui_rect(bx, by, btn_w, btn_h, fond_menu);
-            if survol_menu {
+            if survol_menu
+                && !self.options_ouvert
+                && !self.menu_principal_ouvert
+                && self.modules.sous(mx, my).is_none()
+            {
                 Self::dessiner_infobulle_survol(m, mx, my, "Ouvrir le menu principal");
             }
             let tw = m.ui_text_largeur("Menu Principal", 14.0);

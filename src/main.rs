@@ -529,12 +529,17 @@ impl App {
                                 .demarrer_combat(&self.heros, self.pos_joueur, mp);
                             self.partie.placer_heros_aleatoire(&self.carte);
                             self.partie.placer_monstre_placement(&self.carte);
+                            self.pos_joueur = self.partie.pos_heros;
+                            self.monstre_pos = Some(self.partie.pos_monstre);
                             self.placement_timer = 30.0;
                             self.mode = Mode::Combat;
                             self.anim_en_cours = false;
                             self.progression_anim = 0.0;
                             self.cible_en_attente = None;
-                            self.hero_visuel = (self.pos_joueur.x as f32, self.pos_joueur.y as f32);
+                            self.hero_visuel = (
+                                self.partie.pos_heros.x as f32,
+                                self.partie.pos_heros.y as f32,
+                            );
                             break 'anim;
                         }
                         if self.mode == Mode::Exploration && self.verifier_sortie() {
@@ -1123,6 +1128,9 @@ fn main() {
         placement_timer_actif: true,
     };
     if let Err(err) = event_loop.run_app(&mut app) {
-        eprintln!("Erreur lors de l'exécution de la boucle d'événements : {}", err);
+        eprintln!(
+            "Erreur lors de l'exécution de la boucle d'événements : {}",
+            err
+        );
     }
 }

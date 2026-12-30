@@ -263,7 +263,13 @@ impl App {
         self.sort_survole = None;
         {
             let etat = self.modules.get(Module::BarreSortsObjets);
-            if etat.visible && self.drag_sort.is_none() {
+            let (mxg, myg) = self.mouse_pos;
+            if etat.visible
+                && self.drag_sort.is_none()
+                && !self.options_ouvert
+                && !self.menu_principal_ouvert
+                && self.modules.sous(mxg, myg) == Some(Module::BarreSortsObjets)
+            {
                 let (x0, y0) = etat.position;
                 let cell = 30.0_f32;
                 let gap = 4.0_f32;
@@ -293,7 +299,13 @@ impl App {
         // Détection du sort survolé dans le panneau Sorts.
         self.sort_survole_panneau = None;
         let etat_panneau = self.modules.get(Module::Sorts);
-        if etat_panneau.visible && self.drag_sort.is_none() {
+        let (mxp, myp) = self.mouse_pos;
+        if etat_panneau.visible
+            && self.drag_sort.is_none()
+            && !self.options_ouvert
+            && !self.menu_principal_ouvert
+            && self.modules.sous(mxp, myp) == Some(Module::Sorts)
+        {
             let (x0, y0) = etat_panneau.position;
             let entry_w = 120.0_f32;
             let entry_h = 34.0_f32;
@@ -317,7 +329,13 @@ impl App {
         self.objet_survole = None;
         self.equipement_survole = None;
         let etat_inv = self.modules.get(Module::Inventaire);
-        if etat_inv.visible && self.drag_sort.is_none() {
+        let (mxi, myi) = self.mouse_pos;
+        if etat_inv.visible
+            && self.drag_sort.is_none()
+            && !self.options_ouvert
+            && !self.menu_principal_ouvert
+            && self.modules.sous(mxi, myi) == Some(Module::Inventaire)
+        {
             let (x0, y0) = etat_inv.position;
             let cell = 45.0_f32;
             let gap = 4.0_f32;
@@ -501,11 +519,9 @@ impl App {
                 let ph = n * btn_h + (n - 1.0) * gap + 20.0;
                 let px = (sw - pw) / 2.0;
                 let py = (sh - ph) / 2.0;
-                let mut clic_interieur = false;
                 for (i, label) in labels.iter().enumerate() {
                     let by = py + 10.0 + i as f32 * (btn_h + gap);
                     if mx >= px + 10.0 && mx <= px + pw - 10.0 && my >= by && my <= by + btn_h {
-                        clic_interieur = true;
                         match *label {
                             "Revenir au jeu" => {
                                 self.menu_principal_ouvert = false;
@@ -527,9 +543,6 @@ impl App {
                         }
                         break;
                     }
-                }
-                if !clic_interieur {
-                    self.menu_principal_ouvert = false;
                 }
                 return true;
             } else {
@@ -604,10 +617,22 @@ impl App {
                     let ratio = visible_h / total_h;
                     let bar_h = (visible_h * ratio).max(20.0);
                     if track_h > bar_h {
-                        let rel = (my - track_y - bar_h / 2.0) / (track_h - bar_h);
+                        let rel = (my - track_y) / (track_h - bar_h);
                         let rel = rel.clamp(0.0, 1.0);
                         self.options_scroll = rel * max_scroll;
                     }
+                    return true;
+                }
+            }
+            // Bouton Fermer (vérifié avant les catégories pour rester cliquable quel que soit le défilement).
+            {
+                let bw = 120.0f32;
+                let bh = 32.0f32;
+                let bx = px + (pw - bw) / 2.0;
+                let by = py + ph - bh - 16.0;
+                if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
+                    self.valider_raccourci_actif();
+                    self.options_ouvert = false;
                     return true;
                 }
             }
@@ -891,24 +916,9 @@ impl App {
                     }
                 }
             }
-            // Bouton Fermer.
-            let bw = 120.0f32;
-            let bh = 32.0f32;
-            let bx = px + (pw - bw) / 2.0;
-            let by = py + ph - bh - 16.0;
-            if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
-                self.valider_raccourci_actif();
-                self.options_ouvert = false;
-                return true;
-            }
             // Clic à l'intérieur mais hors champ : valide le champ actif.
             if !(mx < px || mx > px + pw || my < py || my > py + ph) {
                 self.valider_raccourci_actif();
-            }
-            // Clic en dehors ferme la fenêtre.
-            if mx < px || mx > px + pw || my < py || my > py + ph {
-                self.valider_raccourci_actif();
-                self.options_ouvert = false;
             }
             return true;
         }
@@ -964,7 +974,7 @@ impl App {
                     let total_h = self.chat_msg_h + self.chat_max_scroll;
                     let thumb_h = (self.chat_msg_h / total_h * track_h).max(20.0);
                     if track_h > thumb_h {
-                        let rel = (my - track_y - thumb_h / 2.0) / (track_h - thumb_h);
+                        let rel = (my - track_y) / (track_h - thumb_h);
                         let rel = rel.clamp(0.0, 1.0);
                         self.chat_scroll = rel * self.chat_max_scroll;
                         if self.chat_scroll >= self.chat_max_scroll - 0.5 {
@@ -1806,9 +1816,6 @@ impl App {
         if self.traiter_clavier_modules(code, text.as_deref()) {
             return;
         }
-        if self.traiter_clavier_deplacement(code) {
-            return;
-        }
         self.traiter_clavier_jeu(code, text);
     }
 
@@ -1834,6 +1841,17 @@ impl App {
         if code == KeyCode::Escape {
             if self.mode_editeur {
                 // keep editor but maybe exit? keep
+            }
+            if self.menu_principal_ouvert {
+                self.menu_principal_ouvert = false;
+                self.mettre_a_jour_titre();
+                return true;
+            }
+            if self.options_ouvert {
+                self.valider_raccourci_actif();
+                self.options_ouvert = false;
+                self.mettre_a_jour_titre();
+                return true;
             }
             if self.panneau_ouvert() {
                 self.fermer_panneaux();
@@ -2047,9 +2065,6 @@ impl App {
                 return;
             }
 
-            if self.traiter_clavier_deplacement(code) {
-                return;
-            }
             // Combat
             if self.mode == Mode::Combat
                 && !self.partie.combat_termine
@@ -2301,49 +2316,5 @@ impl App {
             }
         }
         self.mettre_a_jour_titre();
-    }
-
-    fn traiter_clavier_deplacement(&mut self, code: winit::keyboard::KeyCode) -> bool {
-        if self.mode == Mode::Exploration {
-            let delta = match code {
-                KeyCode::ArrowUp => Some((0, -1)),
-                KeyCode::ArrowDown => Some((0, 1)),
-                KeyCode::ArrowLeft => Some((-1, 0)),
-                KeyCode::ArrowRight => Some((1, 0)),
-                _ => None,
-            };
-            if let Some((dx, dy)) = delta {
-                let np = Position::nouveau(self.pos_joueur.x + dx, self.pos_joueur.y + dy);
-                if self.carte.est_dans(&np) {
-                    let ok = self
-                        .carte
-                        .case(&np)
-                        .map(|t| t.est_praticable_dans(&Contexte::Exploration))
-                        .unwrap_or(false);
-                    if ok {
-                        self.pos_joueur = np;
-                        if let Some(mp) = self.monstre_pos
-                            && self.pos_joueur.distance_chebyshev(&mp) <= 1
-                        {
-                            self.partie
-                                .demarrer_combat(&self.heros, self.pos_joueur, mp);
-                            self.partie.placer_heros_aleatoire(&self.carte);
-                            self.partie.placer_monstre_placement(&self.carte);
-                            self.placement_timer = 30.0;
-                            self.mode = Mode::Combat;
-                            self.monstre_attente = 0.0;
-                            self.combat_retourne = false;
-                            self.message_jeu = "Combat !".to_string();
-                        }
-                        if self.mode == Mode::Exploration {
-                            self.verifier_sortie();
-                        }
-                    }
-                }
-                self.mettre_a_jour_titre();
-                return true;
-            }
-        }
-        false
     }
 }
