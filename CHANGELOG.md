@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.99] - 2026-12-30
+
+### Changed
+
+- « Réinitialiser la taille » applique désormais la taille minimale du contenu, recalculée à chaque clic (Barre des sorts, Micro Menu, Suivi de quêtes, Groupe, Altérations et autres modules).
+
 ## [0.17.98] - 2026-12-30
 
 ### Fixed
