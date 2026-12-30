@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.101] - 2026-12-30
+
+### Changed
+
+- Fiche Caractéristiques : le texte « Points à répartir » est plus petit (13 px).
+- Fiche Caractéristiques : le bouton « Réinitialiser » devient un bouton carré avec une flèche circulaire (arc de -π/2 à π).
+- Fiche Caractéristiques : les boutons sont décalés pour rester dans la fiche à sa taille minimale.
+
 ## [0.17.100] - 2026-12-30
 
 ### Fixed

@@ -956,6 +956,39 @@ impl App {
         );
     }
 
+    /// Dessine une flèche circulaire (arc de -PI/2 à PI) centrée en (cx, cy).
+    fn dessiner_fleche_circulaire(moteur: &mut Moteur3D, cx: f32, cy: f32, rayon: f32, epaisseur: f32, couleur: [f32; 4]) {
+        let debut = -std::f32::consts::FRAC_PI_2;
+        let fin = std::f32::consts::PI;
+        let segments = 24usize;
+        let r_in = rayon - epaisseur / 2.0;
+        let r_out = rayon + epaisseur / 2.0;
+        let mut prec: Option<((f32, f32), (f32, f32))> = None;
+        for i in 0..=segments {
+            let a = debut + (fin - debut) * (i as f32 / segments as f32);
+            let (s, c) = a.sin_cos();
+            let p_in = (cx + r_in * c, cy + r_in * s);
+            let p_out = (cx + r_out * c, cy + r_out * s);
+            if let Some((a_in, a_out)) = prec {
+                moteur.ui_polygone(&[a_in, a_out, p_out, p_in], couleur);
+            }
+            prec = Some((p_in, p_out));
+        }
+        // Pointe de flèche à l'extrémité de l'arc (angle = PI).
+        let (s, c) = fin.sin_cos();
+        let pointe = (cx + rayon * c, cy + rayon * s);
+        // Sens de parcours de l'arc à l'angle final : (-sin, cos).
+        let dir = (-s, c);
+        let perp = (-dir.1, dir.0);
+        let longueur = epaisseur * 2.2;
+        let demi_largeur = epaisseur * 1.6;
+        let apex = (pointe.0 + dir.0 * longueur, pointe.1 + dir.1 * longueur);
+        let base = (pointe.0 - dir.0 * 0.0, pointe.1 - dir.1 * 0.0);
+        let b1 = (base.0 + perp.0 * demi_largeur, base.1 + perp.1 * demi_largeur);
+        let b2 = (base.0 - perp.0 * demi_largeur, base.1 - perp.1 * demi_largeur);
+        moteur.ui_polygone(&[apex, b1, b2], couleur);
+    }
+
     fn dessiner_panneau_fiche(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, modif_carac: &[i32; 6], champ_carac: Option<usize>, texte_champ: &str, message_panneau: &str) {
         let (x0, y0) = module.position;
         let (largeur, hauteur) = module.taille;
@@ -1013,13 +1046,14 @@ impl App {
         let total_dispo2 = heros.points_carac as i32 + spent2.iter().sum::<i32>();
         let restants2 = (total_dispo2 - modif_carac.iter().sum::<i32>()).max(0);
         // Compteur a gauche du bouton Valider.
-        moteur.ui_text(x, y + 8.0, &format!("Points à répartir : {} / {}", restants2, total_dispo2), 16.0, [0.83,0.83,0.83,1.0]);
-        // Bouton Reinitialiser.
-        moteur.ui_rect(x + 230.0, y, 130.0, 32.0, [0.3, 0.15, 0.15, 0.95]);
-        moteur.ui_text(x + 242.0, y + 8.0, "Réinitialiser", 14.0, [1.0,1.0,1.0,1.0]);
+        moteur.ui_text(x, y + 9.0, &format!("Points à répartir : {} / {}", restants2, total_dispo2), 13.0, [0.83,0.83,0.83,1.0]);
+        // Bouton réinitialiser : carré avec une flèche circulaire.
+        moteur.ui_rect(x + 272.0, y, 32.0, 32.0, [0.3, 0.15, 0.15, 0.95]);
+        Self::dessiner_fleche_circulaire(moteur, x + 288.0, y + 16.0, 9.0, 2.5, [1.0,1.0,1.0,1.0]);
         // Bouton Valider.
-        moteur.ui_rect(x + 360.0, y, 120.0, 32.0, [0.15, 0.3, 0.5, 0.95]);
-        moteur.ui_text(x + 384.0, y + 8.0, "Valider", 16.0, [1.0,1.0,1.0,1.0]);
+        moteur.ui_rect(x + 310.0, y, 120.0, 32.0, [0.15, 0.3, 0.5, 0.95]);
+        let valider_w = moteur.ui_text_largeur("Valider", 16.0);
+        moteur.ui_text(x + 310.0 + (120.0 - valider_w) / 2.0, y + 8.0, "Valider", 16.0, [1.0,1.0,1.0,1.0]);
         if !message_panneau.is_empty() {
             // Le message ancré en bas ne fait pas partie du contenu mesuré.
             moteur.ui_mesure_pause();
@@ -2725,7 +2759,7 @@ impl ApplicationHandler for App {
                                 }
                                 // Valider.
                                 let valider_y = fy + 198.0 + 6.0 * 40.0 + 10.0;
-                                if mx >= fx + 24.0 + 360.0 && mx <= fx + 24.0 + 360.0 + 120.0 && my >= valider_y && my <= valider_y + 32.0 {
+                                if mx >= fx + 24.0 + 310.0 && mx <= fx + 24.0 + 310.0 + 120.0 && my >= valider_y && my <= valider_y + 32.0 {
                                     // Applique les modifications.
                                     let old_spent = [self.heros.points_repartis.force as i32, self.heros.points_repartis.agilite as i32, self.heros.points_repartis.intelligence as i32, self.heros.points_repartis.chance as i32, self.heros.points_repartis.vitalite as i32, self.heros.points_repartis.sagesse as i32];
                                     let total_dispo = self.heros.points_carac as i32 + old_spent.iter().sum::<i32>();
@@ -2746,7 +2780,7 @@ impl ApplicationHandler for App {
                                     self.mettre_a_jour_titre(); return;
                                 }
                                 // Reinitialiser : remet toutes les modifications en attente a 0.
-                                if mx >= fx + 24.0 + 230.0 && mx <= fx + 24.0 + 230.0 + 130.0 && my >= valider_y && my <= valider_y + 32.0 {
+                                if mx >= fx + 24.0 + 272.0 && mx <= fx + 24.0 + 272.0 + 32.0 && my >= valider_y && my <= valider_y + 32.0 {
                                     self.modif_carac = [0; 6];
                                     self.champ_carac = None; self.texte_champ.clear(); self.champ_nouveau = false;
                                     self.message_panneau = "Modifications annulées.".to_string();
