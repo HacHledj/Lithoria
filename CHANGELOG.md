@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.108] - 2026-12-30
+
+### Changed
+
+- Couleur de focus des champs de saisie de texte : une 3e couleur stable (distincte de la couleur de base et de la couleur au survol) indique que le champ est actif et que l'on peut y écrire. Cette couleur ne clignote plus en synchronisation avec le curseur `|`, qui clignote seul.
+
 ## [0.17.107] - 2026-12-30
 
 ### Added
