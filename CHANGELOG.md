@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.126] - 2026-12-30
+
+### Changed
+
+- Decoupage de `traiter_redraw` en `mettre_a_jour_frame`, `dessiner_hud`, `dessiner_monde`.
+- Decoupage de `traiter_clic_souris_presse` en sous-fonctions par responsabilite.
+- Decoupage de `traiter_clavier_presse` en sous-fonctions par responsabilite.
+- Remplacement des `.unwrap()` de `moteur3d.rs` et `serveur.rs` par des messages explicites / recuperation de mutex empoisonnes.
+
 ## [0.17.125] - 2026-12-30
 
 ### Changed

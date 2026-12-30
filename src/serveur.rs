@@ -15,6 +15,11 @@ use std::thread;
 /// Adresse d'écoute par défaut (réseau local uniquement).
 pub const ADRESSE_DEFAUT: &str = "127.0.0.1:7878";
 
+/// Verrouille un mutex en récupérant le verrou empoisonné plutôt que de paniquer.
+fn deverrouiller<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 struct Partage {
     salon: Mutex<Salon>,
     clients: Mutex<Vec<(u32, TcpStream)>>,
@@ -50,7 +55,7 @@ pub fn servir(listener: TcpListener) -> std::io::Result<()> {
 
 /// Envoie un message à un seul client.
 fn envoyer_a(partage: &Partage, id: u32, message: &MessageServeur) {
-    let mut clients = partage.clients.lock().unwrap();
+    let mut clients = deverrouiller(&partage.clients);
     if let Some((_, flux)) = clients.iter_mut().find(|(cid, _)| *cid == id)
         && ecrire_message(flux, message).is_err()
     {
@@ -60,15 +65,15 @@ fn envoyer_a(partage: &Partage, id: u32, message: &MessageServeur) {
 
 /// Envoie l'état courant du salon à tous les clients connectés.
 fn diffuser(partage: &Partage) {
-    let etat: EtatPartie = partage.salon.lock().unwrap().etat();
+    let etat: EtatPartie = deverrouiller(&partage.salon).etat();
     let message = MessageServeur::Etat(etat);
-    let mut clients = partage.clients.lock().unwrap();
+    let mut clients = deverrouiller(&partage.clients);
     clients.retain_mut(|(_, flux)| ecrire_message(flux, &message).is_ok());
 }
 
 /// Diffuse un message de chat à tous les clients connectés.
 fn diffuser_chat(partage: &Partage, canal: &str, expediteur: &str, texte: &str) {
-    let mut seq = partage.chat_seq.lock().unwrap();
+    let mut seq = deverrouiller(&partage.chat_seq);
     *seq += 1;
     let seq = *seq;
     let message = MessageServeur::Chat {
@@ -77,7 +82,7 @@ fn diffuser_chat(partage: &Partage, canal: &str, expediteur: &str, texte: &str) 
         texte: texte.to_string(),
         seq,
     };
-    let mut clients = partage.clients.lock().unwrap();
+    let mut clients = deverrouiller(&partage.clients);
     clients.retain_mut(|(_, flux)| ecrire_message(flux, &message).is_ok());
 }
 
@@ -106,12 +111,12 @@ fn gerer_client(flux: TcpStream, partage: Arc<Partage>) {
                     let _ = ecrire_message(&mut ecriture, &refus);
                     continue;
                 }
-                let resultat = partage.salon.lock().unwrap().ajouter_joueur(nom);
+                let resultat = deverrouiller(&partage.salon).ajouter_joueur(nom);
                 match resultat {
                     Ok(id) => {
                         mon_id = Some(id);
                         if let Ok(clone) = ecriture.try_clone() {
-                            partage.clients.lock().unwrap().push((id, clone));
+                            deverrouiller(&partage.clients).push((id, clone));
                         }
                         envoyer_a(&partage, id, &MessageServeur::Bienvenue { id });
                         diffuser(&partage);
@@ -131,7 +136,7 @@ fn gerer_client(flux: TcpStream, partage: Arc<Partage>) {
                     let _ = ecrire_message(&mut ecriture, &refus);
                     continue;
                 };
-                let resultat = partage.salon.lock().unwrap().appliquer(id, action);
+                let resultat = deverrouiller(&partage.salon).appliquer(id, action);
                 match resultat {
                     Ok(()) => diffuser(&partage),
                     Err(raison) => {
@@ -154,10 +159,7 @@ fn gerer_client(flux: TcpStream, partage: Arc<Partage>) {
                 if canal != "Global" && canal != "Map" {
                     continue;
                 }
-                let expediteur = partage
-                    .salon
-                    .lock()
-                    .unwrap()
+                let expediteur = deverrouiller(&partage.salon)
                     .combattants
                     .iter()
                     .find(|c| c.id == id)
@@ -170,12 +172,8 @@ fn gerer_client(flux: TcpStream, partage: Arc<Partage>) {
 
     // Déconnexion : on retire le joueur et on prévient les autres.
     if let Some(id) = mon_id {
-        partage
-            .clients
-            .lock()
-            .unwrap()
-            .retain(|(cid, _)| *cid != id);
-        partage.salon.lock().unwrap().abandonner(id);
+        deverrouiller(&partage.clients).retain(|(cid, _)| *cid != id);
+        deverrouiller(&partage.salon).abandonner(id);
         diffuser(&partage);
     }
 }

@@ -1,7 +1,7 @@
 use super::*;
 
 impl App {
-    pub fn traiter_redraw(&mut self) {
+    pub fn mettre_a_jour_frame(&mut self) {
         let now = Instant::now();
         let dt = self
             .dernier_instant
@@ -81,7 +81,9 @@ impl App {
             }
             self.combat_retourne = false;
         }
+    }
 
+    pub fn dessiner_hud(&mut self) {
         // Queue UI
         let apercu_drag = self.modules.apercu_glissement();
         let sorts_panneau_lignes = {
@@ -2116,7 +2118,9 @@ impl App {
                 draw(m);
             }
         }
+    }
 
+    pub fn dessiner_monde(&mut self) {
         // Rendu
         if let Some(m) = self.moteur.as_mut() {
             let mut cases = Vec::new();
@@ -2294,7 +2298,12 @@ impl App {
                 &sorties,
             );
         }
+    }
 
+    pub fn traiter_redraw(&mut self) {
+        self.mettre_a_jour_frame();
+        self.dessiner_hud();
+        self.dessiner_monde();
         if let Some(w) = self.window.as_ref() {
             w.request_redraw();
         }

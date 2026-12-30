@@ -224,7 +224,9 @@ impl Moteur3D {
             display: None,
             memory_budget_thresholds: Default::default(),
         });
-        let surface = instance.create_surface(window.clone()).unwrap();
+        let surface = instance
+            .create_surface(window.clone())
+            .expect("creation de la surface de rendu impossible");
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::default(),
@@ -233,11 +235,11 @@ impl Moteur3D {
                 apply_limit_buckets: false,
             })
             .await
-            .unwrap();
+            .expect("aucun adaptateur graphique compatible");
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor::default())
             .await
-            .unwrap();
+            .expect("creation du device graphique impossible");
 
         let surface_caps = surface.get_capabilities(&adapter);
         let surface_format = surface_caps.formats[0];
@@ -284,7 +286,8 @@ impl Moteur3D {
                     ty: wgpu::BufferBindingType::Storage { read_only: true },
                     has_dynamic_offset: true,
                     min_binding_size: Some(
-                        std::num::NonZeroU64::new(std::mem::size_of::<Uniforms>() as u64).unwrap(),
+                        std::num::NonZeroU64::new(std::mem::size_of::<Uniforms>() as u64)
+                            .expect("taille non nulle"),
                     ),
                 },
                 count: None,
@@ -299,7 +302,8 @@ impl Moteur3D {
                     buffer: &uniform_buffer,
                     offset: 0,
                     size: Some(
-                        std::num::NonZeroU64::new(std::mem::size_of::<Uniforms>() as u64).unwrap(),
+                        std::num::NonZeroU64::new(std::mem::size_of::<Uniforms>() as u64)
+                            .expect("taille non nulle"),
                     ),
                 }),
             }],
@@ -996,7 +1000,10 @@ impl Moteur3D {
         if let Some(g) = self.glyphs.get(&key).copied() {
             return g;
         }
-        let font = self.font.as_ref().unwrap();
+        let font = self
+            .font
+            .as_ref()
+            .expect("police de caracteres non chargee");
         let (metrics, bitmap) = font.rasterize(ch, size);
         let gw = metrics.width as u32;
         let gh = metrics.height as u32;
