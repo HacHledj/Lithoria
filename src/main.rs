@@ -3511,18 +3511,32 @@ impl ApplicationHandler for App {
                                 // La barre de titre est verticale à gauche : le contenu
                                 // commence à droite de cette barre.
                                 let barre_gauche = etat.largeur_barre_gauche();
-                                let x = x0 + barre_gauche + 12.0;
-                                let y = y0 + 6.0;
                                 if !self.partie.placement_termine {
-                                    m.ui_text(x, y, "Phase de placement", 14.0, [1.0, 0.85, 0.3, 1.0]);
-                                } else {
-                                    m.ui_text(x, y, &format!("Tour {}", tour), 14.0, [1.0, 1.0, 1.0, 1.0]);
+                                    m.ui_text(x0 + barre_gauche + 12.0, y0 + 6.0, "Phase de placement", 14.0, [1.0, 0.85, 0.3, 1.0]);
                                 }
-                                let joueur_actif = self.partie.etat.est_tour_joueur();
-                                let monstre_actif = self.partie.placement_termine && !joueur_actif;
                                 let box_size = 55.0f32;
                                 let gap = 8.0f32;
                                 let base_y = y0 + 26.0;
+                                // Zone rectangle 20 x 55 entre la barre de titre et les
+                                // combattants : petits pictogrammes avec numéros.
+                                let rx = x0 + barre_gauche + 6.0;
+                                m.ui_rect(rx, base_y, 20.0, box_size, [0.12, 0.12, 0.2, 0.95]);
+                                // Pictogramme sablier (numéro de tour).
+                                let or = [1.0, 0.8, 0.3, 1.0];
+                                m.ui_polygone(
+                                    &[(rx + 4.0, base_y + 5.0), (rx + 16.0, base_y + 5.0), (rx + 10.0, base_y + 14.0)],
+                                    or,
+                                );
+                                m.ui_polygone(
+                                    &[(rx + 4.0, base_y + 23.0), (rx + 16.0, base_y + 23.0), (rx + 10.0, base_y + 14.0)],
+                                    or,
+                                );
+                                let num = tour.to_string();
+                                let num_w = m.ui_text_largeur(&num, 14.0);
+                                m.ui_text(rx + (20.0 - num_w) / 2.0, base_y + 31.0, &num, 14.0, [1.0, 1.0, 1.0, 1.0]);
+                                let x = rx + 20.0 + 6.0;
+                                let joueur_actif = self.partie.etat.est_tour_joueur();
+                                let monstre_actif = self.partie.placement_termine && !joueur_actif;
                                 // Encadré du héros (allié : bleu).
                                 let hero_y = if joueur_actif && self.partie.placement_termine { base_y - 7.0 } else { base_y };
                                 m.ui_rect(x, hero_y, box_size, box_size, [0.2, 0.4, 0.7, 0.95]);
@@ -3543,7 +3557,7 @@ impl ApplicationHandler for App {
                                 m.ui_rect(monstre_x, monstre_y, 6.0, box_size, [0.15, 0.15, 0.2, 0.9]);
                                 let fill_m = box_size * ratio_m;
                                 m.ui_rect(monstre_x, monstre_y + (box_size - fill_m), 6.0, fill_m, [0.2, 0.8, 0.3, 0.95]);
-                                etat.enregistrer_min_contenu(130.0, 81.0);
+                                etat.enregistrer_min_contenu(156.0, 81.0);
                             }
                             Module::FinDeTour => {
                                 let (x0, y0) = etat.position;

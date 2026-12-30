@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.93] - 2026-12-30
+
+### Changed
+
+- Module « Ordre des combattants » : ajout d'un rectangle 20 x 55 px entre la barre de titre et les combattants, avec un pictogramme sablier et le numéro de tour. Le texte « Tour » est retiré.
+
 ## [0.17.92] - 2026-12-30
 
 ### Changed
