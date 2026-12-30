@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.92] - 2026-12-30
+
+### Changed
+
+- Module « Ordre des combattants » : le bouton d'options à trois points est placé en bas de la barre de titre verticale, à la même taille que sur les autres modules.
+
 ## [0.17.91] - 2026-12-30
 
 ### Changed

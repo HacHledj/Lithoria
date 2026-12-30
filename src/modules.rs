@@ -517,14 +517,14 @@ impl ModuleHud {
 
     /// Bouton d'options (engrenage / trois points) à droite de la barre de titre.
     pub fn bouton_options(&self) -> Bouton {
-        let (x, y, w, _) = self.rect();
+        let (x, y, w, h) = self.rect();
         if self.barre_a_gauche() {
-            // En haut de la barre de titre verticale.
+            // En bas de la barre de titre verticale.
             let lb = self.hauteur_barre();
             let (bx, by, bw, bh) = if self.barre_reduite {
-                (x, y, lb, 24.0)
+                (x, y + h - 24.0, lb, 24.0)
             } else {
-                (x + (lb - 24.0) / 2.0, y + 3.0, 24.0, 24.0)
+                (x + (lb - 24.0) / 2.0, y + h - 24.0 - 3.0, 24.0, 24.0)
             };
             return Bouton::nouveau(bx, by, bw, bh, "...");
         }
@@ -601,14 +601,15 @@ impl Bouton {
         moteur.ui_text(x + decalage_x, ty, &self.libelle, taille, [1.0, 1.0, 1.0, 1.0]);
     }
 
-    /// Dessine le bouton d'options avec trois points alignés verticalement.
+    /// Dessine le bouton d'options avec trois points alignés verticalement,
+    /// à la même taille que les autres modules (police 14).
     pub fn dessiner_options_vertical(&self, moteur: &mut Moteur3D) {
         let (x, y, w, h) = self.rect;
         moteur.ui_rect(x, y, w, h, [0.15, 0.15, 0.3, 0.9]);
         let cx = x + w / 2.0;
-        let cy = y + h / 2.0;
-        for i in -1..=1 {
-            moteur.ui_rect(cx - 1.5, cy + i as f32 * 7.0 - 1.5, 3.0, 3.0, [1.0, 1.0, 1.0, 1.0]);
+        for i in 0..3 {
+            let ty = y + h / 2.0 - 18.5 + i as f32 * 6.0;
+            moteur.ui_text_centre(cx, ty, ".", 14.0, [1.0, 1.0, 1.0, 1.0]);
         }
     }
 
