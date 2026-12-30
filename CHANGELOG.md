@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.95] - 2026-12-30
+
+### Changed
+
+- Mesure automatique du contenu dessiné dans les modules : la taille minimale est calculée à partir de la boîte englobante du contenu, avec la même marge de chaque côté. Plus besoin d'inscrire une taille minimale à la main pour les modules concernés.
+- Timeline : le texte « Phase de placement » est retiré, le contenu est remonté et sa taille minimale est calculée automatiquement.
+
 ## [0.17.94] - 2026-12-30
 
 ### Fixed

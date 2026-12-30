@@ -173,6 +173,11 @@ pub struct Moteur3D {
     ui_vertices: Vec<UiVertex>,
     ui_draws: Vec<(u32, u32, usize, Option<[u32; 4]>)>, // start, count, bg index, scissor
     ui_clip_rect: Option<(f32, f32, f32, f32)>,
+    // Mesure du contenu dessiné (boîte englobante) pour la taille minimale.
+    mesure_en_cours: bool,
+    mesure_active: bool,
+    mesure_min: (f32, f32),
+    mesure_max: (f32, f32),
 }
 
 impl Moteur3D {
@@ -312,6 +317,9 @@ impl Moteur3D {
             atlas_cursor_x: 1, atlas_cursor_y: 1, atlas_row_height: 0, glyphs: HashMap::new(),
             ui_pipeline, ui_uniform_buffer, ui_bind_group_atlas, ui_bind_group_white, ui_uniform_bind_group,
             ui_vertices: Vec::new(), ui_draws: Vec::new(), ui_clip_rect: None,
+            mesure_en_cours: false, mesure_active: false,
+            mesure_min: (f32::INFINITY, f32::INFINITY),
+            mesure_max: (f32::NEG_INFINITY, f32::NEG_INFINITY),
         }
     }
 
@@ -354,6 +362,49 @@ impl Moteur3D {
     }
 
     // --- UI helpers ---
+    /// Commence la mesure de la boîte englobante des éléments UI dessinés.
+    pub fn ui_mesure_debut(&mut self) {
+        self.mesure_en_cours = true;
+        self.mesure_active = true;
+        self.mesure_min = (f32::INFINITY, f32::INFINITY);
+        self.mesure_max = (f32::NEG_INFINITY, f32::NEG_INFINITY);
+    }
+
+    /// Met la mesure en pause (les éléments dessinés ne sont pas comptés).
+    pub fn ui_mesure_pause(&mut self) {
+        self.mesure_active = false;
+    }
+
+    /// Reprend la mesure après une pause.
+    pub fn ui_mesure_reprendre(&mut self) {
+        self.mesure_active = true;
+    }
+
+    /// Termine la mesure et retourne (min_x, min_y, max_x, max_y).
+    pub fn ui_mesure_fin(&mut self) -> Option<(f32, f32, f32, f32)> {
+        let resultat = if self.mesure_en_cours
+            && self.mesure_max.0 >= self.mesure_min.0
+            && self.mesure_max.1 >= self.mesure_min.1
+        {
+            Some((self.mesure_min.0, self.mesure_min.1, self.mesure_max.0, self.mesure_max.1))
+        } else {
+            None
+        };
+        self.mesure_en_cours = false;
+        self.mesure_active = false;
+        resultat
+    }
+
+    fn mesure_point(&mut self, x0: f32, y0: f32, x1: f32, y1: f32) {
+        if !self.mesure_en_cours || !self.mesure_active {
+            return;
+        }
+        if x0 < self.mesure_min.0 { self.mesure_min.0 = x0; }
+        if y0 < self.mesure_min.1 { self.mesure_min.1 = y0; }
+        if x1 > self.mesure_max.0 { self.mesure_max.0 = x1; }
+        if y1 > self.mesure_max.1 { self.mesure_max.1 = y1; }
+    }
+
     /// Active une zone de découpage (scissor) en pixels pour les éléments UI
     /// dessinés ensuite. Tout ce qui dépasse de ce rectangle est masqué.
     pub fn ui_clip(&mut self, x: f32, y: f32, w: f32, h: f32) {
@@ -390,6 +441,7 @@ impl Moteur3D {
     pub fn ui_rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: [f32; 4]) {
         let clip = self.clip_courant();
         if self.clip_vide(clip) { return; }
+        self.mesure_point(x.min(x + w), y.min(y + h), x.max(x + w), y.max(y + h));
         let start = self.ui_vertices.len() as u32;
         let c = color;
         let verts = [
@@ -409,6 +461,9 @@ impl Moteur3D {
         if points.len() < 3 { return; }
         let clip = self.clip_courant();
         if self.clip_vide(clip) { return; }
+        for p in points {
+            self.mesure_point(p.0, p.1, p.0, p.1);
+        }
         let start = self.ui_vertices.len() as u32;
         let p0 = points[0];
         for i in 1..points.len() - 1 {
@@ -433,6 +488,9 @@ impl Moteur3D {
             let gy = baseline - g.ymin as f32 - g.height as f32;
             let gw = g.width as f32;
             let gh = g.height as f32;
+            if gw > 0.0 && gh > 0.0 {
+                self.mesure_point(gx, gy, gx + gw, gy + gh);
+            }
             let u0 = g.uv_min[0]; let v0 = g.uv_min[1];
             let u1 = g.uv_max[0]; let v1 = g.uv_max[1];
             let start = self.ui_vertices.len() as u32;

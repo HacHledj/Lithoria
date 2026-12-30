@@ -304,9 +304,6 @@ impl ModuleHud {
                     )
                 }
                 Module::JaugesExperiences => (160.0, 24.0),
-                Module::BarreSortsObjets => (416.0, 72.0),
-                Module::Emotes => (204.0, 138.0),
-                Module::OrdreCombattants => (156.0, 87.0),
                 // Module sans contenu mesuré : pas de minimum imposé, la taille
                 // sauvegardée est conservée telle quelle.
                 _ => (10.0, 10.0),
@@ -350,6 +347,23 @@ impl ModuleHud {
     /// Largeur de la barre de titre à gauche (0 si la barre est en haut).
     pub fn largeur_barre_gauche(&self) -> f32 {
         if self.barre_a_gauche() { self.hauteur_barre() } else { 0.0 }
+    }
+
+    /// Vrai si la taille minimale du contenu est mesurée automatiquement
+    /// à partir des éléments réellement dessinés dans le module. Les modules
+    /// à mise en page adaptative (contenu qui épouse la taille du module)
+    /// gardent une taille minimale propre.
+    pub fn min_contenu_auto(&self) -> bool {
+        !matches!(
+            self.module,
+            Module::VieCaracteristiques
+                | Module::JaugesExperiences
+                | Module::Sorts
+                | Module::Inventaire
+                | Module::MiniCarte
+                | Module::Chat
+                | Module::FinDeTour
+        )
     }
 
     /// Vrai si le point (mx, my) est dans la barre de titre du module.

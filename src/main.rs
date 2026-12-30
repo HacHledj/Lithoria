@@ -997,7 +997,10 @@ impl App {
         moteur.ui_rect(x + 360.0, y, 120.0, 32.0, [0.15, 0.3, 0.5, 0.95]);
         moteur.ui_text(x + 384.0, y + 8.0, "Valider", 16.0, [1.0,1.0,1.0,1.0]);
         if !message_panneau.is_empty() {
+            // Le message ancré en bas ne fait pas partie du contenu mesuré.
+            moteur.ui_mesure_pause();
             moteur.ui_text(x, y0 + hauteur - 56.0, &message_panneau, 18.0, [1.0,0.65,0.0,1.0]);
+            moteur.ui_mesure_reprendre();
         }
     }
 
@@ -3146,16 +3149,15 @@ impl ApplicationHandler for App {
                     for etat in self.modules.visibles_mut() {
                         if self.mode_editeur && etat.module.est_panneau() { continue; }
                         etat.dessiner_cadre(m);
+                        m.ui_mesure_debut();
                         match etat.module {
                             Module::MicroMenu => {
                                 for bouton in etat.boutons() {
                                     bouton.dessiner(m);
                                 }
-                                etat.enregistrer_min_contenu(136.0, Module::MICRO_BOUTONS.len() as f32 * 32.0 + 8.0);
                             }
                             Module::FicheHeros => {
                                 App::dessiner_panneau_fiche(m, etat, &self.heros, &self.modif_carac, self.champ_carac, &self.texte_champ, &self.message_panneau);
-                                etat.enregistrer_min_contenu(528.0, 466.0);
                             }
                             Module::VieCaracteristiques => {
                                 let stats = self.heros.stats();
@@ -3242,7 +3244,6 @@ impl ApplicationHandler for App {
                                 let (x0, y0) = etat.position;
                                 m.ui_text(x0 + 12.0, y0 + etat.hauteur_barre() + 12.0, "Aucune quête suivie.", 14.0, [0.83, 0.83, 0.83, 1.0]);
                                 m.ui_text(x0 + 12.0, y0 + 62.0, "Ouvre le panneau Quêtes pour en choisir une.", 11.0, [0.6, 0.6, 0.6, 1.0]);
-                                etat.enregistrer_min_contenu(300.0, 60.0);
                             }
                             Module::MiniCarte => {
                                 let (x0, y0) = etat.position;
@@ -3260,7 +3261,6 @@ impl ApplicationHandler for App {
                                     m.ui_rect(cx, cy, cell, cell, [0.15, 0.15, 0.3, 0.9]);
                                     m.ui_text(cx + 6.0, cy + 22.0, e, 11.0, [1.0, 1.0, 1.0, 1.0]);
                                 }
-                                etat.enregistrer_min_contenu(204.0, 138.0);
                             }
                             Module::Chat => {
                                 let (x0, y0) = etat.position;
@@ -3480,8 +3480,8 @@ impl ApplicationHandler for App {
                                 if self.heros.sorts.is_empty() {
                                     m.ui_text(x0 + 6.0, y0 + etat.hauteur_barre() + 42.0, "(aucun sort)", 12.0, [0.6, 0.6, 0.6, 1.0]);
                                 }
-                                etat.enregistrer_min_contenu(416.0, 72.0);
-                                // Infobulle au survol d'un sort.
+                                // L'infobulle ne fait pas partie du contenu du module.
+                                m.ui_mesure_pause();
                                 if let Some(idx) = self.sort_survole.filter(|_| self.drag_sort.is_none()) {
                                     let (row, i) = if idx < 12 { (0usize, idx) } else { (1usize, idx - 12) };
                                     let arr = if row == 0 { &self.barre_sorts } else { &self.barre_sorts2 };
@@ -3493,17 +3493,16 @@ impl ApplicationHandler for App {
                                         }
                                     }
                                 }
+                                m.ui_mesure_reprendre();
                             }
                             Module::Groupe => {
                                 let (x0, y0) = etat.position;
                                 m.ui_text(x0 + 12.0, y0 + etat.hauteur_barre() + 12.0, "Groupe : vous seul", 14.0, [1.0, 1.0, 1.0, 1.0]);
                                 m.ui_text(x0 + 12.0, y0 + 62.0, "Invitez des joueurs pour former un groupe.", 11.0, [0.6, 0.6, 0.6, 1.0]);
-                                etat.enregistrer_min_contenu(320.0, 60.0);
                             }
                             Module::Alterations => {
                                 let (x0, y0) = etat.position;
                                 m.ui_text(x0 + 12.0, y0 + etat.hauteur_barre() + 12.0, "Aucune altération active.", 14.0, [0.83, 0.83, 0.83, 1.0]);
-                                etat.enregistrer_min_contenu(220.0, 44.0);
                             }
                             Module::OrdreCombattants => {
                                 let (x0, y0) = etat.position;
@@ -3511,12 +3510,10 @@ impl ApplicationHandler for App {
                                 // La barre de titre est verticale à gauche : le contenu
                                 // commence à droite de cette barre.
                                 let barre_gauche = etat.largeur_barre_gauche();
-                                if !self.partie.placement_termine {
-                                    m.ui_text(x0 + barre_gauche + 12.0, y0 + 6.0, "Phase de placement", 14.0, [1.0, 0.85, 0.3, 1.0]);
-                                }
                                 let box_size = 55.0f32;
                                 let gap = 8.0f32;
-                                let base_y = y0 + 26.0;
+                                // Marge de 6 px au-dessus de l'encadré surélevé de 7 px.
+                                let base_y = y0 + 13.0;
                                 // Zone rectangle 20 x 55 entre la barre de titre et les
                                 // combattants : petits pictogrammes avec numéros.
                                 let rx = x0 + barre_gauche + 6.0;
@@ -3557,9 +3554,6 @@ impl ApplicationHandler for App {
                                 m.ui_rect(monstre_x, monstre_y, 6.0, box_size, [0.15, 0.15, 0.2, 0.9]);
                                 let fill_m = box_size * ratio_m;
                                 m.ui_rect(monstre_x, monstre_y + (box_size - fill_m), 6.0, fill_m, [0.2, 0.8, 0.3, 0.95]);
-                                // Marges de 6 px autour du contenu : gauche/droite
-                                // (rectangle 20x55, écart et encadrés) et bas.
-                                etat.enregistrer_min_contenu(156.0, 87.0);
                             }
                             Module::FinDeTour => {
                                 let (x0, y0) = etat.position;
@@ -3602,9 +3596,26 @@ impl ApplicationHandler for App {
                                 };
                                 m.ui_text(x0 + 24.0, y0 + etat.hauteur_barre() + 12.0, titre, 18.0, [1.0, 0.84, 0.0, 1.0]);
                                 m.ui_text(x0 + 24.0, y0 + 70.0, ligne, 14.0, [0.6, 0.6, 0.6, 1.0]);
-                                etat.enregistrer_min_contenu(320.0, 80.0);
                             }
 
+                        }
+                        // Taille minimale automatique : boîte englobante du
+                        // contenu dessiné, avec la même marge de chaque côté.
+                        if etat.min_contenu_auto() {
+                            if let Some((min_x, min_y, max_x, max_y)) = m.ui_mesure_fin() {
+                                let (x0, y0) = etat.position;
+                                let ox = x0 + etat.largeur_barre_gauche();
+                                let oy = y0 + if etat.barre_a_gauche() { 0.0 } else { etat.hauteur_barre() };
+                                let gauche = (min_x - ox).max(0.0);
+                                let haut = (min_y - oy).max(0.0);
+                                let droite = max_x - ox;
+                                let bas = max_y - oy;
+                                if droite > 0.0 && bas > 0.0 {
+                                    etat.enregistrer_min_contenu((droite + gauche).max(10.0), (bas + haut).max(10.0));
+                                }
+                            }
+                        } else {
+                            m.ui_mesure_fin();
                         }
                     }
                     // Menu d'options d'un module (par-dessus tout).
