@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.130] - 2026-12-30
+
+### Changed
+
+- Audit post-decoupage : formatage (cargo fmt) de `saisie.rs` (fonctions extraites et bloc de deplacement) ; verification clippy (0 avertissement) et tests (129 reussis).
+
 ## [0.17.129] - 2026-12-30
 
 ### Changed

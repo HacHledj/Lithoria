@@ -1004,7 +1004,12 @@ impl App {
         self.traiter_clic_jeu(button, mx, my)
     }
 
-    fn traiter_clic_modules(&mut self, button: winit::event::MouseButton, mx: f32, my: f32) -> bool {
+    fn traiter_clic_modules(
+        &mut self,
+        button: winit::event::MouseButton,
+        mx: f32,
+        my: f32,
+    ) -> bool {
         if let Some(m) = self.moteur.as_ref() {
             // Boutons fixes des modules en haut à droite.
             if matches!(button, winit::event::MouseButton::Left) {
@@ -1640,37 +1645,35 @@ impl App {
     }
 
     fn traiter_clic_deplacement(&mut self, button: winit::event::MouseButton, pos: Position) {
-                        if matches!(button, winit::event::MouseButton::Left) {
-                            if !self.carte.est_dans(&pos) {
-                                self.message_jeu = "Hors de la carte.".to_string();
-                            } else {
-                                // Si un déplacement est en cours, on mémorise la nouvelle cible :
-                                // le changement de chemin attend l'arrivée à la prochaine case
-                                // pour éviter un retour visuel à la case précédente.
-                                if self.anim_en_cours {
-                                    self.cible_en_attente = Some(pos);
-                                } else {
-                                    let chemin = pathfinding_a_star(
-                                        &self.carte,
-                                        &self.pos_joueur,
-                                        &pos,
-                                        &Contexte::Exploration,
-                                    )
-                                    .unwrap_or_default();
-                                    if chemin.is_empty() {
-                                        self.message_jeu =
-                                            "Case inaccessible (mur/eau).".to_string();
-                                    } else if chemin.len() >= 2 {
-                                        self.chemin_anim = chemin;
-                                        self.etape_anim = 0;
-                                        self.progression_anim = 0.0;
-                                        self.anim_en_cours = true;
-                                        self.message_jeu =
-                                            format!("Déplacement vers ({}, {}).", pos.x, pos.y);
-                                    }
-                                }
-                            }
-                        }
+        if matches!(button, winit::event::MouseButton::Left) {
+            if !self.carte.est_dans(&pos) {
+                self.message_jeu = "Hors de la carte.".to_string();
+            } else {
+                // Si un déplacement est en cours, on mémorise la nouvelle cible :
+                // le changement de chemin attend l'arrivée à la prochaine case
+                // pour éviter un retour visuel à la case précédente.
+                if self.anim_en_cours {
+                    self.cible_en_attente = Some(pos);
+                } else {
+                    let chemin = pathfinding_a_star(
+                        &self.carte,
+                        &self.pos_joueur,
+                        &pos,
+                        &Contexte::Exploration,
+                    )
+                    .unwrap_or_default();
+                    if chemin.is_empty() {
+                        self.message_jeu = "Case inaccessible (mur/eau).".to_string();
+                    } else if chemin.len() >= 2 {
+                        self.chemin_anim = chemin;
+                        self.etape_anim = 0;
+                        self.progression_anim = 0.0;
+                        self.anim_en_cours = true;
+                        self.message_jeu = format!("Déplacement vers ({}, {}).", pos.x, pos.y);
+                    }
+                }
+            }
+        }
     }
 
     fn traiter_clavier_chat(
@@ -1795,7 +1798,11 @@ impl App {
         false
     }
 
-    fn traiter_clavier_jeu_dispatcher(&mut self, code: winit::keyboard::KeyCode, text: Option<winit::keyboard::SmolStr>) {
+    fn traiter_clavier_jeu_dispatcher(
+        &mut self,
+        code: winit::keyboard::KeyCode,
+        text: Option<winit::keyboard::SmolStr>,
+    ) {
         if self.traiter_clavier_modules(code, text.as_deref()) {
             return;
         }
@@ -1805,7 +1812,11 @@ impl App {
         self.traiter_clavier_jeu(code, text);
     }
 
-    fn traiter_clavier_modules(&mut self, code: winit::keyboard::KeyCode, text: Option<&str>) -> bool {
+    fn traiter_clavier_modules(
+        &mut self,
+        code: winit::keyboard::KeyCode,
+        text: Option<&str>,
+    ) -> bool {
         // Track ctrl via key too
         if code == KeyCode::ControlLeft || code == KeyCode::ControlRight {
             self.ctrl_down = true;
@@ -1858,11 +1869,7 @@ impl App {
                 self.basculer_panneau(Module::Sorts);
                 return true;
             }
-            if self.est_raccourci_cfg(
-                code,
-                text,
-                &self.options_raccourci_ouvrir_inventaire,
-            ) {
+            if self.est_raccourci_cfg(code, text, &self.options_raccourci_ouvrir_inventaire) {
                 self.basculer_panneau(Module::Inventaire);
                 return true;
             }
@@ -1943,7 +1950,11 @@ impl App {
         false
     }
 
-    fn traiter_clavier_jeu(&mut self, code: winit::keyboard::KeyCode, text: Option<winit::keyboard::SmolStr>) {
+    fn traiter_clavier_jeu(
+        &mut self,
+        code: winit::keyboard::KeyCode,
+        text: Option<winit::keyboard::SmolStr>,
+    ) {
         let panneau_ouvert = self.panneau_ouvert();
         // Raccourci « Fin de tour » : pendant la phase de placement, valide
         // le placement (bouton « Prêt ») ; sinon passe le tour.
@@ -2294,46 +2305,45 @@ impl App {
 
     fn traiter_clavier_deplacement(&mut self, code: winit::keyboard::KeyCode) -> bool {
         if self.mode == Mode::Exploration {
-                let delta = match code {
-                    KeyCode::ArrowUp => Some((0, -1)),
-                    KeyCode::ArrowDown => Some((0, 1)),
-                    KeyCode::ArrowLeft => Some((-1, 0)),
-                    KeyCode::ArrowRight => Some((1, 0)),
-                    _ => None,
-                };
-                if let Some((dx, dy)) = delta {
-                    let np = Position::nouveau(self.pos_joueur.x + dx, self.pos_joueur.y + dy);
-                    if self.carte.est_dans(&np) {
-                        let ok = self
-                            .carte
-                            .case(&np)
-                            .map(|t| t.est_praticable_dans(&Contexte::Exploration))
-                            .unwrap_or(false);
-                        if ok {
-                            self.pos_joueur = np;
-                            if let Some(mp) = self.monstre_pos
-                                && self.pos_joueur.distance_chebyshev(&mp) <= 1
-                            {
-                                self.partie
-                                    .demarrer_combat(&self.heros, self.pos_joueur, mp);
-                                self.partie.placer_heros_aleatoire(&self.carte);
-                                self.partie.placer_monstre_placement(&self.carte);
-                                self.placement_timer = 30.0;
-                                self.mode = Mode::Combat;
-                                self.monstre_attente = 0.0;
-                                self.combat_retourne = false;
-                                self.message_jeu = "Combat !".to_string();
-                            }
-                            if self.mode == Mode::Exploration {
-                                self.verifier_sortie();
-                            }
+            let delta = match code {
+                KeyCode::ArrowUp => Some((0, -1)),
+                KeyCode::ArrowDown => Some((0, 1)),
+                KeyCode::ArrowLeft => Some((-1, 0)),
+                KeyCode::ArrowRight => Some((1, 0)),
+                _ => None,
+            };
+            if let Some((dx, dy)) = delta {
+                let np = Position::nouveau(self.pos_joueur.x + dx, self.pos_joueur.y + dy);
+                if self.carte.est_dans(&np) {
+                    let ok = self
+                        .carte
+                        .case(&np)
+                        .map(|t| t.est_praticable_dans(&Contexte::Exploration))
+                        .unwrap_or(false);
+                    if ok {
+                        self.pos_joueur = np;
+                        if let Some(mp) = self.monstre_pos
+                            && self.pos_joueur.distance_chebyshev(&mp) <= 1
+                        {
+                            self.partie
+                                .demarrer_combat(&self.heros, self.pos_joueur, mp);
+                            self.partie.placer_heros_aleatoire(&self.carte);
+                            self.partie.placer_monstre_placement(&self.carte);
+                            self.placement_timer = 30.0;
+                            self.mode = Mode::Combat;
+                            self.monstre_attente = 0.0;
+                            self.combat_retourne = false;
+                            self.message_jeu = "Combat !".to_string();
+                        }
+                        if self.mode == Mode::Exploration {
+                            self.verifier_sortie();
                         }
                     }
-                    self.mettre_a_jour_titre();
-                    return true;
                 }
+                self.mettre_a_jour_titre();
+                return true;
+            }
         }
         false
     }
-
 }
