@@ -1333,6 +1333,7 @@ impl ModulesHud {
             Module::MicroMenu => etat.placer_a_droite(largeur, hauteur),
             Module::VieCaracteristiques => etat.placer_en_bas_centre(largeur, hauteur),
             Module::BarreSortsObjets => etat.placer_a_gauche_de(vie.0, vie.1, largeur, hauteur),
+            Module::BarreSortsObjets2 => etat.placer_a_droite_de(vie.0, vie.1, largeur, hauteur),
             Module::Emotes => etat.placer_a_droite_de(chat.0, chat.1, largeur, hauteur),
             Module::MiniCarte => etat.placer_en_bas_droite(largeur, hauteur),
             Module::Chat => etat.placer_en_bas_gauche(largeur, hauteur),
@@ -1804,6 +1805,23 @@ mod tests {
         hud.placer_par_defaut(Module::BarreSortsObjets, 1400.0, 800.0);
         let b = hud.get(Module::BarreSortsObjets);
         assert_eq!(b.position, (500.0 - b.taille.0, 400.0 + 120.0 - b.taille.1));
+        assert!(!b.deplace);
+    }
+
+    #[test]
+    fn deuxieme_barre_de_sort_se_place_a_droite_de_la_vie() {
+        let mut hud = ModulesHud::nouveau();
+        hud.ajouter_module(Module::BarreSortsObjets2);
+        let v = hud.get_mut(Module::VieCaracteristiques);
+        v.position = (500.0, 400.0);
+        v.taille = (150.0, 120.0);
+        v.deplace = true;
+        let b = hud.get_mut(Module::BarreSortsObjets2);
+        b.deplace = true;
+        b.position = (10.0, 10.0);
+        hud.placer_par_defaut(Module::BarreSortsObjets2, 1400.0, 800.0);
+        let b = hud.get(Module::BarreSortsObjets2);
+        assert_eq!(b.position, (500.0 + 150.0, 400.0 + 120.0 - b.taille.1));
         assert!(!b.deplace);
     }
 

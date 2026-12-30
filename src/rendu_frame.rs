@@ -215,6 +215,18 @@ impl App {
                     .get_mut(Module::BarreSortsObjets)
                     .placer_a_gauche_de(vie_pos, vie_taille, sw, sh);
             }
+            if self.modules.get(Module::BarreSortsObjets2).visible
+                && !self.modules.get(Module::BarreSortsObjets2).positionnee
+            {
+                let (sw, sh) = (m.size.width as f32, m.size.height as f32);
+                let (vie_pos, vie_taille) = {
+                    let v = self.modules.get(Module::VieCaracteristiques);
+                    (v.position, v.taille)
+                };
+                self.modules
+                    .get_mut(Module::BarreSortsObjets2)
+                    .placer_a_droite_de(vie_pos, vie_taille, sw, sh);
+            }
             if self.modules.get(Module::MiniCarte).visible
                 && !self.modules.get(Module::MiniCarte).positionnee
             {

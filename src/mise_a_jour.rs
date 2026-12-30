@@ -105,6 +105,9 @@ impl App {
                     Module::BarreSortsObjets => {
                         etat.placer_a_gauche_de(vie_pos, vie_taille, sw, sh)
                     }
+                    Module::BarreSortsObjets2 => {
+                        etat.placer_a_droite_de(vie_pos, vie_taille, sw, sh)
+                    }
                     Module::Emotes => {}
                     Module::MiniCarte => etat.placer_en_bas_droite(sw, sh),
                     Module::Chat => etat.placer_en_bas_gauche(sw, sh),

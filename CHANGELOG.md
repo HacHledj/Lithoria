@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-12-30
+
+### Fixed
+
+- La deuxième barre de sorts se place désormais par défaut à droite du module Vie (au lieu d'être centrée), comme la première barre se place à gauche.
+
 ## [0.18.1] - 2026-12-30
 
 ### Fixed
