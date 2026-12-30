@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.115] - 2026-12-30
+
+### Changed
+
+- Module Emotes : suppression des libellés sous les emotes ; une infobulle au survol affiche désormais le nom de l'emote.
+
 ## [0.17.114] - 2026-12-30
 
 ### Changed

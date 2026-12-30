@@ -3494,8 +3494,9 @@ impl ApplicationHandler for App {
                                     let survole = mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell;
                                     let fond = if survole { [0.26, 0.3, 0.52, 0.98] } else { [0.15, 0.15, 0.3, 0.9] };
                                     m.ui_rect(cx, cy, cell, cell, fond);
-                                    let tw = m.ui_text_largeur(e, 8.0);
-                                    m.ui_text(cx + (cell - tw) / 2.0, cy + cell + 3.0, e, 8.0, [1.0, 1.0, 1.0, 1.0]);
+                                    if survole {
+                                        Self::dessiner_infobulle_survol(m, mx, my, e);
+                                    }
                                 }
                             }
                             Module::Chat => {
