@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.128] - 2026-12-30
+
+### Changed
+
+- Audit complet et détaillé : clippy sans avertissement, panics défensifs de `ModulesHud::get`/`get_mut` remplacés par `.expect` avec message explicite.
+- Découpage de `dessiner_hud` : extraction des modules MicroMenu, SuiviQuetes, MiniCarte, Emotes, Groupe, Alterations, JaugesExperiences, VieCaracteristiques, OrdreCombattants, FinDeTour et panneaux génériques en méthodes dédiées (`dessiner_module_*`).
+- Découpage de `traiter_clic_moteur` en `traiter_clic_modules`, `traiter_clic_jeu` et `traiter_clic_deplacement` (dispatcher).
+- Réduction du nombre d'arguments des méthodes extraites (regroupement en tuples typés) et suppression de l'emprunt inutile.
+
 ## [0.17.127] - 2026-12-30
 
 ### Changed

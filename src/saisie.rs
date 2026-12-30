@@ -998,6 +998,13 @@ impl App {
     }
 
     fn traiter_clic_moteur(&mut self, button: winit::event::MouseButton, mx: f32, my: f32) -> bool {
+        if self.traiter_clic_modules(button, mx, my) {
+            return true;
+        }
+        self.traiter_clic_jeu(button, mx, my)
+    }
+
+    fn traiter_clic_modules(&mut self, button: winit::event::MouseButton, mx: f32, my: f32) -> bool {
         if let Some(m) = self.moteur.as_ref() {
             // Boutons fixes des modules en haut à droite.
             if matches!(button, winit::event::MouseButton::Left) {
@@ -1518,6 +1525,12 @@ impl App {
                     } // for row
                 } // etat_barre.visible
             } // matches button
+        }
+        false
+    }
+
+    fn traiter_clic_jeu(&mut self, button: winit::event::MouseButton, mx: f32, my: f32) -> bool {
+        if let Some(m) = self.moteur.as_ref() {
             // Un module du HUD bloque le deplacement du heros.
             if self.modules.sous(mx, my).is_some() {
                 return true;
@@ -1528,37 +1541,7 @@ impl App {
                     if self.mode_editeur {
                         // handled by keyboard; ignore mouse
                     } else if self.mode == Mode::Exploration {
-                        if matches!(button, winit::event::MouseButton::Left) {
-                            if !self.carte.est_dans(&pos) {
-                                self.message_jeu = "Hors de la carte.".to_string();
-                            } else {
-                                // Si un déplacement est en cours, on mémorise la nouvelle cible :
-                                // le changement de chemin attend l'arrivée à la prochaine case
-                                // pour éviter un retour visuel à la case précédente.
-                                if self.anim_en_cours {
-                                    self.cible_en_attente = Some(pos);
-                                } else {
-                                    let chemin = pathfinding_a_star(
-                                        &self.carte,
-                                        &self.pos_joueur,
-                                        &pos,
-                                        &Contexte::Exploration,
-                                    )
-                                    .unwrap_or_default();
-                                    if chemin.is_empty() {
-                                        self.message_jeu =
-                                            "Case inaccessible (mur/eau).".to_string();
-                                    } else if chemin.len() >= 2 {
-                                        self.chemin_anim = chemin;
-                                        self.etape_anim = 0;
-                                        self.progression_anim = 0.0;
-                                        self.anim_en_cours = true;
-                                        self.message_jeu =
-                                            format!("Déplacement vers ({}, {}).", pos.x, pos.y);
-                                    }
-                                }
-                            }
-                        }
+                        self.traiter_clic_deplacement(button, pos);
                     } else if self.mode == Mode::Combat
                         && !self.partie.combat_termine
                         && !self.partie.placement_termine
@@ -1654,6 +1637,40 @@ impl App {
             }
         }
         false
+    }
+
+    fn traiter_clic_deplacement(&mut self, button: winit::event::MouseButton, pos: Position) {
+                        if matches!(button, winit::event::MouseButton::Left) {
+                            if !self.carte.est_dans(&pos) {
+                                self.message_jeu = "Hors de la carte.".to_string();
+                            } else {
+                                // Si un déplacement est en cours, on mémorise la nouvelle cible :
+                                // le changement de chemin attend l'arrivée à la prochaine case
+                                // pour éviter un retour visuel à la case précédente.
+                                if self.anim_en_cours {
+                                    self.cible_en_attente = Some(pos);
+                                } else {
+                                    let chemin = pathfinding_a_star(
+                                        &self.carte,
+                                        &self.pos_joueur,
+                                        &pos,
+                                        &Contexte::Exploration,
+                                    )
+                                    .unwrap_or_default();
+                                    if chemin.is_empty() {
+                                        self.message_jeu =
+                                            "Case inaccessible (mur/eau).".to_string();
+                                    } else if chemin.len() >= 2 {
+                                        self.chemin_anim = chemin;
+                                        self.etape_anim = 0;
+                                        self.progression_anim = 0.0;
+                                        self.anim_en_cours = true;
+                                        self.message_jeu =
+                                            format!("Déplacement vers ({}, {}).", pos.x, pos.y);
+                                    }
+                                }
+                            }
+                        }
     }
 
     fn traiter_clavier_chat(

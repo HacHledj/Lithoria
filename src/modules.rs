@@ -837,17 +837,17 @@ impl ModulesHud {
     }
 
     pub fn get(&self, module: Module) -> &ModuleHud {
-        match self.modules.iter().find(|m| m.module == module) {
-            Some(m) => m,
-            None => panic!("module inconnu : {:?}", module),
-        }
+        self.modules
+            .iter()
+            .find(|m| m.module == module)
+            .expect("module inconnu dans ModulesHud::get")
     }
 
     pub fn get_mut(&mut self, module: Module) -> &mut ModuleHud {
-        match self.modules.iter_mut().find(|m| m.module == module) {
-            Some(m) => m,
-            None => panic!("module inconnu : {:?}", module),
-        }
+        self.modules
+            .iter_mut()
+            .find(|m| m.module == module)
+            .expect("module inconnu dans ModulesHud::get_mut")
     }
 
     pub fn iter_mut(&mut self) -> std::slice::IterMut<'_, ModuleHud> {
