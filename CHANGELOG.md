@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.106] - 2026-12-30
+
+### Added
+
+- Infobulles au survol des boutons fixes en haut à droite (Micro menu, Expériences, et les autres modules) et du bouton Menu Principal.
+
+## [0.17.105] - 2026-12-30
+
+### Fixed
+
+- Fiche Caractéristiques : les boutons MIN, -1, +1, MAX, Réinitialiser et Valider réagissent sur toute leur surface (décalage vertical de 8 px corrigé, barre réduite prise en compte).
+- Fiche Caractéristiques : saisie des chiffres par le texte du clavier (toutes dispositions et pavé numérique).
+- Champs de saisie (Options, Fiche Caractéristiques) : le chat ne garde plus le focus quand il est masqué ou quand la fenêtre Options ou le Menu Principal est ouvert, ce qui bloquait la saisie dans certains champs.
+- Le focus d'un champ de la fiche est relâché quand la fenêtre Options est ouverte.
+
 ## [0.17.104] - 2026-12-30
 
 ### Added

@@ -112,6 +112,16 @@ impl Module {
             Module::Guilde => "Voir la guilde",
             Module::Boutique => "Ouvrir la boutique",
             Module::Cosmetiques => "Voir les cosmétiques",
+            Module::MicroMenu => "Afficher ou masquer le micro menu",
+            Module::JaugesExperiences => "Afficher les jauges d'expérience",
+            Module::SuiviQuetes => "Suivi des quêtes",
+            Module::MiniCarte => "Afficher la mini carte",
+            Module::Emotes => "Afficher les emotes",
+            Module::Chat => "Ouvrir le chat",
+            Module::VieCaracteristiques => "Afficher les caractéristiques de vie",
+            Module::BarreSortsObjets => "Afficher les barres de sorts et d'objets",
+            Module::Groupe => "Afficher le groupe",
+            Module::Alterations => "Afficher les altérations",
             _ => "",
         }
     }

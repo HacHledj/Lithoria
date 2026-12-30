@@ -1596,7 +1596,7 @@ impl ApplicationHandler for App {
             }
             WindowEvent::KeyboardInput { event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Pressed, text, .. }, .. } => {
                 // Saisie dans le chat.
-                if self.chat_saisie_active {
+                if self.chat_saisie_active && !self.options_ouvert && !self.menu_principal_ouvert && self.modules.get(Module::Chat).visible {
                     if code == KeyCode::Escape {
                         self.chat_saisie_active = false;
                         self.mettre_a_jour_titre();
@@ -1749,18 +1749,19 @@ impl ApplicationHandler for App {
                     if self.modules.get(Module::FicheHeros).visible {
                         // Saisie dans le champ de quantite selectionne.
                         if self.champ_carac.is_some() {
-                            let digit = match code {
-                                KeyCode::Digit0 => Some('0'), KeyCode::Digit1 => Some('1'),
-                                KeyCode::Digit2 => Some('2'), KeyCode::Digit3 => Some('3'),
-                                KeyCode::Digit4 => Some('4'), KeyCode::Digit5 => Some('5'),
-                                KeyCode::Digit6 => Some('6'), KeyCode::Digit7 => Some('7'),
-                                KeyCode::Digit8 => Some('8'), KeyCode::Digit9 => Some('9'),
-                                _ => None,
-                            };
-                            if let Some(d) = digit {
-                                if self.champ_nouveau { self.texte_champ.clear(); self.champ_nouveau = false; }
-                                self.texte_champ.push(d);
-                                self.mettre_a_jour_titre(); return;
+                            // Chiffres saisis selon le texte produit par le clavier
+                            // (toutes dispositions et pavé numérique).
+                            if let Some(t) = text.as_ref() {
+                                let mut modifie = false;
+                                for ch in t.chars() {
+                                    if ch.is_ascii_digit() {
+                                        if self.champ_nouveau { self.texte_champ.clear(); self.champ_nouveau = false; }
+                                        if self.texte_champ.len() >= 4 { continue; }
+                                        self.texte_champ.push(ch);
+                                        modifie = true;
+                                    }
+                                }
+                                if modifie { self.mettre_a_jour_titre(); return; }
                             }
                             if code == KeyCode::Backspace {
                                 self.texte_champ.pop();
@@ -2360,7 +2361,7 @@ impl ApplicationHandler for App {
                                 match *label {
                                     "Revenir au jeu" => { self.menu_principal_ouvert = false; }
                                     "Quitter Lithoria" => { self.sauvegarder_preferences(); event_loop.exit(); }
-                                    "Options" => { self.options_ouvert = true; self.options_onglet = 0; self.menu_principal_ouvert = false; }
+                                    "Options" => { self.options_ouvert = true; self.options_onglet = 0; self.menu_principal_ouvert = false; self.chat_saisie_active = false; }
                                     _ => { self.message_jeu = format!("{} : bientôt disponible", label); self.menu_principal_ouvert = false; }
                                 }
                                 break;
@@ -2377,12 +2378,18 @@ impl ApplicationHandler for App {
                         let by = 10.0f32;
                         if mx >= bx && mx <= bx + btn_w && my >= by && my <= by + btn_h {
                             self.menu_principal_ouvert = true;
+                            self.chat_saisie_active = false;
                             return;
                         }
                     }
                 }
                 // Fenêtre Options : gestion des clics.
                 if self.options_ouvert && matches!(button, winit::event::MouseButton::Left) {
+                    // Un champ de la fiche ou du chat ne garde pas le focus.
+                    self.chat_saisie_active = false;
+                    self.champ_carac = None;
+                    self.texte_champ.clear();
+                    self.champ_nouveau = false;
                     let (sw, sh) = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32)).unwrap_or((1280.0, 720.0));
                     let pw = 520.0f32;
                     let ph = 760.0f32;
@@ -2694,6 +2701,7 @@ impl ApplicationHandler for App {
                     if matches!(button, winit::event::MouseButton::Left)
                         && self.modules.fermer_sous(mx, my).is_some()
                     {
+                        self.chat_saisie_active = false;
                         self.message_panneau.clear();
                         self.mettre_a_jour_titre();
                         self.sauvegarder_preferences();
@@ -2796,8 +2804,10 @@ impl ApplicationHandler for App {
                                 let total_dispo = self.heros.points_carac as i32 + spent.iter().sum::<i32>();
                                 let total_modif: i32 = self.modif_carac.iter().sum();
                                 let restants = total_dispo - total_modif;
+                                let hb = self.modules.get(Module::FicheHeros).hauteur_barre();
+                                let lignes_y = fy + hb + 160.0;
                                 for i in 0..6 {
-                                    let by = fy + 198.0 + i as f32 * 40.0;
+                                    let by = lignes_y + i as f32 * 40.0;
                                     // MIN
                                     if mx >= fx + 24.0 + 150.0 && mx <= fx + 24.0 + 150.0 + 50.0 && my >= by && my <= by + 28.0 {
                                         self.modif_carac[i] = 0;
@@ -2813,6 +2823,8 @@ impl ApplicationHandler for App {
                                     // Champ quantite (selection).
                                     if mx >= fx + 24.0 + 260.0 && mx <= fx + 24.0 + 260.0 + 60.0 && my >= by && my <= by + 28.0 {
                                         self.champ_carac = Some(i);
+                                        self.chat_saisie_active = false;
+                                        self.options_raccourci_actif = None;
                                         self.texte_champ = self.modif_carac[i].to_string();
                                         self.champ_nouveau = true;
                                         self.mettre_a_jour_titre(); return;
@@ -2831,7 +2843,7 @@ impl ApplicationHandler for App {
                                     }
                                 }
                                 // Valider.
-                                let valider_y = fy + 198.0 + 6.0 * 40.0 + 10.0;
+                                let valider_y = lignes_y + 6.0 * 40.0 + 10.0;
                                 if mx >= fx + 24.0 + 310.0 && mx <= fx + 24.0 + 310.0 + 120.0 && my >= valider_y && my <= valider_y + 32.0 {
                                     // Applique les modifications.
                                     let old_spent = [self.heros.points_repartis.force as i32, self.heros.points_repartis.agilite as i32, self.heros.points_repartis.intelligence as i32, self.heros.points_repartis.chance as i32, self.heros.points_repartis.vitalite as i32, self.heros.points_repartis.sagesse as i32];
@@ -3837,8 +3849,16 @@ impl ApplicationHandler for App {
                     // Boutons fixes des modules, en haut à droite.
                     let (mx, my) = self.mouse_pos;
                     let boutons_fixes = self.modules.boutons_fixes(m.size.width as f32);
-                    for (_, bouton, actif) in &boutons_fixes {
+                    let mut survole_fixe: Option<mon_jeu_dragon::modules::Module> = None;
+                    for (module, bouton, actif) in &boutons_fixes {
                         bouton.dessiner_etat(m, *actif, bouton.contient(mx, my));
+                        if bouton.contient(mx, my) { survole_fixe = Some(*module); }
+                    }
+                    if let Some(module) = survole_fixe {
+                        let texte = module.description_bouton();
+                        if !texte.is_empty() {
+                            Self::dessiner_infobulle_survol(m, mx, my, texte);
+                        }
                     }
                     // Bouton Menu Principal en haut à droite.
                     let sw = m.size.width as f32;
@@ -3850,6 +3870,9 @@ impl ApplicationHandler for App {
                     let survol_menu = mx >= bx && mx <= bx + btn_w && my >= by && my <= by + btn_h;
                     let fond_menu = if survol_menu { [0.26, 0.3, 0.52, 0.95] } else { [0.18, 0.18, 0.28, 0.95] };
                     m.ui_rect(bx, by, btn_w, btn_h, fond_menu);
+                    if survol_menu {
+                        Self::dessiner_infobulle_survol(m, mx, my, "Ouvrir le menu principal");
+                    }
                     let tw = m.ui_text_largeur("Menu Principal", 14.0);
                     m.ui_text(bx + (btn_w - tw) / 2.0, by + m.ui_decalage_vertical(14.0, btn_h), "Menu Principal", 14.0, [1.0, 1.0, 1.0, 1.0]);
                     // Overlay du menu principal.
