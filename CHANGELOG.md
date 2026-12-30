@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.97] - 2026-12-30
+
+### Added
+
+- Barre de sorts : troisième ligne d'emplacements 3.1 à 3.12, avec les raccourcis par défaut de la ligne du milieu du clavier (Q S D F G H J K L M Ù *). Les raccourcis sont modifiables dans la fenêtre Options et la barre est sauvegardée avec les deux autres lignes.
+
 ## [0.17.96] - 2026-12-30
 
 ### Changed

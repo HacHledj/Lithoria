@@ -172,7 +172,7 @@ impl Module {
             Module::Emotes => (204.0, 168.0),
             Module::Chat => (340.0, 170.0),
             Module::VieCaracteristiques => (126.0, 118.0),
-            Module::BarreSortsObjets => (416.0, 72.0),
+            Module::BarreSortsObjets => (416.0, 140.0),
             Module::Groupe => (220.0, 130.0),
             Module::Alterations => (240.0, 90.0),
             Module::FicheHeros => (520.0, 575.0),
