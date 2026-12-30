@@ -3512,8 +3512,12 @@ impl ApplicationHandler for App {
                                 let barre_gauche = etat.largeur_barre_gauche();
                                 let box_size = 55.0f32;
                                 let gap = 8.0f32;
-                                // Marge de 6 px au-dessus de l'encadré surélevé de 7 px.
-                                let base_y = y0 + 13.0;
+                                // Même marge de 6 px en haut que sur les autres côtés.
+                                // Le décalage de 7 px du combattant actif est un effet de
+                                // style : il ne compte pas dans la taille minimale et peut
+                                // déborder du cadre.
+                                let base_y = y0 + 6.0;
+                                m.ui_mesure_plancher_haut(base_y);
                                 // Zone rectangle 20 x 55 entre la barre de titre et les
                                 // combattants : petits pictogrammes avec numéros.
                                 let rx = x0 + barre_gauche + 6.0;

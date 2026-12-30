@@ -178,6 +178,8 @@ pub struct Moteur3D {
     mesure_active: bool,
     mesure_min: (f32, f32),
     mesure_max: (f32, f32),
+    // Plancher vertical : les éléments dessinés plus haut sont comptés à partir de ce y.
+    mesure_plancher_haut: f32,
 }
 
 impl Moteur3D {
@@ -320,6 +322,7 @@ impl Moteur3D {
             mesure_en_cours: false, mesure_active: false,
             mesure_min: (f32::INFINITY, f32::INFINITY),
             mesure_max: (f32::NEG_INFINITY, f32::NEG_INFINITY),
+            mesure_plancher_haut: f32::NEG_INFINITY,
         }
     }
 
@@ -368,6 +371,14 @@ impl Moteur3D {
         self.mesure_active = true;
         self.mesure_min = (f32::INFINITY, f32::INFINITY);
         self.mesure_max = (f32::NEG_INFINITY, f32::NEG_INFINITY);
+        self.mesure_plancher_haut = f32::NEG_INFINITY;
+    }
+
+    /// Fixe un plancher vertical pour la mesure : les éléments dessinés plus
+    /// haut que `y` sont comptés comme commençant à `y`. Sert à ignorer un
+    /// décalage de style (par exemple un encadré qui monte quand c'est son tour).
+    pub fn ui_mesure_plancher_haut(&mut self, y: f32) {
+        self.mesure_plancher_haut = y;
     }
 
     /// Met la mesure en pause (les éléments dessinés ne sont pas comptés).
@@ -399,6 +410,8 @@ impl Moteur3D {
         if !self.mesure_en_cours || !self.mesure_active {
             return;
         }
+        let y0 = y0.max(self.mesure_plancher_haut);
+        let y1 = y1.max(self.mesure_plancher_haut);
         if x0 < self.mesure_min.0 { self.mesure_min.0 = x0; }
         if y0 < self.mesure_min.1 { self.mesure_min.1 = y0; }
         if x1 > self.mesure_max.0 { self.mesure_max.0 = x1; }

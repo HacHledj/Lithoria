@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.96] - 2026-12-30
+
+### Changed
+
+- Timeline : la marge en haut revient à 6 px, comme sur les autres côtés. Le décalage de 7 px du combattant actif est un effet de style : il n'est plus compté dans la taille minimale et peut déborder du cadre.
+
 ## [0.17.95] - 2026-12-30
 
 ### Changed
