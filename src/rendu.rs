@@ -1926,6 +1926,15 @@ impl App {
         let start_x = bx + (bw - row_w) / 2.0;
         let row_y = by + bh + 8.0;
         let symboles = ["X", "P", "P+", "S", "B", "G"];
+        let infobulles = [
+            "Abandon",
+            "Ping",
+            "Ping permanent",
+            "Spectateur",
+            "Blocage",
+            "Accès groupe",
+        ];
+        let mut bouton_survole: Option<usize> = None;
         for (i, sym) in symboles.iter().enumerate() {
             let cx = start_x + i as f32 * (cell + gap);
             let cy = row_y;
@@ -1944,6 +1953,12 @@ impl App {
                 11.0,
                 [1.0, 1.0, 1.0, 1.0],
             );
+            if survol {
+                bouton_survole = Some(i);
+            }
+        }
+        if let Some(i) = bouton_survole {
+            Self::dessiner_infobulle_survol(m, mx, my, infobulles[i]);
         }
         etat.enregistrer_min_contenu(164.0, 84.0);
     }
