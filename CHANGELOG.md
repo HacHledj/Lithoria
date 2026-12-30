@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.127] - 2026-12-30
+
+### Changed
+
+- Découpage de `dessiner_hud` : extraction du rendu du module Chat en méthode dédiée (`dessiner_module_chat`).
+- Découpage de `dessiner_hud` : extraction du rendu du module Barre de sorts/objets en méthode dédiée (`dessiner_module_barre_sorts`).
+- Gestion d'erreurs : remplacement des `.unwrap()` restants de `main.rs` (EventLoop) par des messages explicites.
+
 ## [0.17.126] - 2026-12-30
 
 ### Changed

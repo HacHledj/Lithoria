@@ -1020,7 +1020,7 @@ fn main() {
     {
         modules.appliquer_preferences(&prefs);
     }
-    let event_loop = EventLoop::new().unwrap();
+    let event_loop = EventLoop::new().expect("Impossible de créer la boucle d'événements");
     let mut app = App {
         moteur: None,
         window: None,
@@ -1122,5 +1122,7 @@ fn main() {
         placement_timer: 30.0,
         placement_timer_actif: true,
     };
-    event_loop.run_app(&mut app).unwrap();
+    if let Err(err) = event_loop.run_app(&mut app) {
+        eprintln!("Erreur lors de l'exécution de la boucle d'événements : {}", err);
+    }
 }
