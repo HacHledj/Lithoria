@@ -215,6 +215,12 @@ struct App {
     options_scroll: f32,
     // Hauteur totale du contenu de la fenêtre Options (pour le scroll).
     options_contenu_hauteur: f32,
+    // Vrai pendant le glissement de la barre de défilement des Options.
+    options_scroll_dragging: bool,
+    // Métriques de la barre de défilement des Options (dernier rendu).
+    options_track_x: f32,
+    options_track_y: f32,
+    options_track_h: f32,
     // Catégories ouvertes (développées) par onglet.
     options_cat_general: [bool; 4],
     options_cat_raccourcis: [bool; 8],
@@ -2193,7 +2199,8 @@ impl ApplicationHandler for App {
                     let (mx, my) = self.mouse_pos;
                     if mx >= px && mx <= px + pw && my >= py && my <= py + ph {
                         self.options_scroll -= dy;
-                        let max_scroll = (self.options_contenu_hauteur - (ph - 32.0 - 104.0)).max(0.0);
+                        let visible_h = ph - 132.0;
+                        let max_scroll = (self.options_contenu_hauteur - visible_h).max(0.0);
                         if self.options_scroll < 0.0 { self.options_scroll = 0.0; }
                         if self.options_scroll > max_scroll { self.options_scroll = max_scroll; }
                         self.mettre_a_jour_titre();
@@ -2230,6 +2237,7 @@ impl ApplicationHandler for App {
             WindowEvent::MouseInput { state: ElementState::Released, button, .. } => {
                 if matches!(button, winit::event::MouseButton::Left) {
                     self.chat_scroll_dragging = false;
+                    self.options_scroll_dragging = false;
                     // Fin du glisser-déposer d'un sort.
                     if let Some(d) = self.drag_sort.take() {
                         let (mx, my) = self.mouse_pos;
@@ -2344,6 +2352,22 @@ impl ApplicationHandler for App {
                             } else {
                                 self.chat_auto_scroll = false;
                             }
+                        }
+                    }
+                }
+                // Glissement de la barre de défilement des Options.
+                if self.options_scroll_dragging {
+                    let total_h = self.options_contenu_hauteur;
+                    let visible_h = self.options_track_h;
+                    let max_scroll = (total_h - visible_h).max(0.0);
+                    if max_scroll > 0.0 && visible_h > 0.0 {
+                        let ratio = visible_h / total_h;
+                        let bar_h = (visible_h * ratio).max(20.0);
+                        if visible_h > bar_h {
+                            let rel = (self.mouse_pos.1 - self.options_track_y - bar_h / 2.0)
+                                / (visible_h - bar_h);
+                            let rel = rel.clamp(0.0, 1.0);
+                            self.options_scroll = rel * max_scroll;
                         }
                     }
                 }
@@ -2549,6 +2573,28 @@ impl ApplicationHandler for App {
                             self.options_raccourci_actif = None;
                             self.options_texte_raccourci.clear();
                             self.options_raccourci_nouveau = false;
+                            return;
+                        }
+                    }
+                    // Clic sur la barre de défilement des Options : démarre le glissement.
+                    {
+                        let content_top = tab_y + tab_h + 8.0;
+                        let content_bottom = py + ph - 32.0 - 16.0 - 8.0;
+                        let visible_h = content_bottom - content_top;
+                        let track_x = px + pw - 14.0;
+                        let track_y = content_top;
+                        let track_h = visible_h;
+                        let total_h = self.options_contenu_hauteur;
+                        let max_scroll = (total_h - visible_h).max(0.0);
+                        if mx >= track_x && mx <= track_x + 6.0 && my >= track_y && my <= track_y + track_h && max_scroll > 0.0 {
+                            self.options_scroll_dragging = true;
+                            let ratio = visible_h / total_h;
+                            let bar_h = (visible_h * ratio).max(20.0);
+                            if track_h > bar_h {
+                                let rel = (my - track_y - bar_h / 2.0) / (track_h - bar_h);
+                                let rel = rel.clamp(0.0, 1.0);
+                                self.options_scroll = rel * max_scroll;
+                            }
                             return;
                         }
                     }
@@ -4222,6 +4268,8 @@ impl ApplicationHandler for App {
                         if self.options_scroll > max_scroll { self.options_scroll = max_scroll; }
                         let scroll = self.options_scroll;
                         // Second passage : dessin avec décalage de défilement.
+                        // Découpage du contenu à la zone visible (comme le chat) : rien ne déborde.
+                        m.ui_clip(px, content_top, pw, visible_h);
                         let mut cy = content_top - scroll;
                         for (idx, c) in cats.iter().enumerate() {
                             // En-tête de catégorie.
@@ -4535,6 +4583,8 @@ if champ_actif && curseur_visible { affiche.push('|'); }
                                 cy += 6.0;
                             }
                         }
+                        // Fin du découpage du contenu.
+                        m.ui_clip_retirer();
                         // Barre de défilement.
                         if total_h > visible_h {
                             let track_x = px + pw - 14.0;
@@ -4543,6 +4593,14 @@ if champ_actif && curseur_visible { affiche.push('|'); }
                             let bar_h = (visible_h * ratio).max(20.0);
                             let bar_y = content_top + (scroll / max_scroll) * (visible_h - bar_h);
                             m.ui_rect(track_x, bar_y, 6.0, bar_h, [0.45, 0.45, 0.6, 0.95]);
+                            // Métriques pour le glissement.
+                            self.options_track_x = track_x;
+                            self.options_track_y = content_top;
+                            self.options_track_h = visible_h;
+                        } else {
+                            self.options_track_x = 0.0;
+                            self.options_track_y = 0.0;
+                            self.options_track_h = 0.0;
                         }
                         // Bouton Fermer.
                         let bw = 120.0f32;
@@ -4898,6 +4956,10 @@ fn main() {
         options_onglet: 0,
         options_scroll: 0.0,
         options_contenu_hauteur: 0.0,
+        options_scroll_dragging: false,
+        options_track_x: 0.0,
+        options_track_y: 0.0,
+        options_track_h: 0.0,
         options_cat_general: [true; 4],
         options_cat_raccourcis: [true; 8],
         options_raccourcis,

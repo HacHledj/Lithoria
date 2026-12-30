@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.122] - 2026-12-30
+
+### Fixed
+
+- Options : application de la même méthode de défilement que le chat (barre de défilement maintenable par glisser-déposer, découpe du contenu par scissor) pour que le contenu ne dépasse pas avant de disparaître et que la barre puisse être maintenue.
+
 ## [0.17.121] - 2026-12-30
 
 ### Fixed
