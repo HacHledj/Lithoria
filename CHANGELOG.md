@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.123] - 2026-12-30
+
+### Changed
+
+- Application des recommandations de l'audit : `barre_sorts.json`, `raccourcis.json` et `debug_log.txt` ajoutés au `.gitignore`.
+- Formatage du code avec `cargo fmt` (tout le dépôt).
+- Correction des avertissements clippy les plus simples (conditions imbriquées fusionnées, clones inutiles).
+- Découpage de `main.rs` : extraction des méthodes de rendu (`rendu.rs`), des raccourcis (`raccourcis.rs`) et de la gestion des cartes (`carte.rs`).
+
 ## [0.17.122] - 2026-12-30
 
 ### Fixed

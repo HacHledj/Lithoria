@@ -249,7 +249,10 @@ pub fn charger_classes() -> Vec<Classe> {
 }
 
 pub fn sort_par_defaut() -> Sort {
-    charger_sorts().into_iter().next().unwrap_or_else(Sort::boule_de_feu)
+    charger_sorts()
+        .into_iter()
+        .next()
+        .unwrap_or_else(Sort::boule_de_feu)
 }
 
 /// Noms des sorts communs à toutes les classes (ex. Coup de Poing).
@@ -316,13 +319,20 @@ mod tests {
         let o = Objet {
             nom: "Bâton noueux".to_string(),
             emplacement: Emplacement::ArmeD,
-            bonus: Bonus { po: 1, intelligence: 2, ..Bonus::default() },
+            bonus: Bonus {
+                po: 1,
+                intelligence: 2,
+                ..Bonus::default()
+            },
         };
         let i = o.infobulle();
         assert_eq!(i.nom, "Bâton noueux");
         assert_eq!(i.emplacement, "Emplacement : Arme D");
         assert_eq!(i.bonus, "Bonus : +1 PO, +2 Intelligence");
-        let o2 = Objet { bonus: Bonus::default(), ..o };
+        let o2 = Objet {
+            bonus: Bonus::default(),
+            ..o
+        };
         assert_eq!(o2.infobulle().bonus, "Bonus : aucun bonus");
     }
 

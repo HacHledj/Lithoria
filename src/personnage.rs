@@ -6,7 +6,9 @@
 //! expérience ? », « quels PV avec cet équipement ? », « que donne ce
 //! monstre ? ». `main.rs` affiche la fiche et l'inventaire.
 
-use crate::donnees::{Bonus, Classe, Emplacement, Objet, charger_classes, classe_par_defaut, sorts_communs};
+use crate::donnees::{
+    Bonus, Classe, Emplacement, Objet, charger_classes, classe_par_defaut, sorts_communs,
+};
 use crate::sort::Caracteristique;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -83,30 +85,54 @@ fn avec_signe(valeur: u32, delta: i32) -> u32 {
 /// Équipement porté : un objet au maximum par emplacement.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Equipement {
-    #[serde(default)] pub tete: Option<Objet>,
-    #[serde(default)] pub cou: Option<Objet>,
-    #[serde(default)] pub epaule_g: Option<Objet>,
-    #[serde(default)] pub epaule_d: Option<Objet>,
-    #[serde(default)] pub torse: Option<Objet>,
-    #[serde(default)] pub cape: Option<Objet>,
-    #[serde(default)] pub poignet_g: Option<Objet>,
-    #[serde(default)] pub poignet_d: Option<Objet>,
-    #[serde(default)] pub mains_g: Option<Objet>,
-    #[serde(default)] pub mains_d: Option<Objet>,
-    #[serde(default)] pub arme_g: Option<Objet>,
-    #[serde(default)] pub arme_d: Option<Objet>,
-    #[serde(default)] pub ceinture: Option<Objet>,
-    #[serde(default)] pub jambe: Option<Objet>,
-    #[serde(default)] pub pied_g: Option<Objet>,
-    #[serde(default)] pub pied_d: Option<Objet>,
-    #[serde(default)] pub doigt_g: Option<Objet>,
-    #[serde(default)] pub doigt_d: Option<Objet>,
-    #[serde(default)] pub pierre1: Option<Objet>,
-    #[serde(default)] pub pierre2: Option<Objet>,
-    #[serde(default)] pub pierre3: Option<Objet>,
-    #[serde(default)] pub pierre4: Option<Objet>,
-    #[serde(default)] pub pierre5: Option<Objet>,
-    #[serde(default)] pub pierre6: Option<Objet>,
+    #[serde(default)]
+    pub tete: Option<Objet>,
+    #[serde(default)]
+    pub cou: Option<Objet>,
+    #[serde(default)]
+    pub epaule_g: Option<Objet>,
+    #[serde(default)]
+    pub epaule_d: Option<Objet>,
+    #[serde(default)]
+    pub torse: Option<Objet>,
+    #[serde(default)]
+    pub cape: Option<Objet>,
+    #[serde(default)]
+    pub poignet_g: Option<Objet>,
+    #[serde(default)]
+    pub poignet_d: Option<Objet>,
+    #[serde(default)]
+    pub mains_g: Option<Objet>,
+    #[serde(default)]
+    pub mains_d: Option<Objet>,
+    #[serde(default)]
+    pub arme_g: Option<Objet>,
+    #[serde(default)]
+    pub arme_d: Option<Objet>,
+    #[serde(default)]
+    pub ceinture: Option<Objet>,
+    #[serde(default)]
+    pub jambe: Option<Objet>,
+    #[serde(default)]
+    pub pied_g: Option<Objet>,
+    #[serde(default)]
+    pub pied_d: Option<Objet>,
+    #[serde(default)]
+    pub doigt_g: Option<Objet>,
+    #[serde(default)]
+    pub doigt_d: Option<Objet>,
+    #[serde(default)]
+    pub pierre1: Option<Objet>,
+    #[serde(default)]
+    pub pierre2: Option<Objet>,
+    #[serde(default)]
+    pub pierre3: Option<Objet>,
+    #[serde(default)]
+    pub pierre4: Option<Objet>,
+    #[serde(default)]
+    pub pierre5: Option<Objet>,
+    #[serde(default)]
+    pub pierre6: Option<Objet>,
 }
 
 impl Equipement {
@@ -173,17 +199,34 @@ impl Equipement {
     /// Tous les objets portés.
     pub fn liste(&self) -> Vec<&Objet> {
         [
-            self.tete.as_ref(), self.cou.as_ref(), self.epaule_g.as_ref(), self.epaule_d.as_ref(),
-            self.torse.as_ref(), self.cape.as_ref(), self.poignet_g.as_ref(), self.poignet_d.as_ref(),
-            self.mains_g.as_ref(), self.mains_d.as_ref(),
-            self.arme_g.as_ref(), self.arme_d.as_ref(), self.ceinture.as_ref(), self.jambe.as_ref(),
-            self.pied_g.as_ref(), self.pied_d.as_ref(), self.doigt_g.as_ref(), self.doigt_d.as_ref(),
-            self.pierre1.as_ref(), self.pierre2.as_ref(), self.pierre3.as_ref(), self.pierre4.as_ref(),
-            self.pierre5.as_ref(), self.pierre6.as_ref(),
+            self.tete.as_ref(),
+            self.cou.as_ref(),
+            self.epaule_g.as_ref(),
+            self.epaule_d.as_ref(),
+            self.torse.as_ref(),
+            self.cape.as_ref(),
+            self.poignet_g.as_ref(),
+            self.poignet_d.as_ref(),
+            self.mains_g.as_ref(),
+            self.mains_d.as_ref(),
+            self.arme_g.as_ref(),
+            self.arme_d.as_ref(),
+            self.ceinture.as_ref(),
+            self.jambe.as_ref(),
+            self.pied_g.as_ref(),
+            self.pied_d.as_ref(),
+            self.doigt_g.as_ref(),
+            self.doigt_d.as_ref(),
+            self.pierre1.as_ref(),
+            self.pierre2.as_ref(),
+            self.pierre3.as_ref(),
+            self.pierre4.as_ref(),
+            self.pierre5.as_ref(),
+            self.pierre6.as_ref(),
         ]
-            .into_iter()
-            .flatten()
-            .collect()
+        .into_iter()
+        .flatten()
+        .collect()
     }
 }
 
@@ -247,7 +290,9 @@ impl Heros {
             sorts: {
                 let mut s = classe.sorts.clone();
                 for c in sorts_communs() {
-                    if !s.contains(&c) { s.push(c); }
+                    if !s.contains(&c) {
+                        s.push(c);
+                    }
                 }
                 s
             },
@@ -289,7 +334,10 @@ impl Heros {
         for (c, ajoutes) in [
             (Caracteristique::Force, self.points_repartis.force),
             (Caracteristique::Agilite, self.points_repartis.agilite),
-            (Caracteristique::Intelligence, self.points_repartis.intelligence),
+            (
+                Caracteristique::Intelligence,
+                self.points_repartis.intelligence,
+            ),
             (Caracteristique::Chance, self.points_repartis.chance),
             (Caracteristique::Vitalite, self.points_repartis.vitalite),
             (Caracteristique::Sagesse, self.points_repartis.sagesse),
@@ -402,7 +450,8 @@ impl Heros {
     /// Charge une fiche depuis un fichier JSON.
     pub fn charger(chemin: &str) -> Result<Heros, String> {
         let json = fs::read_to_string(chemin).map_err(|e| format!("Erreur de lecture : {}", e))?;
-        let mut heros: Heros = serde_json::from_str(&json).map_err(|e| format!("Erreur de désérialisation : {}", e))?;
+        let mut heros: Heros = serde_json::from_str(&json)
+            .map_err(|e| format!("Erreur de désérialisation : {}", e))?;
         // Migration orthographique : ancienne valeur « Héro » -> « Héros ».
         if heros.nom == "Héro" {
             heros.nom = "Héros".to_string();
@@ -542,8 +591,10 @@ mod tests {
     #[test]
     fn equiper_remplace_et_rend_l_ancien_au_sac() {
         let mut h = Heros::par_defaut();
-        h.inventaire.push(objet("Vieille épée", Emplacement::ArmeD, Bonus::default()));
-        h.inventaire.push(objet("Lance", Emplacement::ArmeD, Bonus::default()));
+        h.inventaire
+            .push(objet("Vieille épée", Emplacement::ArmeD, Bonus::default()));
+        h.inventaire
+            .push(objet("Lance", Emplacement::ArmeD, Bonus::default()));
         h.equiper(0).unwrap();
         assert_eq!(h.equipement.arme_d.as_ref().unwrap().nom, "Vieille épée");
         // Le sac ne contient plus que la Lance (index 0).
@@ -557,7 +608,8 @@ mod tests {
     #[test]
     fn retirer_remet_au_sac() {
         let mut h = Heros::par_defaut();
-        h.inventaire.push(objet("Cape", Emplacement::Torse, Bonus::default()));
+        h.inventaire
+            .push(objet("Cape", Emplacement::Torse, Bonus::default()));
         h.equiper(0).unwrap();
         assert!(h.retirer(Emplacement::Torse).is_ok());
         assert!(h.equipement.torse.is_none());
@@ -570,7 +622,10 @@ mod tests {
     fn butin_ajoute_seulement_les_objets_connus() {
         let mut h = Heros::par_defaut();
         let catalogue = vec![objet("Cape", Emplacement::Torse, Bonus::default())];
-        let recus = h.recevoir_butin(&["Cape".to_string(), "Objet inconnu".to_string()], &catalogue);
+        let recus = h.recevoir_butin(
+            &["Cape".to_string(), "Objet inconnu".to_string()],
+            &catalogue,
+        );
         assert_eq!(recus, vec!["Cape".to_string()]);
         assert_eq!(h.inventaire.len(), 1);
     }

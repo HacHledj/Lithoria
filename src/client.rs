@@ -4,12 +4,14 @@
 //! du serveur dans un fil séparé. La boucle de jeu consulte `mettre_a_jour()`
 //! à chaque image (sans bloquer) : l'état affiché vient toujours du serveur.
 
-use crate::reseau::{ecrire_message, lire_message, Action, EtatPartie, MessageClient, MessageServeur};
+use crate::reseau::{
+    Action, EtatPartie, MessageClient, MessageServeur, ecrire_message, lire_message,
+};
 use std::io::BufReader;
 use std::net::{Shutdown, TcpStream};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
-use std::sync::Arc;
 use std::thread;
 
 /// Client connecté à un serveur de combat.
@@ -85,7 +87,12 @@ impl ClientReseau {
                     self.etat = Some(etat);
                     self.refus = None;
                 }
-                MessageServeur::Chat { canal, expediteur, texte, seq } => {
+                MessageServeur::Chat {
+                    canal,
+                    expediteur,
+                    texte,
+                    seq,
+                } => {
                     self.chat_recus.push((canal, expediteur, texte, seq));
                 }
             }
@@ -228,7 +235,9 @@ mod tests {
         // Bob déconnecté : Alice reçoit l'état « adversaire parti ».
         bob.quitter();
         attendre(&mut alice, |c| {
-            c.etat.as_ref().is_some_and(|e| e.termine && e.gagnant == Some(1))
+            c.etat
+                .as_ref()
+                .is_some_and(|e| e.termine && e.gagnant == Some(1))
         });
     }
 

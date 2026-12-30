@@ -107,9 +107,15 @@ pub struct Sort {
     pub effets_critiques: String,
 }
 
-fn default_forme() -> FormeZone { FormeZone::Mono }
-fn default_rang() -> u32 { 1 }
-fn default_ligne_de_vue() -> bool { true }
+fn default_forme() -> FormeZone {
+    FormeZone::Mono
+}
+fn default_rang() -> u32 {
+    1
+}
+fn default_ligne_de_vue() -> bool {
+    true
+}
 
 impl Sort {
     /// Le sort de départ du héros (données du GDD).

@@ -12,7 +12,7 @@ use crate::combat::{Camp, EtatCombat};
 use crate::ia::calculer_tour_ia;
 use crate::pathfinding::{cases_atteignables_avec_obstacles, pathfinding_a_star_avec_obstacles};
 use crate::personnage::Heros;
-use crate::sort::{calculer_degats, cases_dans_zone, Sort};
+use crate::sort::{Sort, calculer_degats, cases_dans_zone};
 use crate::{Contexte, Grille, Position};
 
 /// Temps d'attente de l'affichage pendant le tour du monstre (en secondes).
@@ -102,7 +102,10 @@ impl Partie {
             .iter()
             .filter_map(|nom| sorts_disponibles.iter().find(|s| &s.nom == nom).cloned())
             .collect();
-        let sort = sorts.first().cloned().unwrap_or_else(crate::sort::Sort::boule_de_feu);
+        let sort = sorts
+            .first()
+            .cloned()
+            .unwrap_or_else(crate::sort::Sort::boule_de_feu);
         let mut etat_joueur = EtatCombat::nouveau();
         etat_joueur.pa_restants = stats.pa;
         etat_joueur.pm_restants = stats.pm;
@@ -201,13 +204,20 @@ impl Partie {
 
     /// Texte de portée affiché dans le bandeau, ex. « 1 à 5 PO ».
     pub fn texte_portee(&self) -> String {
-        format!("{} à {} PO", self.sort.portee_min, self.portee_max_effective())
+        format!(
+            "{} à {} PO",
+            self.sort.portee_min,
+            self.portee_max_effective()
+        )
     }
 
     /// Vrai si le sort donne est selectionnable/lancable maintenant
     /// (tour du joueur, combat non termine, PA suffisants).
     pub fn sort_lancable(&self, sort: &crate::sort::Sort) -> bool {
-        self.etat.est_tour_joueur() && self.placement_termine && !self.combat_termine && self.etat.peut_lancer(sort)
+        self.etat.est_tour_joueur()
+            && self.placement_termine
+            && !self.combat_termine
+            && self.etat.peut_lancer(sort)
     }
 
     /// Cases atteignables par le héros avec ses PM restants (zone bleue).
@@ -217,7 +227,13 @@ impl Partie {
         if !self.placement_termine {
             return Vec::new();
         }
-        cases_atteignables_avec_obstacles(carte, &self.pos_heros, self.etat.pm_restants, &Contexte::Combat, &[self.pos_monstre])
+        cases_atteignables_avec_obstacles(
+            carte,
+            &self.pos_heros,
+            self.etat.pm_restants,
+            &Contexte::Combat,
+            &[self.pos_monstre],
+        )
     }
 
     /// Cases où le héros peut se placer pendant la phase de placement : cellules
@@ -242,10 +258,10 @@ impl Partie {
                 if self.pos_heros_depart.distance_chebyshev(&p) > 2 {
                     continue;
                 }
-                if let Some(t) = carte.case(&p) {
-                    if t.est_praticable_dans(&Contexte::Combat) {
-                        cases.push(p);
-                    }
+                if let Some(t) = carte.case(&p)
+                    && t.est_praticable_dans(&Contexte::Combat)
+                {
+                    cases.push(p);
                 }
             }
         }
@@ -312,10 +328,10 @@ impl Partie {
                 if self.pos_monstre_depart.distance_chebyshev(&p) > 2 {
                     continue;
                 }
-                if let Some(t) = carte.case(&p) {
-                    if t.est_praticable_dans(&Contexte::Combat) {
-                        cases.push(p);
-                    }
+                if let Some(t) = carte.case(&p)
+                    && t.est_praticable_dans(&Contexte::Combat)
+                {
+                    cases.push(p);
                 }
             }
         }
@@ -343,8 +359,8 @@ impl Partie {
 
     /// Calcule les cases à portée (PO) depuis `origine`.
     fn cases_a_portee_depuis(&self, carte: &Grille, origine: &Position) -> Vec<Position> {
-        use std::collections::{BinaryHeap, HashMap};
         use std::cmp::Reverse;
+        use std::collections::{BinaryHeap, HashMap};
 
         let min = self.sort.portee_min;
         let max = self.portee_max_effective();
@@ -364,10 +380,20 @@ impl Partie {
 
         while let Some(Reverse((cout_actuel, pos))) = file.pop() {
             if let Some(&meilleur) = couts.get(&pos)
-                && cout_actuel > meilleur {
-                    continue;
-                }
-            for &(dx, dy) in &[(1i32,0i32),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1)] {
+                && cout_actuel > meilleur
+            {
+                continue;
+            }
+            for &(dx, dy) in &[
+                (1i32, 0i32),
+                (-1, 0),
+                (0, 1),
+                (0, -1),
+                (1, 1),
+                (1, -1),
+                (-1, 1),
+                (-1, -1),
+            ] {
                 let voisin = Position::nouveau(pos.x + dx, pos.y + dy);
                 if let Some(cout_pas) = carte.cout_portee(&pos, &voisin) {
                     let nouveau_cout = cout_actuel + cout_pas;
@@ -385,7 +411,8 @@ impl Partie {
         couts
             .into_iter()
             .filter(|(p, c)| {
-                *c >= min && *c <= max
+                *c >= min
+                    && *c <= max
                     && carte
                         .case(p)
                         .map(|t| t.est_praticable_dans(&Contexte::Combat))
@@ -412,8 +439,14 @@ impl Partie {
             self.chemin.clear();
             return false;
         }
-        self.chemin =
-            pathfinding_a_star_avec_obstacles(carte, &self.pos_heros, cible, &Contexte::Combat, &[self.pos_monstre]).unwrap_or_default();
+        self.chemin = pathfinding_a_star_avec_obstacles(
+            carte,
+            &self.pos_heros,
+            cible,
+            &Contexte::Combat,
+            &[self.pos_monstre],
+        )
+        .unwrap_or_default();
         self.chemin.len() >= 2
     }
 
@@ -509,7 +542,10 @@ impl Partie {
         if element.is_empty() {
             msg.push_str(&format!("\n{} -{} PV", self.nom_monstre, degats));
         } else {
-            msg.push_str(&format!("\n{} -{} {} PV", self.nom_monstre, degats, element));
+            msg.push_str(&format!(
+                "\n{} -{} {} PV",
+                self.nom_monstre, degats, element
+            ));
         }
         self.set_message(msg);
 
@@ -545,7 +581,10 @@ impl Partie {
         }
         self.etat.consommer_pa(1);
         self.pv_monstre -= degats as i32;
-        self.set_message(format!("Coup de poing ! {} dégâts ({} PA restants)", degats, self.etat.pa_restants));
+        self.set_message(format!(
+            "Coup de poing ! {} dégâts ({} PA restants)",
+            degats, self.etat.pa_restants
+        ));
         if self.pv_monstre <= 0 {
             self.pv_monstre = 0;
             self.set_message("MONSTRE VAINCU !".to_string());
@@ -765,7 +804,10 @@ mod tests {
         let mut p = Partie::nouvelle();
         p.placement_termine = true;
         p.lancer_sort(&carte, &Position::nouveau(1, 1)); // loin du monstre
-        assert_eq!(p.message, "Sort lancé, mais le monstre n'est pas dans la zone.");
+        assert_eq!(
+            p.message,
+            "Sort lancé, mais le monstre n'est pas dans la zone."
+        );
         assert_eq!(p.pv_monstre, p.pv_monstre_max);
         assert_eq!(p.etat.pa_restants, 3);
     }

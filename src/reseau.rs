@@ -9,7 +9,7 @@
 use crate::donnees::{charger_sorts, classe_par_defaut};
 use crate::pathfinding::pathfinding_a_star;
 use crate::personnage::Caracteristiques;
-use crate::sort::{calculer_degats, cases_dans_zone, Sort};
+use crate::sort::{Sort, calculer_degats, cases_dans_zone};
 use crate::{Contexte, Grille, Position, TypeCase};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -56,7 +56,12 @@ pub enum MessageServeur {
     /// État complet et autoritaire du combat.
     Etat(EtatPartie),
     /// Message de chat diffusé à tous les clients.
-    Chat { canal: String, expediteur: String, texte: String, seq: u64 },
+    Chat {
+        canal: String,
+        expediteur: String,
+        texte: String,
+        seq: u64,
+    },
 }
 
 /// Un combattant tel que le serveur le montre à tous.
@@ -95,9 +100,7 @@ pub fn ecrire_message<W: Write, T: Serialize>(sortie: &mut W, message: &T) -> st
 }
 
 /// Lit un message JSON (une ligne). `Ok(None)` si la connexion est fermée.
-pub fn lire_message<R: BufRead, T: DeserializeOwned>(
-    entree: &mut R,
-) -> std::io::Result<Option<T>> {
+pub fn lire_message<R: BufRead, T: DeserializeOwned>(entree: &mut R) -> std::io::Result<Option<T>> {
     loop {
         let mut ligne = String::new();
         let lus = entree.read_line(&mut ligne)?;
@@ -403,8 +406,18 @@ impl Salon {
         self.combattants[index].pa -= sort.cout_pa;
         let zone = cases_dans_zone(&visee, &sort.forme, sort.taille_zone, &self.carte);
         let critique = sort.chance_critique >= 100;
-        let degats = calculer_degats(&sort, self.regles.caracteristiques.get(sort.caracteristique), self.regles.niveau, 0, critique);
-        let element = sort.caracteristique.element().map(|e| e.nom().to_string()).unwrap_or_default();
+        let degats = calculer_degats(
+            &sort,
+            self.regles.caracteristiques.get(sort.caracteristique),
+            self.regles.niveau,
+            0,
+            critique,
+        );
+        let element = sort
+            .caracteristique
+            .element()
+            .map(|e| e.nom().to_string())
+            .unwrap_or_default();
         let mut touches = 0;
         let mut cibles_touchees: Vec<String> = Vec::new();
         for (i, c) in self.combattants.iter_mut().enumerate() {
@@ -433,7 +446,11 @@ impl Salon {
             }
             self.message = msg;
         }
-        if self.combattants.iter().any(|c| c.id != tireur.id && c.pv <= 0) {
+        if self
+            .combattants
+            .iter()
+            .any(|c| c.id != tireur.id && c.pv <= 0)
+        {
             self.termine = true;
             self.gagnant = Some(tireur.id);
             self.message = format!("{} remporte le combat !", tireur.nom);

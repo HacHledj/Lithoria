@@ -30,7 +30,13 @@ pub fn calculer_tour_ia(
     degats_coup_de_poing: u32,
 ) -> TourIA {
     // Phase 1 : chemin A* vers le héros.
-    let chemin = pathfinding_a_star_avec_obstacles(grille, pos_monstre, pos_heros, &Contexte::Combat, &[pos_heros.clone()]);
+    let chemin = pathfinding_a_star_avec_obstacles(
+        grille,
+        pos_monstre,
+        pos_heros,
+        &Contexte::Combat,
+        &[*pos_heros],
+    );
 
     // Phase 2 : avancer le long du chemin avec le budget PM.
     let mut pos_courante = *pos_monstre;
@@ -45,8 +51,7 @@ pub fn calculer_tour_ia(
             if etape == pos_heros {
                 break;
             }
-            let Some(cout) = grille
-                .cout_deplacement(&pos_courante, etape, &Contexte::Combat)
+            let Some(cout) = grille.cout_deplacement(&pos_courante, etape, &Contexte::Combat)
             else {
                 break; // pas invalide : on s'arrête
             };
@@ -74,12 +79,12 @@ pub fn calculer_tour_ia(
             if !grille.est_dans(v) {
                 continue;
             }
-            if let Some(cout) = grille.cout_deplacement(&pos_courante, v, &Contexte::Combat) {
-                if cout <= pm_restants {
-                    pos_courante = *v;
-                    chemin_parcouru.push(*v);
-                    break;
-                }
+            if let Some(cout) = grille.cout_deplacement(&pos_courante, v, &Contexte::Combat)
+                && cout <= pm_restants
+            {
+                pos_courante = *v;
+                chemin_parcouru.push(*v);
+                break;
             }
         }
     }
@@ -89,7 +94,10 @@ pub fn calculer_tour_ia(
     let (degats, message) = if distance == 1 {
         (
             degats_coup_de_poing,
-            format!("Le monstre te frappe au corps à corps ! -{} PV", degats_coup_de_poing),
+            format!(
+                "Le monstre te frappe au corps à corps ! -{} PV",
+                degats_coup_de_poing
+            ),
         )
     } else {
         (
@@ -117,13 +125,7 @@ mod tests {
     #[test]
     fn monstre_adjacent_attaque() {
         let g = Grille::nouvelle(5, 5, TypeCase::Herbe);
-        let tour = calculer_tour_ia(
-            &g,
-            &Position::nouveau(1, 2),
-            &Position::nouveau(2, 2),
-            6,
-            8,
-        );
+        let tour = calculer_tour_ia(&g, &Position::nouveau(1, 2), &Position::nouveau(2, 2), 6, 8);
         assert_eq!(tour.degats_infliges, 8);
         // Déjà adjacent -> ne bouge pas (ne monte pas sur le héros).
         assert_eq!(tour.nouvelle_position, Position::nouveau(1, 2));
@@ -136,13 +138,14 @@ mod tests {
             &g,
             &Position::nouveau(0, 0),
             &Position::nouveau(4, 4),
-            4,  // ← avec 4 PM, il fait 2 diagonales → arrive en (2,2), distance 2, pas adjacent
+            4, // ← avec 4 PM, il fait 2 diagonales → arrive en (2,2), distance 2, pas adjacent
             8,
         );
         assert_eq!(tour.degats_infliges, 0);
-        let dist_initiale =
-            Position::nouveau(0, 0).distance_chebyshev(&Position::nouveau(4, 4));
-        let dist_finale = tour.nouvelle_position.distance_chebyshev(&Position::nouveau(4, 4));
+        let dist_initiale = Position::nouveau(0, 0).distance_chebyshev(&Position::nouveau(4, 4));
+        let dist_finale = tour
+            .nouvelle_position
+            .distance_chebyshev(&Position::nouveau(4, 4));
         assert!(dist_finale < dist_initiale);
         assert_ne!(tour.nouvelle_position, Position::nouveau(4, 4));
     }
@@ -150,13 +153,7 @@ mod tests {
     #[test]
     fn monstre_sans_pm_ne_bouge_pas() {
         let g = Grille::nouvelle(5, 5, TypeCase::Herbe);
-        let tour = calculer_tour_ia(
-            &g,
-            &Position::nouveau(0, 0),
-            &Position::nouveau(4, 4),
-            0,
-            8,
-        );
+        let tour = calculer_tour_ia(&g, &Position::nouveau(0, 0), &Position::nouveau(4, 4), 0, 8);
         assert_eq!(tour.nouvelle_position, Position::nouveau(0, 0));
         assert_eq!(tour.degats_infliges, 0);
     }

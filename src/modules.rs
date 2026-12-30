@@ -63,10 +63,7 @@ impl Module {
     ];
 
     /// Modules visibles uniquement en combat.
-    pub const COMBAT: [Module; 2] = [
-        Module::OrdreCombattants,
-        Module::FinDeTour,
-    ];
+    pub const COMBAT: [Module; 2] = [Module::OrdreCombattants, Module::FinDeTour];
 
     /// Panneaux du héros et fenêtres du micro menu.
     pub const PANNEAUX: [Module; 11] = [
@@ -270,8 +267,10 @@ impl ModuleHud {
     /// Crée un module masqué à la position par défaut (40, 160).
     /// Au départ, seuls le micro menu et le module de vie sont actifs.
     pub fn nouveau(module: Module) -> Self {
-        let actif = module == Module::MicroMenu || module == Module::VieCaracteristiques
-            || module == Module::MiniCarte || module == Module::Chat;
+        let actif = module == Module::MicroMenu
+            || module == Module::VieCaracteristiques
+            || module == Module::MiniCarte
+            || module == Module::Chat;
         ModuleHud {
             module,
             position: (40.0, 160.0),
@@ -326,10 +325,7 @@ impl ModuleHud {
                 Module::MiniCarte => (10.0, 10.0),
                 Module::VieCaracteristiques => {
                     let e = self.taille_badges / 100.0;
-                    (
-                        (99.0 * e + 4.0).max(10.0),
-                        (84.0 * e + 4.0).max(10.0),
-                    )
+                    ((99.0 * e + 4.0).max(10.0), (84.0 * e + 4.0).max(10.0))
                 }
                 Module::JaugesExperiences => (160.0, 24.0),
                 // Module sans contenu mesuré : pas de minimum imposé, la taille
@@ -360,7 +356,12 @@ impl ModuleHud {
 
     /// Rectangle du module : (x, y, largeur, hauteur).
     pub fn rect(&self) -> (f32, f32, f32, f32) {
-        (self.position.0, self.position.1, self.taille.0, self.taille.1)
+        (
+            self.position.0,
+            self.position.1,
+            self.taille.0,
+            self.taille.1,
+        )
     }
 
     /// Vrai si le point (mx, my) est dans le module.
@@ -371,7 +372,11 @@ impl ModuleHud {
 
     /// Hauteur actuelle de la barre de titre du module.
     pub fn hauteur_barre(&self) -> f32 {
-        if self.barre_reduite { 7.0 } else { HAUTEUR_BARRE }
+        if self.barre_reduite {
+            7.0
+        } else {
+            HAUTEUR_BARRE
+        }
     }
 
     /// Vrai si la barre de titre du module est placée à gauche (verticale).
@@ -381,7 +386,11 @@ impl ModuleHud {
 
     /// Largeur de la barre de titre à gauche (0 si la barre est en haut).
     pub fn largeur_barre_gauche(&self) -> f32 {
-        if self.barre_a_gauche() { self.hauteur_barre() } else { 0.0 }
+        if self.barre_a_gauche() {
+            self.hauteur_barre()
+        } else {
+            0.0
+        }
     }
 
     /// Vrai si la taille minimale du contenu est mesurée automatiquement
@@ -465,10 +474,7 @@ impl ModuleHud {
 
     /// Place le module dans le coin inférieur gauche de la fenêtre.
     pub fn placer_en_bas_gauche(&mut self, _largeur_fenetre: f32, hauteur_fenetre: f32) {
-        self.position = (
-            0.0,
-            hauteur_fenetre - self.taille.1,
-        );
+        self.position = (0.0, hauteur_fenetre - self.taille.1);
         self.positionnee = true;
         self.deplace = false;
     }
@@ -501,7 +507,13 @@ impl ModuleHud {
     }
 
     /// Place le module juste à droite d'un autre module, en alignant les bas.
-    pub fn placer_a_droite_de(&mut self, autre_position: (f32, f32), autre_taille: (f32, f32), largeur_fenetre: f32, hauteur_fenetre: f32) {
+    pub fn placer_a_droite_de(
+        &mut self,
+        autre_position: (f32, f32),
+        autre_taille: (f32, f32),
+        largeur_fenetre: f32,
+        hauteur_fenetre: f32,
+    ) {
         let x = autre_position.0 + autre_taille.0 + 0.0;
         let y = autre_position.1 + autre_taille.1 - self.taille.1;
         let max_x = (largeur_fenetre - self.taille.0).max(0.0);
@@ -512,7 +524,13 @@ impl ModuleHud {
     }
 
     /// Place le module juste à gauche d'un autre module, en alignant les bas.
-    pub fn placer_a_gauche_de(&mut self, autre_position: (f32, f32), autre_taille: (f32, f32), largeur_fenetre: f32, hauteur_fenetre: f32) {
+    pub fn placer_a_gauche_de(
+        &mut self,
+        autre_position: (f32, f32),
+        autre_taille: (f32, f32),
+        largeur_fenetre: f32,
+        hauteur_fenetre: f32,
+    ) {
         let x = autre_position.0 - self.taille.0;
         let y = autre_position.1 + autre_taille.1 - self.taille.1;
         let max_x = (largeur_fenetre - self.taille.0).max(0.0);
@@ -547,7 +565,13 @@ impl ModuleHud {
         }
         if !self.barre_reduite {
             let ty = y + moteur.ui_decalage_vertical(14.0, hb);
-            moteur.ui_text_centre(x + w / 2.0, ty, self.module.titre(), 14.0, [1.0, 1.0, 1.0, 1.0]);
+            moteur.ui_text_centre(
+                x + w / 2.0,
+                ty,
+                self.module.titre(),
+                14.0,
+                [1.0, 1.0, 1.0, 1.0],
+            );
         }
     }
 
@@ -560,7 +584,13 @@ impl ModuleHud {
                     .iter()
                     .enumerate()
                     .map(|(i, (label, _))| {
-                        Bouton::nouveau(x + 6.0, y + self.hauteur_barre() + 6.0 + i as f32 * 32.0, 124.0, 28.0, label)
+                        Bouton::nouveau(
+                            x + 6.0,
+                            y + self.hauteur_barre() + 6.0 + i as f32 * 32.0,
+                            124.0,
+                            28.0,
+                            label,
+                        )
                     })
                     .collect()
             }
@@ -572,7 +602,11 @@ impl ModuleHud {
     pub fn bouton_fermer(&self) -> Option<Bouton> {
         if self.module.est_panneau() {
             let (x, y, w, _) = self.rect();
-            let (by, bh) = if self.barre_reduite { (y, 7.0) } else { (y + 3.0, 24.0) };
+            let (by, bh) = if self.barre_reduite {
+                (y, 7.0)
+            } else {
+                (y + 3.0, 24.0)
+            };
             Some(Bouton::nouveau(x + w - 28.0, by, 24.0, bh, "X"))
         } else {
             None
@@ -598,7 +632,11 @@ impl ModuleHud {
             x + w - 32.0
         };
         // Le bouton rétrécit avec la barre réduite ; seuls les points gardent leur taille.
-        let (by, bh) = if self.barre_reduite { (y, 7.0) } else { (y + 3.0, 24.0) };
+        let (by, bh) = if self.barre_reduite {
+            (y, 7.0)
+        } else {
+            (y + 3.0, 24.0)
+        };
         Bouton::nouveau(bx, by, 24.0, bh, "...")
     }
 
@@ -611,11 +649,20 @@ impl ModuleHud {
             items.push((ActionMenu::BasculerVerrou, "Verrouiller"));
         }
         if self.barre_reduite {
-            items.push((ActionMenu::BasculerBarreReduite, "Agrandir la barre de titre"));
+            items.push((
+                ActionMenu::BasculerBarreReduite,
+                "Agrandir la barre de titre",
+            ));
         } else {
-            items.push((ActionMenu::BasculerBarreReduite, "Réduire la barre de titre"));
+            items.push((
+                ActionMenu::BasculerBarreReduite,
+                "Réduire la barre de titre",
+            ));
         }
-        items.push((ActionMenu::ReinitialiserPosition, "Réinitialiser la position"));
+        items.push((
+            ActionMenu::ReinitialiserPosition,
+            "Réinitialiser la position",
+        ));
         items.push((ActionMenu::ReinitialiserTaille, "Réinitialiser la taille"));
         if self.module.est_panneau() {
             items.push((ActionMenu::Fermer, "Fermer"));
@@ -653,7 +700,11 @@ impl Bouton {
     /// Dessine le bouton et son libellé ; le fond est éclairci si `survole`.
     pub fn dessiner_survol(&self, moteur: &mut Moteur3D, survole: bool) {
         let (x, y, w, h) = self.rect;
-        let fond = if survole { [0.26, 0.3, 0.52, 0.95] } else { [0.15, 0.15, 0.3, 0.9] };
+        let fond = if survole {
+            [0.26, 0.3, 0.52, 0.95]
+        } else {
+            [0.15, 0.15, 0.3, 0.9]
+        };
         moteur.ui_rect(x, y, w, h, fond);
         // Le libellé « ... » garde toujours sa taille, même dans une barre réduite.
         let (taille, decalage_x) = if self.libelle == "..." {
@@ -668,7 +719,13 @@ impl Bouton {
         if self.libelle == "..." {
             ty -= 4.0;
         }
-        moteur.ui_text(x + decalage_x, ty, &self.libelle, taille, [1.0, 1.0, 1.0, 1.0]);
+        moteur.ui_text(
+            x + decalage_x,
+            ty,
+            &self.libelle,
+            taille,
+            [1.0, 1.0, 1.0, 1.0],
+        );
     }
 
     /// Dessine le bouton d'options avec trois points alignés verticalement,
@@ -680,7 +737,11 @@ impl Bouton {
     /// Variante avec surbrillance au survol du bouton d'options vertical.
     pub fn dessiner_options_vertical_survol(&self, moteur: &mut Moteur3D, survole: bool) {
         let (x, y, w, h) = self.rect;
-        let fond = if survole { [0.26, 0.3, 0.52, 0.95] } else { [0.15, 0.15, 0.3, 0.9] };
+        let fond = if survole {
+            [0.26, 0.3, 0.52, 0.95]
+        } else {
+            [0.15, 0.15, 0.3, 0.9]
+        };
         moteur.ui_rect(x, y, w, h, fond);
         let cx = x + w / 2.0;
         for i in 0..3 {
@@ -699,7 +760,11 @@ impl Bouton {
             (false, true) => [0.3, 0.3, 0.38, 0.98],
             (false, false) => [0.2, 0.2, 0.25, 0.95],
         };
-        let texte = if actif { [1.0, 1.0, 1.0, 1.0] } else { [0.6, 0.6, 0.6, 1.0] };
+        let texte = if actif {
+            [1.0, 1.0, 1.0, 1.0]
+        } else {
+            [0.6, 0.6, 0.6, 1.0]
+        };
         moteur.ui_rect(x, y, w, h, fond);
         let ty = y + moteur.ui_decalage_vertical(12.0, h);
         moteur.ui_text(x + 8.0, ty, &self.libelle, 12.0, texte);
@@ -854,12 +919,12 @@ impl ModulesHud {
             if !m.visible {
                 continue;
             }
-            if let Some(b) = m.bouton_fermer() {
-                if b.contient(mx, my) {
-                    let module = m.module;
-                    self.modules[i].visible = false;
-                    return Some(module);
-                }
+            if let Some(b) = m.bouton_fermer()
+                && b.contient(mx, my)
+            {
+                let module = m.module;
+                self.modules[i].visible = false;
+                return Some(module);
             }
         }
         None
@@ -889,7 +954,14 @@ impl ModulesHud {
 
     /// Déplace le module en cours de glissement, sans sortir de la fenêtre.
     /// Le magnétisme est actif sauf si `magnetisme` est faux (CTRL maintenu).
-    pub fn glisser(&mut self, mx: f32, my: f32, largeur_fenetre: f32, hauteur_fenetre: f32, magnetisme: bool) {
+    pub fn glisser(
+        &mut self,
+        mx: f32,
+        my: f32,
+        largeur_fenetre: f32,
+        hauteur_fenetre: f32,
+        magnetisme: bool,
+    ) {
         if let Some((i, (ox, oy))) = self.glissage {
             let (w, h) = self.modules[i].taille;
             let ancien = self.modules[i].position;
@@ -916,10 +988,10 @@ impl ModulesHud {
                     let (ow, oh) = autre.taille;
                     // Magnétisme local : on ne vise les bords d'un autre module
                     // que s'il est proche sur l'axe perpendiculaire.
-                    let proche_vertical = y + h + Self::SEUIL_MAGNET >= oy
-                        && oy + oh + Self::SEUIL_MAGNET >= y;
-                    let proche_horizontal = x + w + Self::SEUIL_MAGNET >= ox
-                        && ox + ow + Self::SEUIL_MAGNET >= x;
+                    let proche_vertical =
+                        y + h + Self::SEUIL_MAGNET >= oy && oy + oh + Self::SEUIL_MAGNET >= y;
+                    let proche_horizontal =
+                        x + w + Self::SEUIL_MAGNET >= ox && ox + ow + Self::SEUIL_MAGNET >= x;
                     if proche_vertical {
                         candidats_x.push(ox);
                         candidats_x.push(ox + ow - w);
@@ -970,11 +1042,11 @@ impl ModulesHud {
 
     /// Arrête le glissement en cours et applique l'emplacement magnétique.
     pub fn fin_glissement(&mut self) {
-        if let Some((i, _)) = self.glissage {
-            if let Some((x, y, _, _)) = self.apercu_glissement {
-                self.modules[i].position = (x, y);
-                self.modules[i].deplace = true;
-            }
+        if let Some((i, _)) = self.glissage
+            && let Some((x, y, _, _)) = self.apercu_glissement
+        {
+            self.modules[i].position = (x, y);
+            self.modules[i].deplace = true;
         }
         self.glissage = None;
         self.apercu_glissement = None;
@@ -1022,9 +1094,7 @@ impl ModulesHud {
             if mx >= x && mx <= x + lb && my > y + m && my < y + h - m {
                 return None;
             }
-        } else if my >= y && my <= y + module.hauteur_barre()
-            && mx > x + m && mx < x + w - m
-        {
+        } else if my >= y && my <= y + module.hauteur_barre() && mx > x + m && mx < x + w - m {
             return None;
         }
         if on_top && on_left {
@@ -1050,16 +1120,13 @@ impl ModulesHud {
 
     /// Poignée sous le point (pour le curseur).
     pub fn poignee_sous(&self, mx: f32, my: f32) -> Option<PoigneeRedimensionnement> {
-        self.modules
-            .iter()
-            .rev()
-            .find_map(|m| {
-                if m.visible {
-                    Self::poignee_pour(m, mx, my)
-                } else {
-                    None
-                }
-            })
+        self.modules.iter().rev().find_map(|m| {
+            if m.visible {
+                Self::poignee_pour(m, mx, my)
+            } else {
+                None
+            }
+        })
     }
 
     /// Commence un redimensionnement si le point touche un bord d'un module.
@@ -1069,7 +1136,11 @@ impl ModulesHud {
                 continue;
             }
             if let Some(poignee) = Self::poignee_pour(m, mx, my) {
-                self.redimensionnement = Some((m.module, poignee, (m.position.0, m.position.1, m.taille.0, m.taille.1)));
+                self.redimensionnement = Some((
+                    m.module,
+                    poignee,
+                    (m.position.0, m.position.1, m.taille.0, m.taille.1),
+                ));
                 return Some(m.module);
             }
         }
@@ -1078,7 +1149,7 @@ impl ModulesHud {
 
     /// Applique le redimensionnement en cours.
     pub fn redimensionner(&mut self, mx: f32, my: f32, largeur_fenetre: f32, hauteur_fenetre: f32) {
-        let Some((module, poignee, (ix, iy, iw, ih))) = self.redimensionnement.clone() else {
+        let Some((module, poignee, (ix, iy, iw, ih))) = self.redimensionnement else {
             return;
         };
         let (min_w, min_h) = self.get(module).taille_minimale();
@@ -1137,8 +1208,12 @@ impl ModulesHud {
         if y + h > hauteur_fenetre {
             h = (hauteur_fenetre - y).max(min_h);
         }
-        if x < 0.0 { x = 0.0; }
-        if y < 0.0 { y = 0.0; }
+        if x < 0.0 {
+            x = 0.0;
+        }
+        if y < 0.0 {
+            y = 0.0;
+        }
         let etat = self.get_mut(module);
         etat.position = (x, y);
         etat.taille = (w, h);
@@ -1159,18 +1234,22 @@ impl ModulesHud {
     /// Exporte l'état actuel des modules.
     pub fn vers_preferences(&self) -> PreferencesHud {
         PreferencesHud {
-            modules: self.modules.iter().map(|m| ModulePrefs {
-                module: m.module,
-                position: m.position,
-                taille: m.taille,
-                visible: m.visible,
-                actif: m.actif,
-                positionnee: m.positionnee,
-                deplace: m.deplace,
-                verrouille: m.verrouille,
-                barre_reduite: m.barre_reduite,
-                taille_badges: m.taille_badges,
-            }).collect(),
+            modules: self
+                .modules
+                .iter()
+                .map(|m| ModulePrefs {
+                    module: m.module,
+                    position: m.position,
+                    taille: m.taille,
+                    visible: m.visible,
+                    actif: m.actif,
+                    positionnee: m.positionnee,
+                    deplace: m.deplace,
+                    verrouille: m.verrouille,
+                    barre_reduite: m.barre_reduite,
+                    taille_badges: m.taille_badges,
+                })
+                .collect(),
         }
     }
 
@@ -1247,7 +1326,11 @@ impl ModulesHud {
 
     /// Hauteur réservée en haut du menu d'options au curseur « Taille badges ».
     pub fn extra_menu_options(module: Module) -> f32 {
-        if module == Module::VieCaracteristiques { HAUTEUR_CURSEUR_TAILLE_BADGES } else { 0.0 }
+        if module == Module::VieCaracteristiques {
+            HAUTEUR_CURSEUR_TAILLE_BADGES
+        } else {
+            0.0
+        }
     }
 
     /// Rectangle de la piste du curseur « Taille badges » dans le menu d'options.
@@ -1264,15 +1347,23 @@ impl ModulesHud {
     }
 
     /// Module du menu d'options dont la zone du curseur « Taille badges » est sous le point.
-    pub fn curseur_taille_badges_sous(&self, mx: f32, my: f32, largeur: f32, hauteur: f32) -> Option<Module> {
+    pub fn curseur_taille_badges_sous(
+        &self,
+        mx: f32,
+        my: f32,
+        largeur: f32,
+        hauteur: f32,
+    ) -> Option<Module> {
         let module = self.menu_options?;
         if module != Module::VieCaracteristiques {
             return None;
         }
         let (x, y, w, _) = self.rect_menu_options(module, largeur, hauteur);
         let row_y = y + 4.0;
-        if mx >= x + 4.0 && mx <= x + w - 4.0
-            && my >= row_y && my <= row_y + HAUTEUR_CURSEUR_TAILLE_BADGES
+        if mx >= x + 4.0
+            && mx <= x + w - 4.0
+            && my >= row_y
+            && my <= row_y + HAUTEUR_CURSEUR_TAILLE_BADGES
         {
             Some(module)
         } else {
@@ -1281,7 +1372,12 @@ impl ModulesHud {
     }
 
     /// Rectangle du menu d'options ouvert.
-    pub fn rect_menu_options(&self, module: Module, largeur: f32, hauteur: f32) -> (f32, f32, f32, f32) {
+    pub fn rect_menu_options(
+        &self,
+        module: Module,
+        largeur: f32,
+        hauteur: f32,
+    ) -> (f32, f32, f32, f32) {
         let m = self.get(module);
         let b = m.bouton_options();
         let (bx, by, _bw, bh) = b.rect;
@@ -1291,22 +1387,38 @@ impl ModulesHud {
         let menu_h = items.len() as f32 * item_h + 8.0 + Self::extra_menu_options(module);
         let mut x = bx;
         let mut y = by + bh + 2.0;
-        if x + menu_w > largeur { x = (largeur - menu_w).max(0.0); }
-        if y + menu_h > hauteur { y = (by - menu_h - 2.0).max(0.0); }
+        if x + menu_w > largeur {
+            x = (largeur - menu_w).max(0.0);
+        }
+        if y + menu_h > hauteur {
+            y = (by - menu_h - 2.0).max(0.0);
+        }
         (x, y, menu_w, menu_h)
     }
 
     /// Index de l'item du menu sous le point, s'il y en a un.
-    pub fn item_menu_options_sous(&self, mx: f32, my: f32, largeur: f32, hauteur: f32) -> Option<usize> {
+    pub fn item_menu_options_sous(
+        &self,
+        mx: f32,
+        my: f32,
+        largeur: f32,
+        hauteur: f32,
+    ) -> Option<usize> {
         let module = self.menu_options?;
         let m = self.get(module);
-        if !m.visible { return None; }
+        if !m.visible {
+            return None;
+        }
         let (x, y, w, _) = self.rect_menu_options(module, largeur, hauteur);
-        if mx < x || mx > x + w || my < y { return None; }
+        if mx < x || mx > x + w || my < y {
+            return None;
+        }
         let items = m.options_menu();
         let item_h = 24.0;
         let debut = y + 4.0 + Self::extra_menu_options(module);
-        if my < debut { return None; }
+        if my < debut {
+            return None;
+        }
         let idx = ((my - debut) / item_h) as usize;
         if idx < items.len() && my <= debut + (idx as f32 + 1.0) * item_h {
             Some(idx)
@@ -1380,7 +1492,10 @@ mod tests {
         assert!(hud.en_glissement());
         hud.glisser(pos.0 + 120.0, pos.1 + 60.0, 10000.0, 10000.0, false);
         // Le décalage du clic est conservé : le module a bougé de (+100, +50).
-        assert_eq!(hud.get(Module::MicroMenu).position, (pos.0 + 100.0, pos.1 + 50.0));
+        assert_eq!(
+            hud.get(Module::MicroMenu).position,
+            (pos.0 + 100.0, pos.1 + 50.0)
+        );
         hud.fin_glissement();
         assert!(!hud.en_glissement());
     }
@@ -1452,19 +1567,33 @@ mod tests {
         hud.get_mut(Module::Sorts).position = (60.0, 40.0);
         hud.get_mut(Module::Inventaire).position = (110.0, 70.0);
         // Ordre de superposition : Fiche < Sorts < Inventaire.
-        let ordre = |hud: &ModulesHud| -> Vec<Module> {
-            hud.visibles().map(|m| m.module).collect()
-        };
-        assert_eq!(ordre(&hud), vec![Module::FicheHeros, Module::Sorts, Module::Inventaire]);
+        let ordre =
+            |hud: &ModulesHud| -> Vec<Module> { hud.visibles().map(|m| m.module).collect() };
+        assert_eq!(
+            ordre(&hud),
+            vec![Module::FicheHeros, Module::Sorts, Module::Inventaire]
+        );
         // Clic sur une zone découverte de Fiche : Inventaire < Sorts < Fiche.
-        assert_eq!(hud.mettre_au_devant_sous(30.0, 25.0), Some(Module::FicheHeros));
-        assert_eq!(ordre(&hud), vec![Module::Sorts, Module::Inventaire, Module::FicheHeros]);
+        assert_eq!(
+            hud.mettre_au_devant_sous(30.0, 25.0),
+            Some(Module::FicheHeros)
+        );
+        assert_eq!(
+            ordre(&hud),
+            vec![Module::Sorts, Module::Inventaire, Module::FicheHeros]
+        );
         // Clic sur une zone découverte de Sorts : Inventaire < Fiche < Sorts.
         assert_eq!(hud.mettre_au_devant_sous(600.0, 50.0), Some(Module::Sorts));
-        assert_eq!(ordre(&hud), vec![Module::Inventaire, Module::FicheHeros, Module::Sorts]);
+        assert_eq!(
+            ordre(&hud),
+            vec![Module::Inventaire, Module::FicheHeros, Module::Sorts]
+        );
         // Clic dans le vide : rien ne change.
         assert_eq!(hud.mettre_au_devant_sous(5.0, 5.0), None);
-        assert_eq!(ordre(&hud), vec![Module::Inventaire, Module::FicheHeros, Module::Sorts]);
+        assert_eq!(
+            ordre(&hud),
+            vec![Module::Inventaire, Module::FicheHeros, Module::Sorts]
+        );
     }
 
     #[test]
@@ -1493,11 +1622,19 @@ mod tests {
         assert!(hud.get(Module::MiniCarte).actif);
         assert!(hud.get(Module::Chat).actif);
         assert!(boutons.iter().all(|(m, _, actif)| {
-            *actif == (*m == Module::MicroMenu || *m == Module::VieCaracteristiques
-                || *m == Module::MiniCarte || *m == Module::Chat)
+            *actif
+                == (*m == Module::MicroMenu
+                    || *m == Module::VieCaracteristiques
+                    || *m == Module::MiniCarte
+                    || *m == Module::Chat)
         }));
         // Un clic sur le bouton Chat l'active, un second le désactive.
-        let chat = boutons.iter().find(|(m, _, _)| *m == Module::Chat).unwrap().1.rect;
+        let chat = boutons
+            .iter()
+            .find(|(m, _, _)| *m == Module::Chat)
+            .unwrap()
+            .1
+            .rect;
         let (cx, cy) = (chat.0 + chat.2 / 2.0, chat.1 + chat.3 / 2.0);
         assert!(hud.clic_bouton_fixe(cx, cy, 1000.0));
         assert!(!hud.get(Module::Chat).actif && !hud.get(Module::Chat).visible);
@@ -1528,7 +1665,10 @@ mod tests {
             let m = hud.get_mut(p);
             m.centrer(1000.0, 800.0);
             assert!(m.positionnee);
-            assert_eq!(m.position, ((1000.0 - m.taille.0) / 2.0, (800.0 - m.taille.1) / 2.0));
+            assert_eq!(
+                m.position,
+                ((1000.0 - m.taille.0) / 2.0, (800.0 - m.taille.1) / 2.0)
+            );
             let pos = m.position;
             m.visible = true;
             let b = m.bouton_fermer().expect("croix de fermeture");
@@ -1577,8 +1717,13 @@ mod tests {
         // La piste du curseur convertit l'abscisse en pourcentage.
         let menu = (100.0, 100.0, 220.0, 200.0);
         let (tx, _, tw, _) = ModulesHud::rect_curseur_taille_badges(menu);
-        assert!((ModulesHud::valeur_curseur_taille_badges(tx, menu) - TAILLE_BADGES_MIN).abs() < 0.01);
-        assert!((ModulesHud::valeur_curseur_taille_badges(tx + tw, menu) - TAILLE_BADGES_MAX).abs() < 0.01);
+        assert!(
+            (ModulesHud::valeur_curseur_taille_badges(tx, menu) - TAILLE_BADGES_MIN).abs() < 0.01
+        );
+        assert!(
+            (ModulesHud::valeur_curseur_taille_badges(tx + tw, menu) - TAILLE_BADGES_MAX).abs()
+                < 0.01
+        );
     }
 
     #[test]
@@ -1661,15 +1806,27 @@ mod tests {
         assert_eq!(hud.poignee_sous(cx, y + 7.0), None);
         assert!(hud.commencer_redimensionnement(cx, y + 7.5).is_none());
         // Le bord haut extérieur reste une poignée.
-        assert_eq!(hud.poignee_sous(x - 2.0, y - 2.0), Some(PoigneeRedimensionnement::HautGauche));
-        assert_eq!(hud.poignee_sous(cx, y - 2.0), Some(PoigneeRedimensionnement::Haut));
+        assert_eq!(
+            hud.poignee_sous(x - 2.0, y - 2.0),
+            Some(PoigneeRedimensionnement::HautGauche)
+        );
+        assert_eq!(
+            hud.poignee_sous(cx, y - 2.0),
+            Some(PoigneeRedimensionnement::Haut)
+        );
         // Barre de titre normale : le haut de la barre glisse, ne redimensionne pas.
         hud.get_mut(Module::VieCaracteristiques).barre_reduite = false;
         assert_eq!(hud.poignee_sous(cx, y + 4.0), None);
-        assert_eq!(hud.poignee_sous(cx, y - 2.0), Some(PoigneeRedimensionnement::Haut));
+        assert_eq!(
+            hud.poignee_sous(cx, y - 2.0),
+            Some(PoigneeRedimensionnement::Haut)
+        );
         hud.get_mut(Module::VieCaracteristiques).barre_reduite = true;
         // Le bord gauche reste une poignée de redimensionnement.
-        assert_eq!(hud.poignee_sous(x - 2.0, y + 20.0), Some(PoigneeRedimensionnement::Gauche));
+        assert_eq!(
+            hud.poignee_sous(x - 2.0, y + 20.0),
+            Some(PoigneeRedimensionnement::Gauche)
+        );
         // Le bouton d'options rétrécit avec la barre réduite.
         let b = hud.get(Module::VieCaracteristiques).bouton_options();
         assert_eq!(b.rect.3, 7.0);

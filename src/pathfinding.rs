@@ -11,15 +11,21 @@ use std::collections::BinaryHeap;
 
 /// Les 8 directions possibles (4 orthogonaux + 4 diagonaux).
 const VOISINS: [(i32, i32); 8] = [
-    (1, 0), (-1, 0), (0, 1), (0, -1),   // orthogonaux
-    (1, 1), (1, -1), (-1, 1), (-1, -1), // diagonaux
+    (1, 0),
+    (-1, 0),
+    (0, 1),
+    (0, -1), // orthogonaux
+    (1, 1),
+    (1, -1),
+    (-1, 1),
+    (-1, -1), // diagonaux
 ];
 
 /// Un nœud de la file de priorité de l'A*.
 struct Noeud {
     position: Position,
-    g: u32, // coût réel depuis le départ
-    f: u32, // f = g + h
+    g: u32,    // coût réel depuis le départ
+    f: u32,    // f = g + h
     perp: i32, // distance perpendiculaire à la ligne droite départ->arrivée (tie-break)
 }
 
@@ -100,9 +106,7 @@ pub fn pathfinding_a_star_avec_obstacles(
 ) -> Option<Vec<Position>> {
     let type_depart = grille.case(depart)?;
     let type_arrivee = grille.case(arrivee)?;
-    if !type_depart.est_praticable_dans(contexte)
-        || !type_arrivee.est_praticable_dans(contexte)
-    {
+    if !type_depart.est_praticable_dans(contexte) || !type_arrivee.est_praticable_dans(contexte) {
         return None;
     }
 
@@ -111,9 +115,7 @@ pub fn pathfinding_a_star_avec_obstacles(
     }
 
     let nb_cases = grille.largeur * grille.hauteur;
-    let index_de = |p: &Position| -> usize {
-        (p.y as usize) * grille.largeur + (p.x as usize)
-    };
+    let index_de = |p: &Position| -> usize { (p.y as usize) * grille.largeur + (p.x as usize) };
 
     let i_de = index_de(depart);
     let i_ar = index_de(arrivee);
@@ -141,13 +143,13 @@ pub fn pathfinding_a_star_avec_obstacles(
         }
 
         if let Some(meilleur_g) = distances[i_courant]
-            && courant.g > meilleur_g {
-                continue;
-            }
+            && courant.g > meilleur_g
+        {
+            continue;
+        }
 
         for &(dx, dy) in VOISINS.iter() {
-            let voisin =
-                Position::nouveau(courant.position.x + dx, courant.position.y + dy);
+            let voisin = Position::nouveau(courant.position.x + dx, courant.position.y + dy);
 
             // En combat, une case occupée par une autre entité est un mur.
             if bloques.contains(&voisin) && voisin != *arrivee {
@@ -270,9 +272,10 @@ pub fn cases_atteignables_avec_obstacles(
     while let Some(Reverse((cout_actuel, pos))) = file.pop() {
         // Si on a déjà trouvé un meilleur chemin pour cette case, on ignore.
         if let Some(&meilleur) = couts.get(&pos)
-            && cout_actuel > meilleur {
-                continue;
-            }
+            && cout_actuel > meilleur
+        {
+            continue;
+        }
 
         // On explore les 8 voisins.
         for &(dx, dy) in VOISINS.iter() {
@@ -304,12 +307,10 @@ pub fn cases_atteignables_avec_obstacles(
             // Le coût du pas vient de nos règles du GDD.
             if let Some(cout_pas) = grille.cout_deplacement(&pos, &voisin, contexte) {
                 let nouveau_cout = cout_actuel + cout_pas;
-                
+
                 if nouveau_cout <= pm_max {
-                    let est_meilleur = couts
-                        .get(&voisin)
-                        .is_none_or(|&c| nouveau_cout < c);
-                    
+                    let est_meilleur = couts.get(&voisin).is_none_or(|&c| nouveau_cout < c);
+
                     if est_meilleur {
                         couts.insert(voisin, nouveau_cout);
                         file.push(Reverse((nouveau_cout, voisin)));
@@ -333,7 +334,10 @@ mod tests {
     fn cout_chemin(g: &Grille, chemin: &[Position], c: &Contexte) -> u32 {
         chemin
             .windows(2)
-            .map(|w| g.cout_deplacement(&w[0], &w[1], c).expect("pas du chemin invalide"))
+            .map(|w| {
+                g.cout_deplacement(&w[0], &w[1], c)
+                    .expect("pas du chemin invalide")
+            })
             .sum()
     }
 
@@ -452,7 +456,7 @@ mod tests {
         // 2 PM suffisent -> on atteint la case diagonale.
         assert_eq!(cases_parcourables(&chemin, &g, &Contexte::Combat, 2), 2);
     }
-    
+
     // --- Tests de la brique 6 : zone de déplacement (Dijkstra) ---
     #[test]
     fn zone_atteignable_3pm_combat() {

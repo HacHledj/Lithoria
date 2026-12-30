@@ -30,11 +30,19 @@ pub fn etoile(cx: f32, cy: f32, rayon: f32, branches: usize) -> Vec<(f32, f32)> 
 }
 
 /// Polygone régulier à `cotes` côtés, centré sur (cx, cy), un sommet vers le haut.
-pub fn polygone_regulier(cx: f32, cy: f32, rayon: f32, cotes: usize, rotation: f32) -> Vec<(f32, f32)> {
+pub fn polygone_regulier(
+    cx: f32,
+    cy: f32,
+    rayon: f32,
+    cotes: usize,
+    rotation: f32,
+) -> Vec<(f32, f32)> {
     let n = cotes.max(3);
     (0..n)
         .map(|i| {
-            let angle = -std::f32::consts::FRAC_PI_2 + rotation + i as f32 * std::f32::consts::TAU / n as f32;
+            let angle = -std::f32::consts::FRAC_PI_2
+                + rotation
+                + i as f32 * std::f32::consts::TAU / n as f32;
             (cx + rayon * angle.cos(), cy + rayon * angle.sin())
         })
         .collect()
@@ -48,7 +56,7 @@ pub fn triangle(cx: f32, cy: f32, rayon: f32) -> Vec<(f32, f32)> {
     // avec le pentagone de même rayon : sommet du haut à -rayon,
     // base à +0.8090*rayon. La largeur de base est agrandie pour que les
     // trois côtés soient égaux.
-    let bas_y = 0.809016994 * rayon;
+    let bas_y = 0.809_017 * rayon;
     let hauteur = rayon + bas_y;
     let demi_base = hauteur / 3.0_f32.sqrt();
     vec![
@@ -120,7 +128,13 @@ pub fn couper_bas(points: &[(f32, f32)], y_min: f32) -> Vec<(f32, f32)> {
 
 /// Met des points dans le repère écran pour qu'ils tiennent dans la boîte
 /// centrée sur (cx, cy) de taille `largeur` × `hauteur`.
-fn normaliser(points: &[(f32, f32)], cx: f32, cy: f32, largeur: f32, hauteur: f32) -> Vec<(f32, f32)> {
+fn normaliser(
+    points: &[(f32, f32)],
+    cx: f32,
+    cy: f32,
+    largeur: f32,
+    hauteur: f32,
+) -> Vec<(f32, f32)> {
     let mut min_x = f32::INFINITY;
     let mut max_x = f32::NEG_INFINITY;
     let mut min_y = f32::INFINITY;
@@ -157,7 +171,10 @@ mod tests {
             assert!(y >= 30.0 - 0.01 && y <= 130.0 + 0.01);
         }
         // Le cœur a une pointe en bas (y maximal) et deux lobes en haut.
-        let bas = pts.iter().max_by(|a, b| a.1.partial_cmp(&b.1).unwrap()).unwrap();
+        let bas = pts
+            .iter()
+            .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap())
+            .unwrap();
         assert!(bas.1 <= 130.0 + 0.01);
     }
 

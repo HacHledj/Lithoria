@@ -1,0 +1,1190 @@
+use super::*;
+
+impl App {
+    /// Dessine le badge d'une caractéristique (PA, PM, PO, PI).
+    /// Couleur d'un champ de saisie de texte selon qu'il est actif ou survolé.
+    /// Trois états : couleur de base, couleur au survol, couleur de focus
+    /// (champ actif, on peut y écrire). La couleur de focus est stable : elle
+    /// n'alterne pas avec le clignotement du curseur, qui est géré à part.
+    pub fn couleur_champ(actif: bool, survole: bool) -> [f32; 4] {
+        if actif {
+            [0.05, 0.05, 0.12, 0.95]
+        } else if survole {
+            [0.18, 0.18, 0.34, 0.98]
+        } else {
+            [0.1, 0.1, 0.2, 0.95]
+        }
+    }
+
+    pub fn dessiner_badge(
+        moteur: &mut Moteur3D,
+        contour: &[(f32, f32)],
+        fond: &[(f32, f32)],
+        couleur: [f32; 4],
+        cx: f32,
+        cy: f32,
+        valeur: u32,
+        taille: f32,
+    ) {
+        moteur.ui_polygone(
+            contour,
+            [couleur[0] * 0.45, couleur[1] * 0.45, couleur[2] * 0.45, 1.0],
+        );
+        moteur.ui_polygone(fond, couleur);
+        let texte = valeur.to_string();
+        let ty = cy + moteur.ui_decalage_vertical(taille, 0.0);
+        let w = moteur.ui_text_largeur(&texte, taille);
+        moteur.ui_text(
+            cx - w / 2.0 + 1.0,
+            ty + 1.0,
+            &texte,
+            taille,
+            [0.0, 0.0, 0.0, 0.75],
+        );
+        moteur.ui_text(cx - w / 2.0, ty, &texte, taille, [1.0, 1.0, 1.0, 1.0]);
+    }
+
+    /// Module « Vie / PA / PM / PO / PI » : cœur de vie et badges, justifiés en bas.
+    pub fn dessiner_module_vie(
+        moteur: &mut Moteur3D,
+        module: &ModuleHud,
+        pv: i32,
+        pv_max: i32,
+        pa: u32,
+        pm: u32,
+        po: u32,
+        pi: u32,
+        souris: (f32, f32),
+    ) {
+        let (x0, y0) = module.position;
+        let (w, h) = module.taille;
+        let cx = x0 + w / 2.0;
+        // Échelle selon la taille des badges réglée par le curseur des options.
+        let e = module.taille_badges / 100.0;
+        let hw = 56.0 * e;
+        let hh = 50.0 * e;
+        let r = 11.0 * e;
+        let ecart = 24.0 * e;
+        let bord = 2.5 * e;
+        let r_ext = r + bord;
+        // Contenu justifié en bas : les badges restent près du bord inférieur.
+        let marge_bas = 1.0;
+        let cy_b = y0 + h - marge_bas - r_ext;
+        let bas_coeur = cy_b - r_ext - 2.0 * e;
+        let hy = bas_coeur - (hh + 5.0 * e) / 2.0;
+        let liseré = formes::coeur(cx, hy, hw + 5.0 * e, hh + 5.0 * e);
+        moteur.ui_polygone(&liseré, [0.42, 0.34, 0.52, 1.0]);
+        let c = formes::coeur(cx, hy, hw, hh);
+        moteur.ui_polygone(&c, [0.26, 0.07, 0.10, 1.0]);
+        let ratio = if pv_max > 0 {
+            (pv as f32 / pv_max as f32).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let haut = hy - hh / 2.0;
+        let bas = hy + hh / 2.0;
+        let niveau = bas - (bas - haut) * ratio;
+        let plein = formes::couper_bas(&c, niveau);
+        if plein.len() >= 3 {
+            moteur.ui_polygone(&plein, [0.80, 0.10, 0.16, 1.0]);
+            let reflet = formes::coeur(cx - 8.0 * e, hy - 8.0 * e, hw * 0.42, hh * 0.42);
+            let reflet = formes::couper_bas(&reflet, niveau);
+            if reflet.len() >= 3 {
+                moteur.ui_polygone(&reflet, [0.98, 0.48, 0.50, 0.32]);
+            }
+        }
+        // PV actuel au-dessus, PV max en dessous, séparés par un double trait.
+        let actuel = pv.to_string();
+        let maximum = pv_max.to_string();
+        let taille_pv = 16.0 * e;
+        let ty1 = hy - 18.0 * e;
+        let w1 = moteur.ui_text_largeur(&actuel, taille_pv);
+        moteur.ui_text(
+            cx - w1 / 2.0 + 1.0,
+            ty1 + 1.0,
+            &actuel,
+            taille_pv,
+            [0.15, 0.02, 0.04, 0.9],
+        );
+        moteur.ui_text(cx - w1 / 2.0, ty1, &actuel, taille_pv, [1.0, 1.0, 1.0, 1.0]);
+        moteur.ui_rect(
+            cx - 18.0 * e,
+            hy - 3.0 * e,
+            36.0 * e,
+            2.0 * e,
+            [1.0, 1.0, 1.0, 0.85],
+        );
+        moteur.ui_rect(
+            cx - 18.0 * e,
+            hy + 1.0 * e,
+            36.0 * e,
+            2.0 * e,
+            [1.0, 1.0, 1.0, 0.85],
+        );
+        let taille_pv_max = 12.0 * e;
+        let ty2 = hy + 4.0 * e;
+        let w2 = moteur.ui_text_largeur(&maximum, taille_pv_max);
+        moteur.ui_text(
+            cx - w2 / 2.0 + 1.0,
+            ty2 + 1.0,
+            &maximum,
+            taille_pv_max,
+            [0.15, 0.02, 0.04, 0.9],
+        );
+        moteur.ui_text(
+            cx - w2 / 2.0,
+            ty2,
+            &maximum,
+            taille_pv_max,
+            [0.96, 0.92, 0.94, 1.0],
+        );
+        // Badges en bas : PA, PM, PI (pentagone orange), PO (hexagone violet).
+        let premier = x0 + (w - 3.0 * ecart) / 2.0;
+        let xs = [
+            premier,
+            premier + ecart,
+            premier + 2.0 * ecart,
+            premier + 3.0 * ecart,
+        ];
+        App::dessiner_badge(
+            moteur,
+            &formes::triangle(xs[0], cy_b, r + bord),
+            &formes::triangle(xs[0], cy_b, r),
+            [0.16, 0.38, 0.86, 1.0],
+            xs[0],
+            cy_b,
+            pa,
+            11.0 * e,
+        );
+        App::dessiner_badge(
+            moteur,
+            &formes::losange(xs[1], cy_b, r + 2.0 * e, r + 2.5 * e),
+            &formes::losange(xs[1], cy_b, r - 1.0 * e, r + 0.5 * e),
+            [0.30, 0.62, 0.16, 1.0],
+            xs[1],
+            cy_b,
+            pm,
+            11.0 * e,
+        );
+        App::dessiner_badge(
+            moteur,
+            &formes::polygone_regulier(xs[2], cy_b, r + 2.0 * e, 5, 0.0),
+            &formes::polygone_regulier(xs[2], cy_b, r - 1.0 * e, 5, 0.0),
+            [0.90, 0.48, 0.08, 1.0],
+            xs[2],
+            cy_b,
+            pi,
+            11.0 * e,
+        );
+        App::dessiner_badge(
+            moteur,
+            &formes::polygone_regulier(xs[3], cy_b, r + 2.0 * e, 6, 0.0),
+            &formes::polygone_regulier(xs[3], cy_b, r - 1.0 * e, 6, 0.0),
+            [0.54, 0.24, 0.82, 1.0],
+            xs[3],
+            cy_b,
+            po,
+            11.0 * e,
+        );
+        // Infobulle au survol de la vie (cœur et PV).
+        let vie_x0 = cx - hw / 2.0 - 8.0 * e;
+        let vie_x1 = cx + hw / 2.0 + 8.0 * e;
+        let vie_y0 = ty1 - 4.0 * e;
+        let vie_y1 = ty2 + 16.0 * e;
+        if souris.0 >= vie_x0 && souris.0 <= vie_x1 && souris.1 >= vie_y0 && souris.1 <= vie_y1 {
+            Self::dessiner_infobulle_survol(
+                moteur,
+                souris.0,
+                souris.1,
+                &format!("Points de vie : {} / {}", pv, pv_max),
+            );
+        }
+        // Infobulles au survol des badges.
+        let labels = [
+            "Points d'action",
+            "Points de mouvement",
+            "Points d'initiative",
+            "Points de portée",
+        ];
+        let r_badge = r + bord;
+        for k in 0..4usize {
+            let dx = souris.0 - xs[k];
+            let dy = souris.1 - cy_b;
+            if dx * dx + dy * dy <= r_badge * r_badge {
+                Self::dessiner_infobulle_survol(moteur, souris.0, souris.1, labels[k]);
+            }
+        }
+    }
+
+    /// Dessine une flèche circulaire (arc de PI/2 à -PI, axe Y écran inversé) centrée en (cx, cy).
+    pub fn dessiner_fleche_circulaire(
+        moteur: &mut Moteur3D,
+        cx: f32,
+        cy: f32,
+        rayon: f32,
+        epaisseur: f32,
+        couleur: [f32; 4],
+    ) {
+        let debut = std::f32::consts::FRAC_PI_2;
+        let fin = -std::f32::consts::PI;
+        let segments = 24usize;
+        let r_in = rayon - epaisseur / 2.0;
+        let r_out = rayon + epaisseur / 2.0;
+        let mut prec: Option<((f32, f32), (f32, f32))> = None;
+        for i in 0..=segments {
+            let a = debut + (fin - debut) * (i as f32 / segments as f32);
+            let (s, c) = a.sin_cos();
+            let p_in = (cx + r_in * c, cy + r_in * s);
+            let p_out = (cx + r_out * c, cy + r_out * s);
+            if let Some((a_in, a_out)) = prec {
+                moteur.ui_polygone(&[a_in, a_out, p_out, p_in], couleur);
+            }
+            prec = Some((p_in, p_out));
+        }
+        // Pointe de flèche à l'extrémité de l'arc (angle = -PI).
+        let (s, c) = fin.sin_cos();
+        let pointe = (cx + rayon * c, cy + rayon * s);
+        // Sens de parcours de l'arc (angle décroissant) : (sin, -cos).
+        let dir = (s, -c);
+        let perp = (-dir.1, dir.0);
+        let longueur = epaisseur * 2.2;
+        let demi_largeur = epaisseur * 1.6;
+        let apex = (pointe.0 + dir.0 * longueur, pointe.1 + dir.1 * longueur);
+        let base = (pointe.0 - dir.0 * 0.0, pointe.1 - dir.1 * 0.0);
+        let b1 = (
+            base.0 + perp.0 * demi_largeur,
+            base.1 + perp.1 * demi_largeur,
+        );
+        let b2 = (
+            base.0 - perp.0 * demi_largeur,
+            base.1 - perp.1 * demi_largeur,
+        );
+        moteur.ui_polygone(&[apex, b1, b2], couleur);
+    }
+
+    /// Infobule discrète au survol d'un bouton : petit encadré sombre près du curseur.
+    /// Le dessin est différé pour passer au-dessus de tous les modules.
+    pub fn dessiner_infobulle_survol(moteur: &mut Moteur3D, mx: f32, my: f32, texte: &str) {
+        if texte.is_empty() {
+            return;
+        }
+        let texte = texte.to_string();
+        moteur.ui_post_draws.push(Box::new(move |m| {
+            let size = 11.0_f32;
+            let pad_x = 6.0_f32;
+            let pad_y = 4.0_f32;
+            let tw = m.ui_text_largeur(&texte, size) + pad_x * 2.0;
+            let th = size * 1.2 + pad_y * 2.0;
+            let sw = m.size.width as f32;
+            let sh = m.size.height as f32;
+            let mut tx = mx + 14.0;
+            if tx + tw > sw {
+                tx = (mx - tw - 8.0).max(0.0);
+            }
+            if tx < 0.0 {
+                tx = 0.0;
+            }
+            let mut ty = my + 18.0;
+            if ty + th > sh {
+                ty = (my - th - 8.0).max(0.0);
+            }
+            if ty < 0.0 {
+                ty = 0.0;
+            }
+            m.ui_mesure_pause();
+            m.ui_rect(tx, ty, tw, th, [0.06, 0.06, 0.1, 0.85]);
+            m.ui_rect(tx, ty, tw, 1.0, [0.4, 0.6, 1.0, 0.8]);
+            m.ui_text(
+                tx + pad_x,
+                ty + pad_y,
+                &texte,
+                size,
+                [0.85, 0.88, 0.95, 1.0],
+            );
+            m.ui_mesure_reprendre();
+        }));
+    }
+
+    /// Diffère l'affichage de l'infobulle d'un sort (au-dessus de tout).
+    pub fn dessiner_infobulle_sort(
+        moteur: &mut Moteur3D,
+        cx: f32,
+        cy: f32,
+        cell: f32,
+        so: &mon_jeu_dragon::sort::InfobulleSort,
+    ) {
+        let so = so.clone();
+        moteur.ui_post_draws.push(Box::new(move |m| {
+            Self::dessiner_infobulle_sort_imm(m, cx, cy, cell, &so);
+        }));
+    }
+
+    /// Diffère l'affichage de l'infobulle d'un objet (au-dessus de tout).
+    pub fn dessiner_infobulle_objet(
+        moteur: &mut Moteur3D,
+        cx: f32,
+        cy: f32,
+        cell: f32,
+        oi: &mon_jeu_dragon::donnees::InfobulleObjet,
+    ) {
+        let oi = oi.clone();
+        moteur.ui_post_draws.push(Box::new(move |m| {
+            Self::dessiner_infobulle_objet_imm(m, cx, cy, cell, &oi);
+        }));
+    }
+
+    pub fn dessiner_panneau_fiche(
+        moteur: &mut Moteur3D,
+        module: &ModuleHud,
+        heros: &Heros,
+        modif_carac: &[i32; 6],
+        champ_carac: Option<usize>,
+        texte_champ: &str,
+        message_panneau: &str,
+        souris: (f32, f32),
+        curseur_visible: bool,
+    ) {
+        let (x0, y0) = module.position;
+        let (largeur, hauteur) = module.taille;
+        let etat = module;
+        let x = x0 + 24.0;
+        let mut y = y0 + etat.hauteur_barre() + 12.0;
+        let stats = heros.stats();
+        moteur.ui_text(
+            x,
+            y,
+            &format!("Nom : {}", heros.nom),
+            22.0,
+            [1.0, 1.0, 1.0, 1.0],
+        );
+        y += 32.0;
+        moteur.ui_text(
+            x,
+            y,
+            &format!("Classe : {}   |   Niveau {}", heros.classe, heros.niveau),
+            16.0,
+            [1.0, 1.0, 1.0, 1.0],
+        );
+        y += 32.0;
+        moteur.ui_text(
+            x,
+            y,
+            &format!(
+                "Expérience : {} / {}",
+                heros.experience,
+                Heros::experience_requise(heros.niveau)
+            ),
+            16.0,
+            [1.0, 1.0, 1.0, 1.0],
+        );
+        y += 32.0;
+        // Jauge d'experience.
+        let req_xp = Heros::experience_requise(heros.niveau).max(1);
+        let ratio_xp = (heros.experience as f32 / req_xp as f32).clamp(0.0, 1.0);
+        let bar_w = largeur - 48.0;
+        let bar_h = 12.0;
+        let xp_bar_y = y;
+        moteur.ui_rect(x, y, bar_w, bar_h, [0.15, 0.15, 0.2, 0.95]);
+        moteur.ui_rect(
+            x,
+            y,
+            bar_w * ratio_xp,
+            bar_h,
+            [0.7059, 0.3373, 0.9216, 0.95],
+        );
+        // Infobulle au survol de la barre d'expérience.
+        if souris.0 >= x
+            && souris.0 <= x + bar_w
+            && souris.1 >= xp_bar_y
+            && souris.1 <= xp_bar_y + bar_h
+        {
+            Self::dessiner_infobulle_survol(
+                moteur,
+                souris.0,
+                souris.1,
+                &format!("Expérience : {} / {}", heros.experience, req_xp),
+            );
+        }
+        for i in 1..=20 {
+            let pct = i as f32 * 0.05;
+            let tx = x + bar_w * pct;
+            let tick_h = if i % 2 == 0 { bar_h } else { bar_h * 0.5 };
+            moteur.ui_rect(tx - 1.0, y, 2.0, tick_h, [0.9, 0.9, 0.9, 0.9]);
+        }
+        y += bar_h + 8.0;
+        let spent = [
+            heros.points_repartis.vitalite as i32,
+            heros.points_repartis.force as i32,
+            heros.points_repartis.intelligence as i32,
+            heros.points_repartis.chance as i32,
+            heros.points_repartis.agilite as i32,
+            heros.points_repartis.sagesse as i32,
+        ];
+        moteur.ui_text(
+            x,
+            y,
+            &format!(
+                "PV {}   PA {}   PM {}   PO {}",
+                stats.pv_max, stats.pa, stats.pm, stats.po
+            ),
+            16.0,
+            [1.0, 1.0, 1.0, 1.0],
+        );
+        y += 32.0;
+        // Une ligne par caracteristique : MIN  -1  quantite  +1  MAX.
+        let c = &stats.caracteristiques;
+        let noms = [
+            "Vitalité",
+            "Force",
+            "Intelligence",
+            "Chance",
+            "Agilité",
+            "Sagesse",
+        ];
+        let vals = [
+            c.vitalite,
+            c.force,
+            c.intelligence,
+            c.chance,
+            c.agilite,
+            c.sagesse,
+        ];
+        let mut info_bouton: Option<&'static str> = None;
+        for i in 0..6 {
+            let by = y + i as f32 * 40.0;
+            let val_affiche = (vals[i] as i32 - spent[i] + modif_carac[i]).max(0) as u32;
+            moteur.ui_text(
+                x,
+                by + 6.0,
+                &format!("{} : {}", noms[i], val_affiche),
+                16.0,
+                [1.0, 1.0, 1.0, 1.0],
+            );
+            let dans_ligne = souris.1 >= by && souris.1 <= by + 28.0;
+            let sur_bouton =
+                |bx: f32, bw: f32| dans_ligne && souris.0 >= x + bx && souris.0 <= x + bx + bw;
+            let survol_min = sur_bouton(150.0, 50.0);
+            let survol_moins = sur_bouton(210.0, 40.0);
+            let survol_champ = sur_bouton(260.0, 60.0);
+            let survol_plus = sur_bouton(330.0, 40.0);
+            let survol_max = sur_bouton(380.0, 50.0);
+            // MIN
+            let fond_min = if survol_min {
+                [0.45, 0.25, 0.25, 0.98]
+            } else {
+                [0.3, 0.15, 0.15, 0.9]
+            };
+            moteur.ui_rect(x + 150.0, by, 50.0, 28.0, fond_min);
+            moteur.ui_text(x + 160.0, by + 6.0, "MIN", 14.0, [1.0, 1.0, 1.0, 1.0]);
+            // -1
+            let fond_moins = if survol_moins {
+                [0.45, 0.25, 0.25, 0.98]
+            } else {
+                [0.3, 0.15, 0.15, 0.9]
+            };
+            moteur.ui_rect(x + 210.0, by, 40.0, 28.0, fond_moins);
+            moteur.ui_text(x + 222.0, by + 6.0, "-1", 14.0, [1.0, 1.0, 1.0, 1.0]);
+            // Champ quantite.
+            let field_color = if champ_carac == Some(i) {
+                [0.05, 0.05, 0.12, 0.95]
+            } else if survol_champ {
+                [0.18, 0.18, 0.34, 0.98]
+            } else {
+                [0.1, 0.1, 0.2, 0.95]
+            };
+            if champ_carac == Some(i) {
+                moteur.ui_rect(x + 258.0, by - 2.0, 64.0, 32.0, [0.18, 0.18, 0.34, 0.98]);
+            }
+            moteur.ui_rect(x + 260.0, by, 60.0, 28.0, field_color);
+            let texte = if champ_carac == Some(i) {
+                texte_champ
+            } else {
+                ""
+            };
+            let mut affiche = if texte.is_empty() {
+                modif_carac[i].to_string()
+            } else {
+                texte.to_string()
+            };
+            if champ_carac == Some(i) && curseur_visible {
+                affiche.push('|');
+            }
+            moteur.ui_text(x + 268.0, by + 6.0, &affiche, 14.0, [1.0, 1.0, 1.0, 1.0]);
+            // +1
+            let fond_plus = if survol_plus {
+                [0.25, 0.45, 0.25, 0.98]
+            } else {
+                [0.15, 0.3, 0.15, 0.9]
+            };
+            moteur.ui_rect(x + 330.0, by, 40.0, 28.0, fond_plus);
+            moteur.ui_text(x + 342.0, by + 6.0, "+1", 14.0, [1.0, 1.0, 1.0, 1.0]);
+            // MAX
+            let fond_max = if survol_max {
+                [0.25, 0.45, 0.25, 0.98]
+            } else {
+                [0.15, 0.3, 0.15, 0.9]
+            };
+            moteur.ui_rect(x + 380.0, by, 50.0, 28.0, fond_max);
+            moteur.ui_text(x + 390.0, by + 6.0, "MAX", 14.0, [1.0, 1.0, 1.0, 1.0]);
+            if survol_min {
+                info_bouton = Some("Mettre la caractéristique au minimum");
+            } else if survol_moins {
+                info_bouton = Some("Diminuer la caractéristique de 1");
+            } else if survol_plus {
+                info_bouton = Some("Augmenter la caractéristique de 1");
+            } else if survol_max {
+                info_bouton = Some("Mettre la caractéristique au maximum");
+            }
+        }
+        if let Some(t) = info_bouton {
+            Self::dessiner_infobulle_survol(moteur, souris.0, souris.1, t);
+        }
+        y += 6.0 * 40.0 + 10.0;
+        let spent2 = [
+            heros.points_repartis.force as i32,
+            heros.points_repartis.agilite as i32,
+            heros.points_repartis.intelligence as i32,
+            heros.points_repartis.chance as i32,
+            heros.points_repartis.vitalite as i32,
+            heros.points_repartis.sagesse as i32,
+        ];
+        let total_dispo2 = heros.points_carac as i32 + spent2.iter().sum::<i32>();
+        let restants2 = (total_dispo2 - modif_carac.iter().sum::<i32>()).max(0);
+        // Compteur a gauche du bouton Valider.
+        moteur.ui_text(
+            x,
+            y + 9.0,
+            &format!("Points à répartir : {} / {}", restants2, total_dispo2),
+            13.0,
+            [0.83, 0.83, 0.83, 1.0],
+        );
+        let survol_reinit = souris.0 >= x + 272.0
+            && souris.0 <= x + 272.0 + 32.0
+            && souris.1 >= y
+            && souris.1 <= y + 32.0;
+        let survol_valider = souris.0 >= x + 310.0
+            && souris.0 <= x + 310.0 + 120.0
+            && souris.1 >= y
+            && souris.1 <= y + 32.0;
+        // Bouton réinitialiser : carré avec une flèche circulaire.
+        let fond_reinit = if survol_reinit {
+            [0.45, 0.25, 0.25, 0.98]
+        } else {
+            [0.3, 0.15, 0.15, 0.95]
+        };
+        moteur.ui_rect(x + 272.0, y, 32.0, 32.0, fond_reinit);
+        Self::dessiner_fleche_circulaire(
+            moteur,
+            x + 288.0,
+            y + 16.0,
+            9.0,
+            2.5,
+            [1.0, 1.0, 1.0, 1.0],
+        );
+        // Bouton Valider.
+        let fond_valider = if survol_valider {
+            [0.25, 0.45, 0.75, 0.98]
+        } else {
+            [0.15, 0.3, 0.5, 0.95]
+        };
+        moteur.ui_rect(x + 310.0, y, 120.0, 32.0, fond_valider);
+        let valider_w = moteur.ui_text_largeur("Valider", 16.0);
+        moteur.ui_text(
+            x + 310.0 + (120.0 - valider_w) / 2.0,
+            y + 8.0,
+            "Valider",
+            16.0,
+            [1.0, 1.0, 1.0, 1.0],
+        );
+        // Infobule discrète au survol des deux boutons.
+        if survol_reinit {
+            Self::dessiner_infobulle_survol(
+                moteur,
+                souris.0,
+                souris.1,
+                "Annuler les modifications en attente",
+            );
+        } else if survol_valider {
+            Self::dessiner_infobulle_survol(
+                moteur,
+                souris.0,
+                souris.1,
+                "Appliquer les points répartis",
+            );
+        }
+        if !message_panneau.is_empty() {
+            // Le message ancré en bas ne fait pas partie du contenu mesuré.
+            moteur.ui_mesure_pause();
+            moteur.ui_text(
+                x,
+                y0 + hauteur - 56.0,
+                message_panneau,
+                18.0,
+                [1.0, 0.65, 0.0, 1.0],
+            );
+            moteur.ui_mesure_reprendre();
+        }
+    }
+
+    pub fn dessiner_panneau_sorts(
+        moteur: &mut Moteur3D,
+        module: &ModuleHud,
+        heros: &Heros,
+        onglet_actif: usize,
+        message_panneau: &str,
+        souris: (f32, f32),
+    ) {
+        let (x0, y0) = module.position;
+        let etat = module;
+        let hauteur = module.taille.1;
+        // Marges uniformes de 24 px à gauche et à droite, comme les autres panneaux.
+        let x = x0 + 24.0;
+        let y = y0 + etat.hauteur_barre() + 12.0;
+        // Onglets.
+        let tab_y = y + 4.0;
+        let tab_h = 28.0_f32;
+        let tab_w = (etat.taille.0 - 48.0 - 4.0) / 2.0;
+        let nom_classe = heros.classe.to_uppercase();
+        let onglets = [nom_classe.as_str(), "COMMUNS"];
+        for (k, label) in onglets.iter().enumerate() {
+            let tx = x + k as f32 * (tab_w + 4.0);
+            let actif = k == onglet_actif;
+            let survole = souris.0 >= tx
+                && souris.0 <= tx + tab_w
+                && souris.1 >= tab_y
+                && souris.1 <= tab_y + tab_h;
+            let col = if actif {
+                if survole {
+                    [0.32, 0.44, 0.68, 0.98]
+                } else {
+                    [0.25, 0.35, 0.55, 0.95]
+                }
+            } else if survole {
+                [0.24, 0.26, 0.36, 0.95]
+            } else {
+                [0.15, 0.15, 0.2, 0.9]
+            };
+            moteur.ui_rect(tx, tab_y, tab_w, tab_h, col);
+            let tw = moteur.ui_text_largeur(label, 12.0);
+            moteur.ui_text(
+                tx + (tab_w - tw) / 2.0,
+                tab_y + moteur.ui_decalage_vertical(12.0, tab_h),
+                label,
+                12.0,
+                [1.0, 1.0, 1.0, 1.0],
+            );
+        }
+        // Liste active selon l'onglet.
+        let liste: Vec<String> = if onglet_actif == 0 {
+            heros
+                .sorts
+                .iter()
+                .filter(|n| !mon_jeu_dragon::donnees::est_sort_commun(n))
+                .cloned()
+                .collect()
+        } else {
+            heros
+                .sorts
+                .iter()
+                .filter(|n| mon_jeu_dragon::donnees::est_sort_commun(n))
+                .cloned()
+                .collect()
+        };
+        if liste.is_empty() {
+            moteur.ui_text(
+                x + 16.0,
+                y + 40.0,
+                "(aucun sort)",
+                18.0,
+                [0.83, 0.83, 0.83, 1.0],
+            );
+        } else {
+            let icon = 30.0;
+            let entry_w = 120.0;
+            let entry_h = 34.0;
+            let gap = 4.0;
+            let cols = 3usize;
+            for (i, sort) in liste.iter().enumerate() {
+                let col = i % cols;
+                let row = i / cols;
+                let cx = x + col as f32 * (entry_w + gap);
+                let cy = y + 40.0 + row as f32 * (entry_h + gap);
+                let survole = souris.0 >= cx
+                    && souris.0 <= cx + entry_w
+                    && souris.1 >= cy
+                    && souris.1 <= cy + entry_h;
+                let fond_entree = if survole {
+                    [0.18, 0.22, 0.38, 0.75]
+                } else {
+                    [0.1, 0.1, 0.18, 0.35]
+                };
+                moteur.ui_rect(cx, cy, entry_w, entry_h, fond_entree);
+                moteur.ui_rect(
+                    cx,
+                    cy,
+                    icon,
+                    icon,
+                    if survole {
+                        [0.22, 0.22, 0.38, 0.9]
+                    } else {
+                        [0.12, 0.12, 0.22, 0.8]
+                    },
+                );
+                moteur.ui_text(
+                    cx + icon + 6.0,
+                    cy + moteur.ui_decalage_vertical(11.0, icon),
+                    sort,
+                    11.0,
+                    [1.0, 1.0, 1.0, 1.0],
+                );
+            }
+        }
+        if !message_panneau.is_empty() {
+            moteur.ui_text(
+                x,
+                y0 + hauteur - 56.0,
+                message_panneau,
+                18.0,
+                [1.0, 0.65, 0.0, 1.0],
+            );
+        }
+    }
+
+    /// Retrouve un sort par son nom : sorts du héros, puis données du jeu.
+    pub fn sort_par_nom(
+        sorts: &[mon_jeu_dragon::sort::Sort],
+        nom: &str,
+    ) -> Option<mon_jeu_dragon::sort::Sort> {
+        sorts.iter().find(|x| x.nom == nom).cloned().or_else(|| {
+            mon_jeu_dragon::donnees::charger_sorts()
+                .into_iter()
+                .find(|x| x.nom == nom)
+        })
+    }
+
+    /// Sorts de la classe (onglet classe) présents dans le panneau Sorts.
+    pub fn sorts_panneau_classe(&self) -> Vec<String> {
+        self.heros
+            .sorts
+            .iter()
+            .filter(|n| !mon_jeu_dragon::donnees::est_sort_commun(n))
+            .cloned()
+            .collect()
+    }
+
+    /// Sorts communs (onglet communs).
+    pub fn sorts_panneau_communs(&self) -> Vec<String> {
+        self.heros
+            .sorts
+            .iter()
+            .filter(|n| mon_jeu_dragon::donnees::est_sort_commun(n))
+            .cloned()
+            .collect()
+    }
+
+    /// Liste active selon l'onglet.
+    pub fn sorts_panneau_actifs(&self) -> Vec<String> {
+        if self.sorts_onglet == 0 {
+            self.sorts_panneau_classe()
+        } else {
+            self.sorts_panneau_communs()
+        }
+    }
+
+    /// Dessine une infobulle de sort à partir de son contenu abstrait,
+    /// à droite de la case (cx,cy) de taille cell.
+    /// Largeur fixe ; hauteur adaptée au contenu (retour à la ligne automatique).
+    pub fn dessiner_infobulle_sort_imm(
+        moteur: &mut Moteur3D,
+        cx: f32,
+        cy: f32,
+        cell: f32,
+        so: &mon_jeu_dragon::sort::InfobulleSort,
+    ) {
+        let tw = 260.0_f32;
+        let margin = 6.0_f32;
+        let usable = tw - 2.0 * margin;
+        let sw = moteur.size.width as f32;
+        let sh = moteur.size.height as f32;
+
+        // Découpe un texte en lignes selon la largeur disponible.
+        let wrap = |moteur: &mut Moteur3D, text: &str, size: f32, max_w: f32| -> Vec<String> {
+            let mut out: Vec<String> = Vec::new();
+            for para in text.split('\n') {
+                let mut current = String::new();
+                for word in para.split_whitespace() {
+                    let test = if current.is_empty() {
+                        word.to_string()
+                    } else {
+                        format!("{} {}", current, word)
+                    };
+                    if moteur.ui_text_largeur(&test, size) <= max_w {
+                        current = test;
+                    } else {
+                        if !current.is_empty() {
+                            out.push(current);
+                        }
+                        current = word.to_string();
+                    }
+                }
+                if !current.is_empty() {
+                    out.push(current);
+                } else if para.trim().is_empty() {
+                    out.push(String::new());
+                }
+            }
+            if out.is_empty() {
+                out.push(String::new());
+            }
+            out
+        };
+
+        // Préparation des blocs de texte.
+        let nom_lines = wrap(moteur, &so.nom, 13.0, usable);
+        let rang_txt = so.rang.clone();
+        let cout_txt = so.cout.clone();
+        let portee_txt = so.portee.clone();
+        let lancable_txt = so.lancer.clone();
+        let critique_txt = so.critique.clone();
+        let desc_lines = if so.description.is_empty() {
+            Vec::new()
+        } else {
+            wrap(moteur, &so.description, 10.0, usable)
+        };
+        let effet_lines = wrap(moteur, &so.effets, 10.0, usable);
+        let crit_effect_lines = wrap(moteur, &so.effets_critiques, 10.0, usable);
+
+        // Calcul de la hauteur totale.
+        let nom_h = nom_lines.len() as f32 * 13.0 * 1.2;
+        let rang_h = 10.0 * 1.2;
+        let icon_block = 32.0_f32.max(nom_h) + rang_h + 4.0;
+        let mut th = margin;
+        th += icon_block + 4.0;
+        for _ in 0..4 {
+            th += 11.0 * 1.2;
+        }
+        if !desc_lines.is_empty() {
+            th += 10.0 * 1.2 + 1.0;
+            th += desc_lines.len() as f32 * 10.0 * 1.2;
+            th += 2.0;
+        }
+        th += 10.0 * 1.2 + 1.0;
+        th += effet_lines.len() as f32 * 10.0 * 1.2;
+        th += 2.0;
+        th += 10.0 * 1.2 + 1.0;
+        th += crit_effect_lines.len() as f32 * 10.0 * 1.2;
+        th += margin;
+
+        // Position initiale à droite de la case, puis contrainte pour rester dans la fenêtre.
+        let mut tx = cx + cell + 8.0;
+        if tx + tw > sw {
+            tx = cx - tw - 8.0;
+        }
+        if tx < 0.0 {
+            tx = 0.0;
+        }
+        if tx + tw > sw {
+            tx = (sw - tw).max(0.0);
+        }
+        let mut ty = cy;
+        if ty < 0.0 {
+            ty = 0.0;
+        }
+        if ty + th > sh {
+            ty = (sh - th).max(0.0);
+        }
+
+        moteur.ui_rect(tx, ty, tw, th, [0.08, 0.08, 0.14, 0.95]);
+        moteur.ui_rect(tx, ty, tw, 2.0, [0.4, 0.6, 1.0, 1.0]);
+        let mut ly = ty + margin;
+        // Icône + nom + rang.
+        moteur.ui_rect(tx + margin, ly, 32.0, 32.0, [0.15, 0.15, 0.25, 1.0]);
+        let mut name_y = ly + 2.0;
+        for line in &nom_lines {
+            moteur.ui_text(tx + 44.0, name_y, line, 13.0, [1.0, 0.84, 0.0, 1.0]);
+            name_y += 13.0 * 1.2;
+        }
+        moteur.ui_text(
+            tx + 44.0,
+            name_y + 2.0,
+            &rang_txt,
+            10.0,
+            [0.9, 0.9, 0.9, 1.0],
+        );
+        ly += icon_block + 4.0;
+        // Lignes simples.
+        moteur.ui_text(tx + margin, ly, &cout_txt, 11.0, [0.9, 0.9, 0.9, 1.0]);
+        ly += 11.0 * 1.2;
+        moteur.ui_text(tx + margin, ly, &portee_txt, 11.0, [0.9, 0.9, 0.9, 1.0]);
+        ly += 11.0 * 1.2;
+        moteur.ui_text(tx + margin, ly, &lancable_txt, 11.0, [0.9, 0.9, 0.9, 1.0]);
+        ly += 11.0 * 1.2;
+        moteur.ui_text(tx + margin, ly, &critique_txt, 11.0, [0.9, 0.9, 0.9, 1.0]);
+        ly += 11.0 * 1.2;
+        // Description.
+        if !desc_lines.is_empty() {
+            moteur.ui_text(tx + margin, ly, "DESCRIPTION :", 10.0, [1.0, 0.6, 0.3, 1.0]);
+            ly += 10.0 * 1.2 + 1.0;
+            for line in &desc_lines {
+                moteur.ui_text(tx + margin, ly, line, 10.0, [0.7, 0.85, 1.0, 1.0]);
+                ly += 10.0 * 1.2;
+            }
+            ly += 2.0;
+        }
+        // Effet.
+        moteur.ui_text(tx + margin, ly, "EFFET :", 10.0, [1.0, 0.6, 0.3, 1.0]);
+        ly += 10.0 * 1.2 + 1.0;
+        for line in &effet_lines {
+            moteur.ui_text(tx + margin, ly, line, 10.0, [0.9, 0.9, 0.9, 1.0]);
+            ly += 10.0 * 1.2;
+        }
+        ly += 2.0;
+        // Effets critiques.
+        moteur.ui_text(
+            tx + margin,
+            ly,
+            "EFFETS CRITIQUES :",
+            10.0,
+            [1.0, 0.6, 0.3, 1.0],
+        );
+        ly += 10.0 * 1.2 + 1.0;
+        for line in &crit_effect_lines {
+            moteur.ui_text(tx + margin, ly, line, 10.0, [0.9, 0.9, 0.9, 1.0]);
+            ly += 10.0 * 1.2;
+        }
+    }
+
+    /// Dessine une infobulle d'objet à partir de son contenu abstrait,
+    /// à droite de la case (cx,cy) de taille cell.
+    /// Largeur fixe ; hauteur adaptée au contenu (retour à la ligne automatique).
+    pub fn dessiner_infobulle_objet_imm(
+        moteur: &mut Moteur3D,
+        cx: f32,
+        cy: f32,
+        cell: f32,
+        oi: &mon_jeu_dragon::donnees::InfobulleObjet,
+    ) {
+        let tw = 260.0_f32;
+        let margin = 6.0_f32;
+        let usable = tw - 2.0 * margin;
+        let sw = moteur.size.width as f32;
+        let sh = moteur.size.height as f32;
+        let wrap = |moteur: &mut Moteur3D, text: &str, size: f32, max_w: f32| -> Vec<String> {
+            let mut out: Vec<String> = Vec::new();
+            for para in text.split('\n') {
+                let mut current = String::new();
+                for word in para.split_whitespace() {
+                    let test = if current.is_empty() {
+                        word.to_string()
+                    } else {
+                        format!("{} {}", current, word)
+                    };
+                    if moteur.ui_text_largeur(&test, size) <= max_w {
+                        current = test;
+                    } else {
+                        if !current.is_empty() {
+                            out.push(current);
+                        }
+                        current = word.to_string();
+                    }
+                }
+                if !current.is_empty() {
+                    out.push(current);
+                } else if para.trim().is_empty() {
+                    out.push(String::new());
+                }
+            }
+            if out.is_empty() {
+                out.push(String::new());
+            }
+            out
+        };
+
+        let nom_lines = wrap(moteur, &oi.nom, 13.0, usable);
+        let empl_lines = wrap(moteur, &oi.emplacement, 11.0, usable);
+        let bonus_lines = wrap(moteur, &oi.bonus, 11.0, usable);
+
+        let th = margin
+            + nom_lines.len() as f32 * 13.0 * 1.2
+            + 4.0
+            + empl_lines.len() as f32 * 11.0 * 1.2
+            + bonus_lines.len() as f32 * 11.0 * 1.2
+            + margin;
+
+        let mut tx = cx + cell + 8.0;
+        if tx + tw > sw {
+            tx = cx - tw - 8.0;
+        }
+        if tx < 0.0 {
+            tx = 0.0;
+        }
+        if tx + tw > sw {
+            tx = (sw - tw).max(0.0);
+        }
+        let mut ty = cy;
+        if ty < 0.0 {
+            ty = 0.0;
+        }
+        if ty + th > sh {
+            ty = (sh - th).max(0.0);
+        }
+
+        moteur.ui_rect(tx, ty, tw, th, [0.08, 0.08, 0.14, 0.95]);
+        moteur.ui_rect(tx, ty, tw, 2.0, [0.4, 0.6, 1.0, 1.0]);
+        let mut ly = ty + margin;
+        for line in &nom_lines {
+            moteur.ui_text(tx + margin, ly, line, 13.0, [1.0, 0.84, 0.0, 1.0]);
+            ly += 13.0 * 1.2;
+        }
+        ly += 4.0;
+        for line in &empl_lines {
+            moteur.ui_text(tx + margin, ly, line, 11.0, [0.9, 0.9, 0.9, 1.0]);
+            ly += 11.0 * 1.2;
+        }
+        for line in &bonus_lines {
+            moteur.ui_text(tx + margin, ly, line, 11.0, [0.7, 0.85, 1.0, 1.0]);
+            ly += 11.0 * 1.2;
+        }
+    }
+
+    pub fn dessiner_panneau_inventaire(
+        moteur: &mut Moteur3D,
+        module: &ModuleHud,
+        heros: &Heros,
+        message_panneau: &str,
+        souris: (f32, f32),
+    ) {
+        let (x0, y0) = module.position;
+        let etat = module;
+        let hauteur = module.taille.1;
+
+        // Partie gauche : equipement porte.
+        let left_x = x0 + 24.0;
+        moteur.ui_text(
+            left_x,
+            y0 + etat.hauteur_barre() + 12.0,
+            "Équipement",
+            20.0,
+            [1.0, 0.84, 0.0, 1.0],
+        );
+        let slot_size = 45.0;
+        for (empl, sx, sy) in App::positions_slots_equipement(x0, y0) {
+            let survole = souris.0 >= sx
+                && souris.0 <= sx + slot_size
+                && souris.1 >= sy
+                && souris.1 <= sy + slot_size;
+            let fond = if survole {
+                [0.2, 0.22, 0.38, 0.9]
+            } else {
+                [0.12, 0.12, 0.22, 0.8]
+            };
+            moteur.ui_rect(sx, sy, slot_size, slot_size, fond);
+            moteur.ui_text(sx, sy - 14.0, empl.nom(), 10.0, [0.83, 0.83, 0.83, 1.0]);
+            if let Some(obj) = heros.equipement.lire(empl) {
+                moteur.ui_text(sx + 3.0, sy + 6.0, &obj.nom, 9.0, [1.0, 1.0, 1.0, 1.0]);
+            } else {
+                moteur.ui_text(sx + 12.0, sy + 16.0, "vide", 10.0, [0.5, 0.5, 0.5, 1.0]);
+            }
+        }
+
+        // Partie droite : sac en grille.
+        let grid_x = x0 + 360.0;
+        moteur.ui_text(
+            grid_x,
+            y0 + etat.hauteur_barre() + 12.0,
+            &format!("Sac ({} objet(s))", heros.inventaire.len()),
+            20.0,
+            [1.0, 0.84, 0.0, 1.0],
+        );
+        let cell = 45.0;
+        let gap = 4.0;
+        let cols = 5usize;
+        if heros.inventaire.is_empty() {
+            moteur.ui_text(
+                grid_x + 16.0,
+                y0 + 70.0,
+                "(vide — gagne des combats pour du butin)",
+                16.0,
+                [0.83, 0.83, 0.83, 1.0],
+            );
+        }
+        for (i, objet) in heros.inventaire.iter().enumerate() {
+            let col = i % cols;
+            let row = i / cols;
+            let cx = grid_x + col as f32 * (cell + gap);
+            let cy = y0 + 70.0 + row as f32 * (cell + gap);
+            let survole =
+                souris.0 >= cx && souris.0 <= cx + cell && souris.1 >= cy && souris.1 <= cy + cell;
+            let fond = if survole {
+                [0.2, 0.22, 0.38, 0.9]
+            } else {
+                [0.12, 0.12, 0.22, 0.8]
+            };
+            moteur.ui_rect(cx, cy, cell, cell, fond);
+            moteur.ui_text(cx + 2.0, cy + 2.0, &objet.nom, 10.0, [1.0, 1.0, 1.0, 1.0]);
+            moteur.ui_text(
+                cx + 2.0,
+                cy + 22.0,
+                objet.emplacement.nom(),
+                9.0,
+                [0.83, 0.83, 0.83, 1.0],
+            );
+        }
+
+        if !message_panneau.is_empty() {
+            moteur.ui_text(
+                left_x,
+                y0 + hauteur - 30.0,
+                message_panneau,
+                16.0,
+                [1.0, 0.65, 0.0, 1.0],
+            );
+        }
+    }
+
+    pub fn positions_slots_equipement(x0: f32, y0: f32) -> Vec<(Emplacement, f32, f32)> {
+        let mut v = Vec::new();
+        let gauche = [
+            Emplacement::Tete,
+            Emplacement::EpauleG,
+            Emplacement::Torse,
+            Emplacement::PoignetG,
+            Emplacement::MainsG,
+            Emplacement::ArmeG,
+            Emplacement::Jambe,
+            Emplacement::PiedG,
+            Emplacement::DoigtG,
+        ];
+        let droite = [
+            Emplacement::Cou,
+            Emplacement::EpauleD,
+            Emplacement::Cape,
+            Emplacement::PoignetD,
+            Emplacement::MainsD,
+            Emplacement::ArmeD,
+            Emplacement::Ceinture,
+            Emplacement::PiedD,
+            Emplacement::DoigtD,
+        ];
+        // Espacement vertical de 60 px : 45 px pour l'emplacement et 15 px
+        // pour son libelle, sans chevaucher l'emplacement precedent.
+        for (i, e) in gauche.iter().enumerate() {
+            v.push((*e, x0 + 22.5, y0 + 82.0 + i as f32 * 60.0));
+        }
+        for (i, e) in droite.iter().enumerate() {
+            v.push((*e, x0 + 282.5, y0 + 82.0 + i as f32 * 60.0));
+        }
+        let pierres = [
+            Emplacement::Pierre1,
+            Emplacement::Pierre2,
+            Emplacement::Pierre3,
+            Emplacement::Pierre4,
+            Emplacement::Pierre5,
+            Emplacement::Pierre6,
+        ];
+        for (i, e) in pierres.iter().enumerate() {
+            v.push((*e, x0 + 22.5 + i as f32 * 52.0, y0 + 632.0));
+        }
+        v
+    }
+}

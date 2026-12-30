@@ -154,11 +154,11 @@ mod tests {
     #[test]
     fn fin_de_tour_alternance_et_regeneration() {
         let mut e = EtatCombat::nouveau();
-        e.consommer_pm(2);   // pm = 1
-        e.consommer_pa(3);   // pa = 3
+        e.consommer_pm(2); // pm = 1
+        e.consommer_pa(3); // pa = 3
         e.fin_de_tour();
         assert_eq!(e.camp_actif, Camp::Monstre);
-        assert_eq!(e.pm_restants, 3);   // régénéré (nouvelle valeur)
+        assert_eq!(e.pm_restants, 3); // régénéré (nouvelle valeur)
         assert_eq!(e.pa_restants, 6);
         assert_eq!(e.num_tour, 1);
         e.fin_de_tour();

@@ -7,26 +7,28 @@
 //! - `Grille` : la carte, avec la méthode `cout_deplacement` qui applique
 //!   STRICTEMENT les règles du GDD (diagonale = 2 PM en combat, = 1 en RP).
 
+pub mod client;
+pub mod combat;
+pub mod donnees;
+pub mod editeur;
+pub mod formes;
+pub mod ia;
+pub mod modules;
+pub mod moteur3d;
+pub mod partie;
 /// Représente la position d'une case sur la grille.
 /// On utilise `i32` (entiers signés) pour pouvoir calculer des distances
 /// avec `abs()` sans risque, et autoriser des coordonnées négatives si
 /// un jour une map dépasse le coin (0,0).
 pub mod pathfinding;
-pub mod modules;
-pub mod formes;
-pub mod sort;
-pub mod combat;
-pub mod ia;
-pub mod editeur;
-pub mod donnees;
-pub mod partie;
 pub mod personnage;
-pub mod moteur3d;
 pub mod reseau;
 pub mod serveur;
-pub mod client;
+pub mod sort;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub struct Position {
     pub x: i32,
     pub y: i32,
@@ -44,11 +46,7 @@ impl Position {
     pub fn distance_chebyshev(&self, autre: &Position) -> i32 {
         let dx = (autre.x - self.x).abs();
         let dy = (autre.y - self.y).abs();
-        if dx > dy {
-            dx
-        } else {
-            dy
-        }
+        if dx > dy { dx } else { dy }
     }
 
     /// Distance de Manhattan : somme des écarts (heuristique admissible
@@ -172,8 +170,12 @@ impl Grille {
     /// Si `pos` est une sortie, retourne la carte de destination et la
     /// position d'apparition. Sinon `None`.
     pub fn transition_sortie(&self, pos: &Position) -> Option<(String, Position)> {
-        self.sortie_a(pos)
-            .map(|s| (s.destination.clone(), Position::nouveau(s.spawn_x, s.spawn_y)))
+        self.sortie_a(pos).map(|s| {
+            (
+                s.destination.clone(),
+                Position::nouveau(s.spawn_x, s.spawn_y),
+            )
+        })
     }
 
     /// Choisit une case sûre pour faire apparaître le monstre : on évite

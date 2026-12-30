@@ -26,7 +26,12 @@ impl ApplicationHandler for App {
         }
     }
 
-    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: winit::window::WindowId, event: WindowEvent) {
+    fn window_event(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        _id: winit::window::WindowId,
+        event: WindowEvent,
+    ) {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {
@@ -34,7 +39,15 @@ impl ApplicationHandler for App {
                     m.redimensionner(size);
                 }
             }
-            WindowEvent::KeyboardInput { event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Pressed, .. }, .. } => {
+            WindowEvent::KeyboardInput {
+                event:
+                    KeyEvent {
+                        physical_key: PhysicalKey::Code(code),
+                        state: ElementState::Pressed,
+                        ..
+                    },
+                ..
+            } => {
                 match code {
                     KeyCode::ArrowUp => self.joueur.1 -= 1.0,
                     KeyCode::ArrowDown => self.joueur.1 += 1.0,
@@ -51,7 +64,19 @@ impl ApplicationHandler for App {
             }
             WindowEvent::RedrawRequested => {
                 if let Some(m) = self.moteur.as_mut() {
-                    m.rendre_frame(&self.cases, self.joueur, None, &[], &[], [0.3, 0.6, 0.2], &[], [0.3, 0.6, 0.2], &[], [1.0, 1.0, 1.0], &[]);
+                    m.rendre_frame(
+                        &self.cases,
+                        self.joueur,
+                        None,
+                        &[],
+                        &[],
+                        [0.3, 0.6, 0.2],
+                        &[],
+                        [0.3, 0.6, 0.2],
+                        &[],
+                        [1.0, 1.0, 1.0],
+                        &[],
+                    );
                 }
                 if let Some(w) = self.window.as_ref() {
                     w.request_redraw();

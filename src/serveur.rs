@@ -5,7 +5,7 @@
 //! et diffuse le même état à tous les clients.
 
 use crate::reseau::{
-    ecrire_message, lire_message, EtatPartie, MessageClient, MessageServeur, Salon,
+    EtatPartie, MessageClient, MessageServeur, Salon, ecrire_message, lire_message,
 };
 use std::io::BufReader;
 use std::net::{TcpListener, TcpStream};
@@ -170,7 +170,11 @@ fn gerer_client(flux: TcpStream, partage: Arc<Partage>) {
 
     // Déconnexion : on retire le joueur et on prévient les autres.
     if let Some(id) = mon_id {
-        partage.clients.lock().unwrap().retain(|(cid, _)| *cid != id);
+        partage
+            .clients
+            .lock()
+            .unwrap()
+            .retain(|(cid, _)| *cid != id);
         partage.salon.lock().unwrap().abandonner(id);
         diffuser(&partage);
     }
@@ -213,7 +217,13 @@ mod tests {
 
         // Alice rejoint : le salon attend encore un adversaire.
         let (mut c1, mut l1) = connecter(&adresse);
-        ecrire_message(&mut c1, &MessageClient::Rejoindre { nom: "Alice".to_string() }).unwrap();
+        ecrire_message(
+            &mut c1,
+            &MessageClient::Rejoindre {
+                nom: "Alice".to_string(),
+            },
+        )
+        .unwrap();
         assert_eq!(lire(&mut l1), MessageServeur::Bienvenue { id: 1 });
         let etat = lire_etat(&mut l1);
         assert!(etat.en_attente);
@@ -221,7 +231,13 @@ mod tests {
 
         // Bob rejoint : le combat démarre, les deux reçoivent le même état.
         let (mut c2, mut l2) = connecter(&adresse);
-        ecrire_message(&mut c2, &MessageClient::Rejoindre { nom: "Bob".to_string() }).unwrap();
+        ecrire_message(
+            &mut c2,
+            &MessageClient::Rejoindre {
+                nom: "Bob".to_string(),
+            },
+        )
+        .unwrap();
         assert_eq!(lire(&mut l2), MessageServeur::Bienvenue { id: 2 });
         let etat_alice = lire_etat(&mut l1);
         let etat_bob = lire_etat(&mut l2);
@@ -238,18 +254,28 @@ mod tests {
         }
 
         // Alice se déplace : les deux clients voient la même chose.
-        ecrire_message(&mut c1, &MessageClient::Action(Action::Deplacer { x: 1, y: 0 })).unwrap();
+        ecrire_message(
+            &mut c1,
+            &MessageClient::Action(Action::Deplacer { x: 1, y: 0 }),
+        )
+        .unwrap();
         let etat_alice = lire_etat(&mut l1);
         let etat_bob = lire_etat(&mut l2);
         assert_eq!(etat_alice, etat_bob);
-        assert_eq!((etat_alice.combattants[0].x, etat_alice.combattants[0].y), (1, 0));
+        assert_eq!(
+            (etat_alice.combattants[0].x, etat_alice.combattants[0].y),
+            (1, 0)
+        );
 
         // Alice lance son sort sur Bob en (4,0).
         ecrire_message(&mut c1, &MessageClient::Action(Action::Sort { x: 4, y: 0 })).unwrap();
         let etat_alice = lire_etat(&mut l1);
         let etat_bob = lire_etat(&mut l2);
         assert_eq!(etat_alice, etat_bob);
-        assert_eq!(etat_bob.combattants[1].pv, etat_bob.combattants[1].pv_max - 9);
+        assert_eq!(
+            etat_bob.combattants[1].pv,
+            etat_bob.combattants[1].pv_max - 9
+        );
 
         // Fin de tour : la main passe à Bob, puis revient à Alice au tour 2.
         ecrire_message(&mut c1, &MessageClient::Action(Action::FinDeTour)).unwrap();
@@ -267,7 +293,13 @@ mod tests {
 
         // Un troisième joueur est refusé.
         let (mut c3, mut l3) = connecter(&adresse);
-        ecrire_message(&mut c3, &MessageClient::Rejoindre { nom: "Carla".to_string() }).unwrap();
+        ecrire_message(
+            &mut c3,
+            &MessageClient::Rejoindre {
+                nom: "Carla".to_string(),
+            },
+        )
+        .unwrap();
         match lire(&mut l3) {
             MessageServeur::Refus { raison } => assert!(raison.starts_with("Salon complet")),
             autre => panic!("refus attendu, reçu {:?}", autre),

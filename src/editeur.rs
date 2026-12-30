@@ -17,8 +17,8 @@ pub fn sauvegarder_map(grille: &Grille, chemin: &str) -> Result<(), String> {
 /// Charge une grille depuis un fichier JSON.
 pub fn charger_map(chemin: &str) -> Result<Grille, String> {
     let json = fs::read_to_string(chemin).map_err(|e| format!("Erreur de lecture : {}", e))?;
-    let grille: Grille = serde_json::from_str(&json)
-        .map_err(|e| format!("Erreur de désérialisation : {}", e))?;
+    let grille: Grille =
+        serde_json::from_str(&json).map_err(|e| format!("Erreur de désérialisation : {}", e))?;
     Ok(grille)
 }
 
@@ -70,8 +70,14 @@ mod tests {
         let grille_chargee = charger_map(chemin).unwrap();
         assert_eq!(grille_chargee.largeur, 5);
         assert_eq!(grille_chargee.hauteur, 5);
-        assert_eq!(grille_chargee.case(&Position::nouveau(2, 2)), Some(TypeCase::Mur));
-        assert_eq!(grille_chargee.case(&Position::nouveau(0, 0)), Some(TypeCase::Eau));
+        assert_eq!(
+            grille_chargee.case(&Position::nouveau(2, 2)),
+            Some(TypeCase::Mur)
+        );
+        assert_eq!(
+            grille_chargee.case(&Position::nouveau(0, 0)),
+            Some(TypeCase::Eau)
+        );
 
         // Nettoyage
         fs::remove_file(chemin).unwrap();
