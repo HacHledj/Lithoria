@@ -956,10 +956,10 @@ impl App {
         );
     }
 
-    /// Dessine une flèche circulaire (arc de -PI/2 à PI) centrée en (cx, cy).
+    /// Dessine une flèche circulaire (arc de PI/2 à -PI, axe Y écran inversé) centrée en (cx, cy).
     fn dessiner_fleche_circulaire(moteur: &mut Moteur3D, cx: f32, cy: f32, rayon: f32, epaisseur: f32, couleur: [f32; 4]) {
-        let debut = -std::f32::consts::FRAC_PI_2;
-        let fin = std::f32::consts::PI;
+        let debut = std::f32::consts::FRAC_PI_2;
+        let fin = -std::f32::consts::PI;
         let segments = 24usize;
         let r_in = rayon - epaisseur / 2.0;
         let r_out = rayon + epaisseur / 2.0;
@@ -974,11 +974,11 @@ impl App {
             }
             prec = Some((p_in, p_out));
         }
-        // Pointe de flèche à l'extrémité de l'arc (angle = PI).
+        // Pointe de flèche à l'extrémité de l'arc (angle = -PI).
         let (s, c) = fin.sin_cos();
         let pointe = (cx + rayon * c, cy + rayon * s);
-        // Sens de parcours de l'arc à l'angle final : (-sin, cos).
-        let dir = (-s, c);
+        // Sens de parcours de l'arc (angle décroissant) : (sin, -cos).
+        let dir = (s, -c);
         let perp = (-dir.1, dir.0);
         let longueur = epaisseur * 2.2;
         let demi_largeur = epaisseur * 1.6;

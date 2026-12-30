@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.102] - 2026-12-30
+
+### Fixed
+
+- Fiche Caractéristiques : la flèche circulaire du bouton réinitialiser suit le sens de l'axe Y de l'écran (arc de π/2 à -π).
+
 ## [0.17.101] - 2026-12-30
 
 ### Changed
