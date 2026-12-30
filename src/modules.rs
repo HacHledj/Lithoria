@@ -98,6 +98,24 @@ impl Module {
         ("Cosmétiques", Module::Cosmetiques),
     ];
 
+    /// Description discrète affichée en infobulle au survol du bouton du micro menu.
+    pub fn description_bouton(&self) -> &'static str {
+        match self {
+            Module::FicheHeros => "Voir les caractéristiques du personnage",
+            Module::Sorts => "Voir et gérer les sorts",
+            Module::Inventaire => "Voir le sac et l'équipement",
+            Module::Quetes => "Voir les quêtes en cours",
+            Module::Metiers => "Voir les métiers",
+            Module::Succes => "Voir les succès",
+            Module::Encyclopedie => "Voir l'encyclopédie",
+            Module::Contacts => "Voir la liste des contacts",
+            Module::Guilde => "Voir la guilde",
+            Module::Boutique => "Ouvrir la boutique",
+            Module::Cosmetiques => "Voir les cosmétiques",
+            _ => "",
+        }
+    }
+
     /// Vrai si le module est un panneau (fenêtre fermable du micro menu).
     pub fn est_panneau(&self) -> bool {
         matches!(
@@ -605,8 +623,14 @@ impl Bouton {
 
     /// Dessine le bouton et son libellé.
     pub fn dessiner(&self, moteur: &mut Moteur3D) {
+        self.dessiner_survol(moteur, false);
+    }
+
+    /// Dessine le bouton et son libellé ; le fond est éclairci si `survole`.
+    pub fn dessiner_survol(&self, moteur: &mut Moteur3D, survole: bool) {
         let (x, y, w, h) = self.rect;
-        moteur.ui_rect(x, y, w, h, [0.15, 0.15, 0.3, 0.9]);
+        let fond = if survole { [0.26, 0.3, 0.52, 0.95] } else { [0.15, 0.15, 0.3, 0.9] };
+        moteur.ui_rect(x, y, w, h, fond);
         // Le libellé « ... » garde toujours sa taille, même dans une barre réduite.
         let (taille, decalage_x) = if self.libelle == "..." {
             (14.0, 8.0)

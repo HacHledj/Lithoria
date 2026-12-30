@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.103] - 2026-12-30
+
+### Added
+
+- Fiche Caractéristiques : surbrillance au survol des boutons réinitialiser et Valider.
+- Micro menu : surbrillance au survol de tous les boutons.
+- Infobule discrète au survol des boutons de la fiche et du micro menu.
+
 ## [0.17.102] - 2026-12-30
 
 ### Fixed

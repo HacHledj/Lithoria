@@ -989,7 +989,31 @@ impl App {
         moteur.ui_polygone(&[apex, b1, b2], couleur);
     }
 
-    fn dessiner_panneau_fiche(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, modif_carac: &[i32; 6], champ_carac: Option<usize>, texte_champ: &str, message_panneau: &str) {
+    /// Infobule discrète au survol d'un bouton : petit encadré sombre près du curseur.
+    fn dessiner_infobulle_survol(moteur: &mut Moteur3D, mx: f32, my: f32, texte: &str) {
+        if texte.is_empty() { return; }
+        let size = 11.0_f32;
+        let pad_x = 6.0_f32;
+        let pad_y = 4.0_f32;
+        let tw = moteur.ui_text_largeur(texte, size) + pad_x * 2.0;
+        let th = size * 1.2 + pad_y * 2.0;
+        let sw = moteur.size.width as f32;
+        let sh = moteur.size.height as f32;
+        let mut tx = mx + 14.0;
+        if tx + tw > sw { tx = (mx - tw - 8.0).max(0.0); }
+        if tx < 0.0 { tx = 0.0; }
+        let mut ty = my + 18.0;
+        if ty + th > sh { ty = (my - th - 8.0).max(0.0); }
+        if ty < 0.0 { ty = 0.0; }
+        // L'infobulle ne doit pas agrandir la taille minimale des modules.
+        moteur.ui_mesure_pause();
+        moteur.ui_rect(tx, ty, tw, th, [0.06, 0.06, 0.1, 0.85]);
+        moteur.ui_rect(tx, ty, tw, 1.0, [0.4, 0.6, 1.0, 0.8]);
+        moteur.ui_text(tx + pad_x, ty + pad_y, texte, size, [0.85, 0.88, 0.95, 1.0]);
+        moteur.ui_mesure_reprendre();
+    }
+
+    fn dessiner_panneau_fiche(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, modif_carac: &[i32; 6], champ_carac: Option<usize>, texte_champ: &str, message_panneau: &str, souris: (f32, f32)) {
         let (x0, y0) = module.position;
         let (largeur, hauteur) = module.taille;
         let etat = module;
@@ -1047,13 +1071,25 @@ impl App {
         let restants2 = (total_dispo2 - modif_carac.iter().sum::<i32>()).max(0);
         // Compteur a gauche du bouton Valider.
         moteur.ui_text(x, y + 9.0, &format!("Points à répartir : {} / {}", restants2, total_dispo2), 13.0, [0.83,0.83,0.83,1.0]);
+        let survol_reinit = souris.0 >= x + 272.0 && souris.0 <= x + 272.0 + 32.0
+            && souris.1 >= y && souris.1 <= y + 32.0;
+        let survol_valider = souris.0 >= x + 310.0 && souris.0 <= x + 310.0 + 120.0
+            && souris.1 >= y && souris.1 <= y + 32.0;
         // Bouton réinitialiser : carré avec une flèche circulaire.
-        moteur.ui_rect(x + 272.0, y, 32.0, 32.0, [0.3, 0.15, 0.15, 0.95]);
+        let fond_reinit = if survol_reinit { [0.45, 0.25, 0.25, 0.98] } else { [0.3, 0.15, 0.15, 0.95] };
+        moteur.ui_rect(x + 272.0, y, 32.0, 32.0, fond_reinit);
         Self::dessiner_fleche_circulaire(moteur, x + 288.0, y + 16.0, 9.0, 2.5, [1.0,1.0,1.0,1.0]);
         // Bouton Valider.
-        moteur.ui_rect(x + 310.0, y, 120.0, 32.0, [0.15, 0.3, 0.5, 0.95]);
+        let fond_valider = if survol_valider { [0.25, 0.45, 0.75, 0.98] } else { [0.15, 0.3, 0.5, 0.95] };
+        moteur.ui_rect(x + 310.0, y, 120.0, 32.0, fond_valider);
         let valider_w = moteur.ui_text_largeur("Valider", 16.0);
         moteur.ui_text(x + 310.0 + (120.0 - valider_w) / 2.0, y + 8.0, "Valider", 16.0, [1.0,1.0,1.0,1.0]);
+        // Infobule discrète au survol des deux boutons.
+        if survol_reinit {
+            Self::dessiner_infobulle_survol(moteur, souris.0, souris.1, "Annuler les modifications en attente");
+        } else if survol_valider {
+            Self::dessiner_infobulle_survol(moteur, souris.0, souris.1, "Appliquer les points répartis");
+        }
         if !message_panneau.is_empty() {
             // Le message ancré en bas ne fait pas partie du contenu mesuré.
             moteur.ui_mesure_pause();
@@ -3229,12 +3265,21 @@ impl ApplicationHandler for App {
                         m.ui_mesure_debut();
                         match etat.module {
                             Module::MicroMenu => {
-                                for bouton in etat.boutons() {
-                                    bouton.dessiner(m);
+                                let (mx, my) = self.mouse_pos;
+                                let mut survole: Option<usize> = None;
+                                for (i, bouton) in etat.boutons().iter().enumerate() {
+                                    let sur = bouton.contient(mx, my);
+                                    bouton.dessiner_survol(m, sur);
+                                    if sur { survole = Some(i); }
+                                }
+                                if let Some(i) = survole {
+                                    if let Some((_, module)) = Module::MICRO_BOUTONS.get(i) {
+                                        Self::dessiner_infobulle_survol(m, mx, my, module.description_bouton());
+                                    }
                                 }
                             }
                             Module::FicheHeros => {
-                                App::dessiner_panneau_fiche(m, etat, &self.heros, &self.modif_carac, self.champ_carac, &self.texte_champ, &self.message_panneau);
+                                App::dessiner_panneau_fiche(m, etat, &self.heros, &self.modif_carac, self.champ_carac, &self.texte_champ, &self.message_panneau, self.mouse_pos);
                                 // Taille fixe : la jauge d'expérience dépend de la largeur du panneau,
                                 // une mesure automatique ferait grandir le panneau à chaque image.
                                 etat.enregistrer_min_contenu(478.0, 454.0);
