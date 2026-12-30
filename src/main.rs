@@ -873,7 +873,7 @@ impl App {
     /// n'alterne pas avec le clignotement du curseur, qui est géré à part.
     fn couleur_champ(actif: bool, survole: bool) -> [f32; 4] {
         if actif {
-            [0.28, 0.28, 0.55, 0.95]
+            [0.05, 0.05, 0.12, 0.95]
         } else if survole {
             [0.18, 0.18, 0.34, 0.98]
         } else {
@@ -1082,7 +1082,7 @@ impl App {
             moteur.ui_text(x + 222.0, by + 6.0, "-1", 14.0, [1.0,1.0,1.0,1.0]);
             // Champ quantite.
             let field_color = if champ_carac == Some(i) {
-                [0.28, 0.28, 0.55, 0.95]
+                [0.05, 0.05, 0.12, 0.95]
             } else if survol_champ { [0.18, 0.18, 0.34, 0.98] } else { [0.1, 0.1, 0.2, 0.95] };
             moteur.ui_rect(x + 260.0, by, 60.0, 28.0, field_color);
             let texte = if champ_carac == Some(i) { texte_champ } else { "" };
@@ -3636,7 +3636,7 @@ impl ApplicationHandler for App {
                                 let survol_saisie = mx >= x0 + 6.0 && mx <= x0 + w - 6.0
                                     && my >= y0 + h - 30.0 && my <= y0 + h - 6.0;
                                 let fond_saisie = if self.chat_saisie_active {
-                                    [0.28, 0.28, 0.55, 0.95]
+                                    [0.05, 0.05, 0.12, 0.95]
                                 } else if survol_saisie {
                                     [0.18, 0.18, 0.34, 0.98]
                                 } else {

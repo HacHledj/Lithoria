@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.109] - 2026-12-30
+
+### Changed
+
+- Couleur de focus des champs de saisie de texte : la 3e couleur est maintenant plus foncée que la couleur de base, pour mieux distinguer l'état focus.
+
 ## [0.17.108] - 2026-12-30
 
 ### Changed
