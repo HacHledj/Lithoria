@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.107] - 2026-12-30
+
+### Added
+
+- Clignotement du curseur de saisie (`|`) dans tous les champs de texte (chat, Fiche Caractéristiques, raccourcis dans Options).
+- Curseurs de saisie ajoutés dans les champs de la Fiche Caractéristiques et des raccourcis (Options), qui n'en avaient pas.
+- 3e changement de couleur des champs de saisie de texte lorsqu'un champ a le focus avec le curseur qui clignote.
+
 ## [0.17.106] - 2026-12-30
 
 ### Added

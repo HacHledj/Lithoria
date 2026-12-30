@@ -156,6 +156,8 @@ struct App {
     chat_texte_saisi: String,
     // Vrai si le champ de saisie du chat a le focus.
     chat_saisie_active: bool,
+    // Temps écoulé pour l'animation du curseur de saisie (clignotement).
+    temps_ui: f32,
     // Compteur de nouveaux messages par canal masqué (notification).
     chat_notif: [u32; 4],
     // Défilement vertical du module Chat (pixels depuis le haut du contenu).
@@ -550,6 +552,8 @@ impl App {
     }
 
     fn update(&mut self, dt: f32) {
+        // Temps écoulé pour le clignotement du curseur de saisie.
+        self.temps_ui += dt;
         // Normalise la taille des modules selon la barre de titre (réduite ou non).
         for m in self.modules.iter_mut() {
             let min = m.taille_minimale();
@@ -864,15 +868,22 @@ impl App {
 
     /// Dessine le badge d'une caractéristique (PA, PM, PO, PI).
     /// Couleur d'un champ de saisie de texte selon qu'il est actif ou survolé.
-    fn couleur_champ(actif: bool, survole: bool) -> [f32; 4] {
+    /// Un 3e changement de couleur intervient quand le champ a le focus et que
+    /// le curseur clignote (phase visible / masquée).
+    fn couleur_champ(actif: bool, survole: bool, curseur_visible: bool) -> [f32; 4] {
         if actif {
-            [0.2, 0.2, 0.45, 0.95]
+            if curseur_visible {
+                [0.2, 0.2, 0.45, 0.95]
+            } else {
+                [0.28, 0.28, 0.55, 0.95]
+            }
         } else if survole {
             [0.18, 0.18, 0.34, 0.98]
         } else {
             [0.1, 0.1, 0.2, 0.95]
         }
     }
+
 
     fn dessiner_badge(moteur: &mut Moteur3D, contour: &[(f32, f32)], fond: &[(f32, f32)], couleur: [f32; 4], cx: f32, cy: f32, valeur: u32, taille: f32) {
         moteur.ui_polygone(contour, [couleur[0] * 0.45, couleur[1] * 0.45, couleur[2] * 0.45, 1.0]);
@@ -1024,7 +1035,7 @@ impl App {
         moteur.ui_mesure_reprendre();
     }
 
-    fn dessiner_panneau_fiche(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, modif_carac: &[i32; 6], champ_carac: Option<usize>, texte_champ: &str, message_panneau: &str, souris: (f32, f32)) {
+    fn dessiner_panneau_fiche(moteur: &mut Moteur3D, module: &ModuleHud, heros: &Heros, modif_carac: &[i32; 6], champ_carac: Option<usize>, texte_champ: &str, message_panneau: &str, souris: (f32, f32), curseur_visible: bool) {
         let (x0, y0) = module.position;
         let (largeur, hauteur) = module.taille;
         let etat = module;
@@ -1073,10 +1084,15 @@ impl App {
             moteur.ui_rect(x + 210.0, by, 40.0, 28.0, fond_moins);
             moteur.ui_text(x + 222.0, by + 6.0, "-1", 14.0, [1.0,1.0,1.0,1.0]);
             // Champ quantite.
-            let field_color = if champ_carac == Some(i) { [0.2, 0.2, 0.45, 0.95] } else if survol_champ { [0.18, 0.18, 0.34, 0.98] } else { [0.1, 0.1, 0.2, 0.95] };
+            let field_color = if champ_carac == Some(i) {
+                if curseur_visible { [0.2, 0.2, 0.45, 0.95] } else { [0.28, 0.28, 0.55, 0.95] }
+            } else if survol_champ { [0.18, 0.18, 0.34, 0.98] } else { [0.1, 0.1, 0.2, 0.95] };
             moteur.ui_rect(x + 260.0, by, 60.0, 28.0, field_color);
             let texte = if champ_carac == Some(i) { texte_champ } else { "" };
-            let affiche = if texte.is_empty() { modif_carac[i].to_string() } else { texte.to_string() };
+            let mut affiche = if texte.is_empty() { modif_carac[i].to_string() } else { texte.to_string() };
+            if champ_carac == Some(i) && curseur_visible {
+                affiche.push('|');
+            }
             moteur.ui_text(x + 268.0, by + 6.0, &affiche, 14.0, [1.0,1.0,1.0,1.0]);
             // +1
             let fond_plus = if survol_plus { [0.25, 0.45, 0.25, 0.98] } else { [0.15, 0.3, 0.15, 0.9] };
@@ -3183,6 +3199,7 @@ impl ApplicationHandler for App {
                 } else {
                     self.heros.sorts.iter().filter(|n| mon_jeu_dragon::donnees::est_sort_commun(n)).cloned().collect()
                 };
+                let curseur_visible = (self.temps_ui * 2.0).floor() as i32 % 2 == 0;
                 if let Some(m) = self.moteur.as_mut() {
                     // HUD exploration
                     if !self.mode_editeur && self.mode == Mode::Exploration {
@@ -3328,7 +3345,7 @@ impl ApplicationHandler for App {
                                 }
                             }
                             Module::FicheHeros => {
-                                App::dessiner_panneau_fiche(m, etat, &self.heros, &self.modif_carac, self.champ_carac, &self.texte_champ, &self.message_panneau, self.mouse_pos);
+                                App::dessiner_panneau_fiche(m, etat, &self.heros, &self.modif_carac, self.champ_carac, &self.texte_champ, &self.message_panneau, self.mouse_pos, curseur_visible);
                                 // Taille fixe : la jauge d'expérience dépend de la largeur du panneau,
                                 // une mesure automatique ferait grandir le panneau à chaque image.
                                 etat.enregistrer_min_contenu(478.0, 454.0);
@@ -3621,17 +3638,23 @@ impl ApplicationHandler for App {
                                 let (mx, my) = self.mouse_pos;
                                 let survol_saisie = mx >= x0 + 6.0 && mx <= x0 + w - 6.0
                                     && my >= y0 + h - 30.0 && my <= y0 + h - 6.0;
-                                let fond_saisie = match (self.chat_saisie_active, survol_saisie) {
-                                    (true, _) => [0.2, 0.2, 0.45, 0.95],
-                                    (false, true) => [0.18, 0.18, 0.34, 0.98],
-                                    (false, false) => [0.12, 0.12, 0.22, 0.9],
+                                let fond_saisie = if self.chat_saisie_active {
+                                    if curseur_visible { [0.2, 0.2, 0.45, 0.95] } else { [0.28, 0.28, 0.55, 0.95] }
+                                } else if survol_saisie {
+                                    [0.18, 0.18, 0.34, 0.98]
+                                } else {
+                                    [0.12, 0.12, 0.22, 0.9]
                                 };
                                 m.ui_rect(x0 + 6.0, y0 + h - 30.0, w - 12.0, 24.0, fond_saisie);
                                 if self.chat_saisie_active {
-                                    let aff = if self.chat_texte_saisi.is_empty() {
-                                        "|".to_string()
+                                    let aff = if curseur_visible {
+                                        if self.chat_texte_saisi.is_empty() {
+                                            "|".to_string()
+                                        } else {
+                                            format!("{}|", self.chat_texte_saisi)
+                                        }
                                     } else {
-                                        format!("{}|", self.chat_texte_saisi)
+                                        self.chat_texte_saisi.clone()
                                     };
                                     m.ui_text(x0 + 10.0, y0 + h - 26.0, &aff, 11.0, [1.0, 1.0, 1.0, 1.0]);
                                 } else if self.chat_texte_saisi.is_empty() {
@@ -4007,14 +4030,16 @@ impl ApplicationHandler for App {
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         m.ui_text(px + 24.0, row_y + 4.0, "Ouvrir Inventaire", 13.0, [0.9, 0.9, 0.95, 1.0]);
                                         let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
-                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(15), survole_champ);
+                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(15), survole_champ, curseur_visible);
                                         m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
-                                        let texte = if self.options_raccourci_actif == Some(15) {
+                                        let champ_actif = self.options_raccourci_actif == Some(15);
+let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
                                             self.options_raccourci_ouvrir_inventaire.as_str()
                                         };
-                                        let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+                                        let mut affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+if champ_actif && curseur_visible { affiche.push('|'); }
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
                                     }
                                     cy += 28.0;
@@ -4025,14 +4050,16 @@ impl ApplicationHandler for App {
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         m.ui_text(px + 24.0, row_y + 4.0, "Fiche Caractéristiques", 13.0, [0.9, 0.9, 0.95, 1.0]);
                                         let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
-                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(14), survole_champ);
+                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(14), survole_champ, curseur_visible);
                                         m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
-                                        let texte = if self.options_raccourci_actif == Some(14) {
+                                        let champ_actif = self.options_raccourci_actif == Some(14);
+let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
                                             self.options_raccourci_fiche_carac.as_str()
                                         };
-                                        let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+                                        let mut affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+if champ_actif && curseur_visible { affiche.push('|'); }
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
                                     }
                                     cy += 28.0;
@@ -4046,14 +4073,16 @@ impl ApplicationHandler for App {
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         m.ui_text(px + 24.0, row_y + 4.0, "Fin de tour", 13.0, [0.9, 0.9, 0.95, 1.0]);
                                         let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
-                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(13), survole_champ);
+                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(13), survole_champ, curseur_visible);
                                         m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
-                                        let texte = if self.options_raccourci_actif == Some(13) {
+                                        let champ_actif = self.options_raccourci_actif == Some(13);
+let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
                                             self.options_raccourci_fin_de_tour.as_str()
                                         };
-                                        let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+                                        let mut affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+if champ_actif && curseur_visible { affiche.push('|'); }
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
                                     }
                                     cy += 28.0;
@@ -4064,14 +4093,16 @@ impl ApplicationHandler for App {
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         m.ui_text(px + 24.0, row_y + 4.0, "Corps à corps", 13.0, [0.9, 0.9, 0.95, 1.0]);
                                         let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
-                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(12), survole_champ);
+                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(12), survole_champ, curseur_visible);
                                         m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
-                                        let texte = if self.options_raccourci_actif == Some(12) {
+                                        let champ_actif = self.options_raccourci_actif == Some(12);
+let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
                                             self.options_raccourci_corps_a_corps.as_str()
                                         };
-                                        let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+                                        let mut affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+if champ_actif && curseur_visible { affiche.push('|'); }
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
                                     }
                                     cy += 28.0;
@@ -4085,14 +4116,16 @@ impl ApplicationHandler for App {
                                         let label = format!("Emplacement 1.{}", i + 1);
                                         m.ui_text(px + 24.0, row_y + 4.0, &label, 13.0, [0.9, 0.9, 0.95, 1.0]);
                                         let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
-                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(i), survole_champ);
+                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(i), survole_champ, curseur_visible);
                                         m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
-                                        let texte = if self.options_raccourci_actif == Some(i) {
+                                        let champ_actif = self.options_raccourci_actif == Some(i);
+let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
                                             self.options_raccourcis[i].as_str()
                                         };
-                                        let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+                                        let mut affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+if champ_actif && curseur_visible { affiche.push('|'); }
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
                                     }
                                     cy += 28.0;
@@ -4104,14 +4137,16 @@ impl ApplicationHandler for App {
                                         let label = format!("Emplacement 2.{}", i + 1);
                                         m.ui_text(px + 24.0, row_y + 4.0, &label, 13.0, [0.9, 0.9, 0.95, 1.0]);
                                         let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
-                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(16 + i), survole_champ);
+                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(16 + i), survole_champ, curseur_visible);
                                         m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
-                                        let texte = if self.options_raccourci_actif == Some(16 + i) {
+                                        let champ_actif = self.options_raccourci_actif == Some(16 + i);
+let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
                                             self.options_raccourcis2[i].as_str()
                                         };
-                                        let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+                                        let mut affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+if champ_actif && curseur_visible { affiche.push('|'); }
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
                                     }
                                     cy += 28.0;
@@ -4123,14 +4158,16 @@ impl ApplicationHandler for App {
                                         let label = format!("Emplacement 3.{}", i + 1);
                                         m.ui_text(px + 24.0, row_y + 4.0, &label, 13.0, [0.9, 0.9, 0.95, 1.0]);
                                         let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
-                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(28 + i), survole_champ);
+                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(28 + i), survole_champ, curseur_visible);
                                         m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
-                                        let texte = if self.options_raccourci_actif == Some(28 + i) {
+                                        let champ_actif = self.options_raccourci_actif == Some(28 + i);
+let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
                                             self.options_raccourcis3[i].as_str()
                                         };
-                                        let affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+                                        let mut affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
+if champ_actif && curseur_visible { affiche.push('|'); }
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
                                     }
                                     cy += 28.0;
@@ -4466,6 +4503,7 @@ fn main() {
         chat_canaux_actifs: [true; 4],
         chat_texte_saisi: String::new(),
         chat_saisie_active: false,
+        temps_ui: 0.0,
         chat_notif: [0; 4],
         chat_scroll: 0.0,
         chat_auto_scroll: true,
