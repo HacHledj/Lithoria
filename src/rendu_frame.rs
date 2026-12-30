@@ -446,14 +446,7 @@ impl App {
                         App::dessiner_module_barre_sorts(
                             m,
                             etat,
-                            (
-                                &self.barre_sorts,
-                                &self.barre_sorts2,
-                                &self.barre_sorts3,
-                                &self.barre_sorts4,
-                                &self.barre_sorts5,
-                                &self.barre_sorts6,
-                            ),
+                            (&self.barre_sorts, &self.barre_sorts2, &self.barre_sorts3),
                             (
                                 &self.heros,
                                 &self.partie,
@@ -461,7 +454,22 @@ impl App {
                                 self.sort_survole,
                             ),
                             self.mouse_pos,
-                            etat.barre_sorts_seconde,
+                            0,
+                        );
+                    }
+                    Module::BarreSortsObjets2 => {
+                        App::dessiner_module_barre_sorts(
+                            m,
+                            etat,
+                            (&self.barre_sorts4, &self.barre_sorts5, &self.barre_sorts6),
+                            (
+                                &self.heros,
+                                &self.partie,
+                                self.drag_sort.as_ref(),
+                                self.sort_survole,
+                            ),
+                            self.mouse_pos,
+                            3,
                         );
                     }
 

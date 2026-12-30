@@ -32,6 +32,7 @@ pub enum Module {
     Chat,
     VieCaracteristiques,
     BarreSortsObjets,
+    BarreSortsObjets2,
     Groupe,
     Alterations,
     FicheHeros,
@@ -119,6 +120,7 @@ impl Module {
             Module::Chat => "Ouvrir le chat",
             Module::VieCaracteristiques => "Afficher les caractéristiques de vie",
             Module::BarreSortsObjets => "Afficher les barres de sorts et d'objets",
+            Module::BarreSortsObjets2 => "Afficher la deuxième barre de sorts",
             Module::Groupe => "Afficher le groupe",
             Module::Alterations => "Afficher les altérations",
             _ => "",
@@ -154,6 +156,7 @@ impl Module {
             Module::Chat => "Chat",
             Module::VieCaracteristiques => "Vie",
             Module::BarreSortsObjets => "Barre de sort / Barre d'objet",
+            Module::BarreSortsObjets2 => "Deuxième barre de sorts",
             Module::Groupe => "Groupe",
             Module::Alterations => "Altérations",
             Module::FicheHeros => "FICHE CARACTÉRISTIQUES",
@@ -183,6 +186,7 @@ impl Module {
             Module::Chat => "Chat",
             Module::VieCaracteristiques => "Vie",
             Module::BarreSortsObjets => "Barres",
+            Module::BarreSortsObjets2 => "Barre 2",
             Module::Groupe => "Groupe",
             Module::Alterations => "Altérations",
             _ => self.titre(),
@@ -200,6 +204,7 @@ impl Module {
             Module::Chat => (340.0, 170.0),
             Module::VieCaracteristiques => (126.0, 118.0),
             Module::BarreSortsObjets => (416.0, 140.0),
+            Module::BarreSortsObjets2 => (416.0, 140.0),
             Module::Groupe => (220.0, 130.0),
             Module::Alterations => (240.0, 90.0),
             Module::FicheHeros => (520.0, 575.0),
@@ -840,6 +845,10 @@ pub struct ModulesHud {
 }
 
 impl ModulesHud {
+    pub fn ajouter_module(&mut self, module: Module) {
+        self.modules.push(ModuleHud::nouveau(module));
+    }
+
     pub fn nouveau() -> Self {
         ModulesHud {
             modules: Module::TOUS

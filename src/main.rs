@@ -289,6 +289,8 @@ impl App {
             ActionMenu::BasculerDeuxiemeBarreSorts => {
                 let m = self.modules.get_mut(Module::BarreSortsObjets);
                 m.barre_sorts_seconde = !m.barre_sorts_seconde;
+                let visible = m.barre_sorts_seconde;
+                self.modules.afficher(Module::BarreSortsObjets2, visible);
                 self.sauvegarder_preferences();
             }
             ActionMenu::BasculerBarreReduite => {
@@ -872,6 +874,7 @@ fn main() {
     let objets = charger_objets();
     let partie = Partie::nouvelle();
     let mut modules = ModulesHud::nouveau();
+    modules.ajouter_module(Module::BarreSortsObjets2);
     modules.afficher(Module::MicroMenu, true);
     // Chargement des raccourcis de la barre rapide.
     let mut options_raccourcis: [String; 12] = Default::default();
@@ -1065,6 +1068,9 @@ fn main() {
         && let Ok(prefs) = serde_json::from_str::<PreferencesHud>(&contenu)
     {
         modules.appliquer_preferences(&prefs);
+    }
+    if modules.get(Module::BarreSortsObjets).barre_sorts_seconde {
+        modules.afficher(Module::BarreSortsObjets2, true);
     }
     let event_loop = EventLoop::new().expect("Impossible de créer la boucle d'événements");
     let mut app = App {

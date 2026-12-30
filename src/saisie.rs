@@ -123,16 +123,7 @@ impl App {
                         let (x0, y0) = etat_barre.position;
                         let cell = 30.0_f32;
                         let gap = 4.0_f32;
-                        let nb_rows = if self
-                            .modules
-                            .get(Module::BarreSortsObjets)
-                            .barre_sorts_seconde
-                        {
-                            6usize
-                        } else {
-                            3usize
-                        };
-                        for row in 0..nb_rows {
+                        for row in 0..3usize {
                             for i in 0..12usize {
                                 let cx = x0 + 8.0 + i as f32 * (cell + gap);
                                 let cy = y0
@@ -146,6 +137,30 @@ impl App {
                             }
                             if cible.is_some() {
                                 break;
+                            }
+                        }
+                    }
+                    if cible.is_none() {
+                        let etat_barre2 = self.modules.get(Module::BarreSortsObjets2);
+                        if etat_barre2.visible {
+                            let (x0, y0) = etat_barre2.position;
+                            let cell = 30.0_f32;
+                            let gap = 4.0_f32;
+                            for row in 0..3usize {
+                                for i in 0..12usize {
+                                    let cx = x0 + 8.0 + i as f32 * (cell + gap);
+                                    let cy = y0
+                                        + etat_barre2.hauteur_barre()
+                                        + 6.0
+                                        + row as f32 * (cell + gap);
+                                    if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
+                                        cible = Some(36 + row * 12 + i);
+                                        break;
+                                    }
+                                }
+                                if cible.is_some() {
+                                    break;
+                                }
                             }
                         }
                     }
@@ -286,16 +301,7 @@ impl App {
                 let (x0, y0) = etat.position;
                 let cell = 30.0_f32;
                 let gap = 4.0_f32;
-                let nb_rows = if self
-                    .modules
-                    .get(Module::BarreSortsObjets)
-                    .barre_sorts_seconde
-                {
-                    6usize
-                } else {
-                    3usize
-                };
-                for row in 0..nb_rows {
+                for row in 0..3usize {
                     for i in 0..12usize {
                         let cx = x0 + 8.0 + i as f32 * (cell + gap);
                         let cy = y0 + etat.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
@@ -304,10 +310,7 @@ impl App {
                         let arr = match row {
                             0 => &self.barre_sorts,
                             1 => &self.barre_sorts2,
-                            2 => &self.barre_sorts3,
-                            3 => &self.barre_sorts4,
-                            4 => &self.barre_sorts5,
-                            _ => &self.barre_sorts6,
+                            _ => &self.barre_sorts3,
                         };
                         if mx >= cx
                             && mx <= cx + cell
@@ -316,6 +319,42 @@ impl App {
                             && arr[i].is_some()
                         {
                             self.sort_survole = Some(row * 12 + i);
+                        }
+                    }
+                }
+            }
+        }
+        // Deuxième barre de sorts.
+        {
+            let etat = self.modules.get(Module::BarreSortsObjets2);
+            let (mxg, myg) = self.mouse_pos;
+            if etat.visible
+                && self.drag_sort.is_none()
+                && !self.options_ouvert
+                && !self.menu_principal_ouvert
+                && self.modules.sous(mxg, myg) == Some(Module::BarreSortsObjets2)
+            {
+                let (x0, y0) = etat.position;
+                let cell = 30.0_f32;
+                let gap = 4.0_f32;
+                for row in 0..3usize {
+                    for i in 0..12usize {
+                        let cx = x0 + 8.0 + i as f32 * (cell + gap);
+                        let cy = y0 + etat.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
+                        let mx = self.mouse_pos.0;
+                        let my = self.mouse_pos.1;
+                        let arr = match row {
+                            0 => &self.barre_sorts4,
+                            1 => &self.barre_sorts5,
+                            _ => &self.barre_sorts6,
+                        };
+                        if mx >= cx
+                            && mx <= cx + cell
+                            && my >= cy
+                            && my <= cy + cell
+                            && arr[i].is_some()
+                        {
+                            self.sort_survole = Some(36 + row * 12 + i);
                         }
                     }
                 }
@@ -1719,6 +1758,45 @@ impl App {
                         }
                     }
                 }
+                // Deuxième barre de sorts.
+                let etat_barre2 = self.modules.get(Module::BarreSortsObjets2);
+                if etat_barre2.visible {
+                    let (x0, y0) = etat_barre2.position;
+                    let cell = 30.0_f32;
+                    let gap = 4.0_f32;
+                    for row in 0..3usize {
+                        for i in 0..12usize {
+                            let arr = match row {
+                                0 => &self.barre_sorts4,
+                                1 => &self.barre_sorts5,
+                                _ => &self.barre_sorts6,
+                            };
+                            if arr[i].is_none() {
+                                continue;
+                            }
+                            let cx = x0 + 8.0 + i as f32 * (cell + gap);
+                            let cy =
+                                y0 + etat_barre2.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
+                            if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
+                                let Some(nom) = arr[i].clone() else {
+                                    continue;
+                                };
+                                let idx = 36 + row * 12 + i;
+                                self.drag_sort = Some(DragSort {
+                                    source: DragSource::Barre(idx),
+                                    nom,
+                                    mx,
+                                    my,
+                                    grab_x: mx - cx,
+                                    grab_y: my - cy,
+                                });
+                                self.sort_dragging = false;
+                                self.drag_start = (mx, my);
+                                return true;
+                            }
+                        }
+                    }
+                }
             }
             // Clic sur une case de la barre de sorts : sélectionne/déselectionne le sort.
             if matches!(button, winit::event::MouseButton::Left)
@@ -1773,6 +1851,52 @@ impl App {
                         } // for i
                     } // for row
                 } // etat_barre.visible
+                let etat_barre2 = self.modules.get(Module::BarreSortsObjets2);
+                if etat_barre2.visible {
+                    let (x0, y0) = etat_barre2.position;
+                    let cell = 30.0_f32;
+                    let gap = 4.0_f32;
+                    for row in 0..3usize {
+                        for i in 0..12usize {
+                            let arr = match row {
+                                0 => &self.barre_sorts4,
+                                1 => &self.barre_sorts5,
+                                _ => &self.barre_sorts6,
+                            };
+                            let s = match &arr[i] {
+                                Some(n) => n.clone(),
+                                None => continue,
+                            };
+                            let cx = x0 + 8.0 + i as f32 * (cell + gap);
+                            let cy =
+                                y0 + etat_barre2.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
+                            if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
+                                let lancable = self
+                                    .partie
+                                    .sorts
+                                    .iter()
+                                    .find(|x| x.nom == s)
+                                    .map(|so| self.partie.sort_lancable(so))
+                                    .unwrap_or(false);
+                                if !lancable {
+                                    self.mettre_a_jour_titre();
+                                    return true;
+                                }
+                                if let Some(sort) = self.partie.sorts.iter().find(|x| x.nom == s) {
+                                    self.partie.sort = sort.clone();
+                                    self.partie.carac_lanceur = self
+                                        .heros
+                                        .stats()
+                                        .caracteristiques
+                                        .get(self.partie.sort.caracteristique);
+                                }
+                                self.sort_selectionne = true;
+                                self.mettre_a_jour_titre();
+                                return true;
+                            }
+                        }
+                    }
+                }
             } // matches button
         }
         false

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-30
+
+### Fixed
+
+- La deuxième barre de sorts est désormais un module HUD distinct (BarreSortsObjets2) et non des lignes supplémentaires dans la première barre, activable/désactivable via le menu d'options de la première barre.
+
 ## [0.18.0] - 2026-12-30
 
 ### Added
