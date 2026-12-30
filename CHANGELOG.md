@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.121] - 2026-12-30
+
+### Fixed
+
+- Options > Raccourcis : la désélection valide désormais le champ actif (correction du blur global qui effaçait le champ avant validation) ; bascule entre champs sans perdre la saisie ; Backspace efface le champ ; la touche Espace fonctionne en combat pour les raccourcis enregistrés sous « Espace ».
+
 ## [0.17.120] - 2026-12-30
 
 ### Changed

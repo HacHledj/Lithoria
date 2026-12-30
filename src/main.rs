@@ -1779,19 +1779,13 @@ impl ApplicationHandler for App {
                         return;
                     }
                     if code == KeyCode::Backspace {
-                        self.options_texte_raccourci.pop();
+                        self.options_texte_raccourci.clear();
                         self.options_raccourci_nouveau = false;
                         self.mettre_a_jour_titre();
                         return;
                     }
                     if code == KeyCode::Enter {
                         self.valider_raccourci_actif();
-                        self.mettre_a_jour_titre();
-                        return;
-                    }
-                    if code == KeyCode::Backspace {
-                        self.options_texte_raccourci.clear();
-                        self.options_raccourci_nouveau = false;
                         self.mettre_a_jour_titre();
                         return;
                     }
@@ -2007,22 +2001,41 @@ impl ApplicationHandler for App {
                         });
                         let mut slot_raccourci: Option<usize> = None; // 0..11 ligne 1, 100..111 ligne 2, 200..211 ligne 3
                         if let Some(ref t) = touche {
+                            let canon_t = match t.as_str() {
+                                "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
+                                s => s.to_string(),
+                            };
                             for (i, r) in self.options_raccourcis.iter().enumerate() {
-                                if !r.trim().is_empty() && r.trim().eq_ignore_ascii_case(t) {
-                                    slot_raccourci = Some(i); break;
+                                let rc = r.trim();
+                                if !rc.is_empty() {
+                                    let canon_r = match rc.to_uppercase().as_str() {
+                                        "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
+                                        s => s.to_string(),
+                                    };
+                                    if canon_r == canon_t { slot_raccourci = Some(i); break; }
                                 }
                             }
                             if slot_raccourci.is_none() {
                                 for (i, r) in self.options_raccourcis2.iter().enumerate() {
-                                    if !r.trim().is_empty() && r.trim().eq_ignore_ascii_case(t) {
-                                        slot_raccourci = Some(100 + i); break;
+                                    let rc = r.trim();
+                                    if !rc.is_empty() {
+                                        let canon_r = match rc.to_uppercase().as_str() {
+                                            "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
+                                            s => s.to_string(),
+                                        };
+                                        if canon_r == canon_t { slot_raccourci = Some(100 + i); break; }
                                     }
                                 }
                             }
                             if slot_raccourci.is_none() {
                                 for (i, r) in self.options_raccourcis3.iter().enumerate() {
-                                    if !r.trim().is_empty() && r.trim().eq_ignore_ascii_case(t) {
-                                        slot_raccourci = Some(200 + i); break;
+                                    let rc = r.trim();
+                                    if !rc.is_empty() {
+                                        let canon_r = match rc.to_uppercase().as_str() {
+                                            "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
+                                            s => s.to_string(),
+                                        };
+                                        if canon_r == canon_t { slot_raccourci = Some(200 + i); break; }
                                     }
                                 }
                             }
@@ -2031,8 +2044,18 @@ impl ApplicationHandler for App {
                         let modificateur = self.ctrl_down || self.shift_down || self.alt_down;
                         if !modificateur {
                             if let Some(ref t) = touche {
-                                if !self.options_raccourci_corps_a_corps.trim().is_empty()
-                                    && self.options_raccourci_corps_a_corps.trim().eq_ignore_ascii_case(t) {
+                                let canon_t = match t.as_str() {
+                                    "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
+                                    s => s.to_string(),
+                                };
+                                let rc = self.options_raccourci_corps_a_corps.trim();
+                                let canon_r = if rc.is_empty() { String::new() } else {
+                                    match rc.to_uppercase().as_str() {
+                                        "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
+                                        s => s.to_string(),
+                                    }
+                                };
+                                if !rc.is_empty() && canon_r == canon_t {
                                     let so = self.partie.sorts.iter().find(|x| x.nom == "Coup de Poing").cloned()
                                         .or_else(|| mon_jeu_dragon::donnees::charger_sorts().into_iter().find(|x| x.nom == "Coup de Poing"));
                                     if let Some(so) = so {
@@ -2428,9 +2451,6 @@ impl ApplicationHandler for App {
                     self.champ_carac = None;
                     self.texte_champ.clear();
                     self.champ_nouveau = false;
-                    self.options_raccourci_actif = None;
-                    self.options_texte_raccourci.clear();
-                    self.options_raccourci_nouveau = false;
                 }
                 // Désélection du sort si le clic n'est pas sur une case valide de lancement.
                 if matches!(button, winit::event::MouseButton::Left) && self.sort_selectionne {
@@ -2506,6 +2526,8 @@ impl ApplicationHandler for App {
                 }
                 // Fenêtre Options : gestion des clics.
                 if self.options_ouvert && matches!(button, winit::event::MouseButton::Left) {
+                    // Valide le champ de raccourci actif avant tout autre traitement (désélection).
+                    self.valider_raccourci_actif();
                     // Un champ de la fiche ou du chat ne garde pas le focus.
                     self.chat_saisie_active = false;
                     self.champ_carac = None;
