@@ -425,6 +425,55 @@ impl App {
         }
     }
 
+    /// Valeur par défaut d'un raccourci selon son index.
+    fn raccourci_par_defaut(&self, i: usize) -> String {
+        match i {
+            12 => "²".to_string(),
+            13 => "Espace".to_string(),
+            14 => "C".to_string(),
+            15 => "I".to_string(),
+            x if x < 12 => {
+                let n = x + 1;
+                if n <= 9 { n.to_string() } else if n == 10 { "0".to_string() } else if n == 11 { ")".to_string() } else { "=".to_string() }
+            }
+            x if x >= 16 && x < 28 => {
+                let defaut_ligne2 = ["A", "Z", "E", "R", "T", "Y", "U", "I", "O", "P", "^", "$"];
+                defaut_ligne2[x - 16].to_string()
+            }
+            x if x >= 28 && x < 40 => {
+                let defaut_ligne3 = ["Q", "S", "D", "F", "G", "H", "J", "K", "L", "M", "Ù", "*"];
+                defaut_ligne3[x - 28].to_string()
+            }
+            _ => String::new(),
+        }
+    }
+
+    /// Valide le champ de raccourci actif (sauvegarde puis désactive).
+    fn valider_raccourci_actif(&mut self) {
+        if let Some(i) = self.options_raccourci_actif {
+            let val = self.options_texte_raccourci.trim().to_string();
+            if i < 12 {
+                self.options_raccourcis[i] = val;
+            } else if i >= 16 && i < 28 {
+                self.options_raccourcis2[i - 16] = val;
+            } else if i >= 28 && i < 40 {
+                self.options_raccourcis3[i - 28] = val;
+            } else if i == 12 {
+                self.options_raccourci_corps_a_corps = val;
+            } else if i == 13 {
+                self.options_raccourci_fin_de_tour = val;
+            } else if i == 14 {
+                self.options_raccourci_fiche_carac = val;
+            } else if i == 15 {
+                self.options_raccourci_ouvrir_inventaire = val;
+            }
+            self.sauvegarder_raccourcis();
+        }
+        self.options_raccourci_actif = None;
+        self.options_texte_raccourci.clear();
+        self.options_raccourci_nouveau = false;
+    }
+
     /// Lit l'emplacement `i` de la ligne `row` (0, 1 ou 2) de la barre de sorts.
     fn barre_slot(&self, row: usize, i: usize) -> Option<String> {
         match row {
@@ -1736,40 +1785,30 @@ impl ApplicationHandler for App {
                         return;
                     }
                     if code == KeyCode::Enter {
-                        if let Some(i) = self.options_raccourci_actif {
-                            if i < 12 {
-                                self.options_raccourcis[i] = self.options_texte_raccourci.trim().to_string();
-                            } else if i >= 16 && i < 28 {
-                                self.options_raccourcis2[i - 16] = self.options_texte_raccourci.trim().to_string();
-                            } else if i >= 28 && i < 40 {
-                                self.options_raccourcis3[i - 28] = self.options_texte_raccourci.trim().to_string();
-                            } else if i == 12 {
-                                self.options_raccourci_corps_a_corps = self.options_texte_raccourci.trim().to_string();
-                            } else if i == 13 {
-                                self.options_raccourci_fin_de_tour = self.options_texte_raccourci.trim().to_string();
-                            } else if i == 14 {
-                                self.options_raccourci_fiche_carac = self.options_texte_raccourci.trim().to_string();
-                            } else if i == 15 {
-                                self.options_raccourci_ouvrir_inventaire = self.options_texte_raccourci.trim().to_string();
-                            }
-                        }
-                        self.options_raccourci_actif = None;
-                        self.options_texte_raccourci.clear();
-                        self.options_raccourci_nouveau = false;
-                        self.sauvegarder_raccourcis();
+                        self.valider_raccourci_actif();
                         self.mettre_a_jour_titre();
                         return;
                     }
-                    if let Some(t) = text {
-                        for ch in t.chars() {
-                            if !ch.is_control() {
-                                if self.options_raccourci_nouveau {
-                                    self.options_texte_raccourci.clear();
-                                    self.options_raccourci_nouveau = false;
-                                }
-                                self.options_texte_raccourci.push(ch);
-                            }
-                        }
+                    if code == KeyCode::Backspace {
+                        self.options_texte_raccourci.clear();
+                        self.options_raccourci_nouveau = false;
+                        self.mettre_a_jour_titre();
+                        return;
+                    }
+                    // Une pression de touche remplit directement le champ (pas de saisie de mot).
+                    let touche = match code {
+                        KeyCode::Space => Some("Espace".to_string()),
+                        KeyCode::F1 => Some("F1".to_string()), KeyCode::F2 => Some("F2".to_string()),
+                        KeyCode::F3 => Some("F3".to_string()), KeyCode::F4 => Some("F4".to_string()),
+                        KeyCode::F5 => Some("F5".to_string()), KeyCode::F6 => Some("F6".to_string()),
+                        KeyCode::F7 => Some("F7".to_string()), KeyCode::F8 => Some("F8".to_string()),
+                        KeyCode::F9 => Some("F9".to_string()), KeyCode::F10 => Some("F10".to_string()),
+                        KeyCode::F11 => Some("F11".to_string()), KeyCode::F12 => Some("F12".to_string()),
+                        _ => text.and_then(|t| t.chars().next()).filter(|c| !c.is_control()).map(|c| c.to_uppercase().to_string()),
+                    };
+                    if let Some(t) = touche {
+                        self.options_texte_raccourci = t;
+                        self.options_raccourci_nouveau = false;
                         self.mettre_a_jour_titre();
                         return;
                     }
@@ -2518,12 +2557,27 @@ impl ApplicationHandler for App {
                                 {
                                     let fx = px + 200.0;
                                     let fy = cy;
-                                    let fw = pw - 216.0;
+                                    let fw = pw - 272.0;
                                     let fh = 24.0;
                                     if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
                                         self.options_raccourci_actif = Some(15);
                                         self.options_texte_raccourci = self.options_raccourci_ouvrir_inventaire.clone();
                                         self.options_raccourci_nouveau = true;
+                                        return;
+                                    }
+                                    // Boutons réinitialiser / supprimer.
+                                    let b1x = px + pw - 68.0;
+                                    let b2x = px + pw - 40.0;
+                                    if mx >= b1x && mx <= b1x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                        self.options_raccourci_ouvrir_inventaire = self.raccourci_par_defaut(15);
+                                        self.sauvegarder_raccourcis();
+                                        self.options_raccourci_actif = None; self.options_texte_raccourci.clear(); self.options_raccourci_nouveau = false;
+                                        return;
+                                    }
+                                    if mx >= b2x && mx <= b2x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                        self.options_raccourci_ouvrir_inventaire.clear();
+                                        self.sauvegarder_raccourcis();
+                                        self.options_raccourci_actif = None; self.options_texte_raccourci.clear(); self.options_raccourci_nouveau = false;
                                         return;
                                     }
                                     cy += 28.0;
@@ -2532,12 +2586,26 @@ impl ApplicationHandler for App {
                                 {
                                     let fx = px + 200.0;
                                     let fy = cy;
-                                    let fw = pw - 216.0;
+                                    let fw = pw - 272.0;
                                     let fh = 24.0;
                                     if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
                                         self.options_raccourci_actif = Some(14);
                                         self.options_texte_raccourci = self.options_raccourci_fiche_carac.clone();
                                         self.options_raccourci_nouveau = true;
+                                        return;
+                                    }
+                                    let b1x = px + pw - 68.0;
+                                    let b2x = px + pw - 40.0;
+                                    if mx >= b1x && mx <= b1x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                        self.options_raccourci_fiche_carac = self.raccourci_par_defaut(14);
+                                        self.sauvegarder_raccourcis();
+                                        self.options_raccourci_actif = None; self.options_texte_raccourci.clear(); self.options_raccourci_nouveau = false;
+                                        return;
+                                    }
+                                    if mx >= b2x && mx <= b2x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                        self.options_raccourci_fiche_carac.clear();
+                                        self.sauvegarder_raccourcis();
+                                        self.options_raccourci_actif = None; self.options_texte_raccourci.clear(); self.options_raccourci_nouveau = false;
                                         return;
                                     }
                                     cy += 28.0;
@@ -2549,12 +2617,26 @@ impl ApplicationHandler for App {
                                 {
                                     let fx = px + 200.0;
                                     let fy = cy;
-                                    let fw = pw - 216.0;
+                                    let fw = pw - 272.0;
                                     let fh = 24.0;
                                     if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
                                         self.options_raccourci_actif = Some(13);
                                         self.options_texte_raccourci = self.options_raccourci_fin_de_tour.clone();
                                         self.options_raccourci_nouveau = true;
+                                        return;
+                                    }
+                                    let b1x = px + pw - 68.0;
+                                    let b2x = px + pw - 40.0;
+                                    if mx >= b1x && mx <= b1x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                        self.options_raccourci_fin_de_tour = self.raccourci_par_defaut(13);
+                                        self.sauvegarder_raccourcis();
+                                        self.options_raccourci_actif = None; self.options_texte_raccourci.clear(); self.options_raccourci_nouveau = false;
+                                        return;
+                                    }
+                                    if mx >= b2x && mx <= b2x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                        self.options_raccourci_fin_de_tour.clear();
+                                        self.sauvegarder_raccourcis();
+                                        self.options_raccourci_actif = None; self.options_texte_raccourci.clear(); self.options_raccourci_nouveau = false;
                                         return;
                                     }
                                     cy += 28.0;
@@ -2563,12 +2645,26 @@ impl ApplicationHandler for App {
                                 {
                                     let fx = px + 200.0;
                                     let fy = cy;
-                                    let fw = pw - 216.0;
+                                    let fw = pw - 272.0;
                                     let fh = 24.0;
                                     if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
                                         self.options_raccourci_actif = Some(12);
                                         self.options_texte_raccourci = self.options_raccourci_corps_a_corps.clone();
                                         self.options_raccourci_nouveau = true;
+                                        return;
+                                    }
+                                    let b1x = px + pw - 68.0;
+                                    let b2x = px + pw - 40.0;
+                                    if mx >= b1x && mx <= b1x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                        self.options_raccourci_corps_a_corps = self.raccourci_par_defaut(12);
+                                        self.sauvegarder_raccourcis();
+                                        self.options_raccourci_actif = None; self.options_texte_raccourci.clear(); self.options_raccourci_nouveau = false;
+                                        return;
+                                    }
+                                    if mx >= b2x && mx <= b2x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                        self.options_raccourci_corps_a_corps.clear();
+                                        self.sauvegarder_raccourcis();
+                                        self.options_raccourci_actif = None; self.options_texte_raccourci.clear(); self.options_raccourci_nouveau = false;
                                         return;
                                     }
                                     cy += 28.0;
@@ -2579,12 +2675,26 @@ impl ApplicationHandler for App {
                                 for i in 0..12usize {
                                     let fx = px + 200.0;
                                     let fy = cy;
-                                    let fw = pw - 216.0;
+                                    let fw = pw - 272.0;
                                     let fh = 24.0;
                                     if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
                                         self.options_raccourci_actif = Some(i);
                                         self.options_texte_raccourci = self.options_raccourcis[i].clone();
                                         self.options_raccourci_nouveau = true;
+                                        return;
+                                    }
+                                    let b1x = px + pw - 68.0;
+                                    let b2x = px + pw - 40.0;
+                                    if mx >= b1x && mx <= b1x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                        self.options_raccourcis[i] = self.raccourci_par_defaut(i);
+                                        self.sauvegarder_raccourcis();
+                                        self.options_raccourci_actif = None; self.options_texte_raccourci.clear(); self.options_raccourci_nouveau = false;
+                                        return;
+                                    }
+                                    if mx >= b2x && mx <= b2x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                        self.options_raccourcis[i].clear();
+                                        self.sauvegarder_raccourcis();
+                                        self.options_raccourci_actif = None; self.options_texte_raccourci.clear(); self.options_raccourci_nouveau = false;
                                         return;
                                     }
                                     cy += 28.0;
@@ -2593,12 +2703,26 @@ impl ApplicationHandler for App {
                                 for i in 0..12usize {
                                     let fx = px + 200.0;
                                     let fy = cy;
-                                    let fw = pw - 216.0;
+                                    let fw = pw - 272.0;
                                     let fh = 24.0;
                                     if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
                                         self.options_raccourci_actif = Some(16 + i);
                                         self.options_texte_raccourci = self.options_raccourcis2[i].clone();
                                         self.options_raccourci_nouveau = true;
+                                        return;
+                                    }
+                                    let b1x = px + pw - 68.0;
+                                    let b2x = px + pw - 40.0;
+                                    if mx >= b1x && mx <= b1x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                        self.options_raccourcis2[i] = self.raccourci_par_defaut(16 + i);
+                                        self.sauvegarder_raccourcis();
+                                        self.options_raccourci_actif = None; self.options_texte_raccourci.clear(); self.options_raccourci_nouveau = false;
+                                        return;
+                                    }
+                                    if mx >= b2x && mx <= b2x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                        self.options_raccourcis2[i].clear();
+                                        self.sauvegarder_raccourcis();
+                                        self.options_raccourci_actif = None; self.options_texte_raccourci.clear(); self.options_raccourci_nouveau = false;
                                         return;
                                     }
                                     cy += 28.0;
@@ -2607,12 +2731,26 @@ impl ApplicationHandler for App {
                                 for i in 0..12usize {
                                     let fx = px + 200.0;
                                     let fy = cy;
-                                    let fw = pw - 216.0;
+                                    let fw = pw - 272.0;
                                     let fh = 24.0;
                                     if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + fh {
                                         self.options_raccourci_actif = Some(28 + i);
                                         self.options_texte_raccourci = self.options_raccourcis3[i].clone();
                                         self.options_raccourci_nouveau = true;
+                                        return;
+                                    }
+                                    let b1x = px + pw - 68.0;
+                                    let b2x = px + pw - 40.0;
+                                    if mx >= b1x && mx <= b1x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                        self.options_raccourcis3[i] = self.raccourci_par_defaut(28 + i);
+                                        self.sauvegarder_raccourcis();
+                                        self.options_raccourci_actif = None; self.options_texte_raccourci.clear(); self.options_raccourci_nouveau = false;
+                                        return;
+                                    }
+                                    if mx >= b2x && mx <= b2x + 24.0 && my >= fy && my <= fy + 24.0 {
+                                        self.options_raccourcis3[i].clear();
+                                        self.sauvegarder_raccourcis();
+                                        self.options_raccourci_actif = None; self.options_texte_raccourci.clear(); self.options_raccourci_nouveau = false;
                                         return;
                                     }
                                     cy += 28.0;
@@ -2627,42 +2765,18 @@ impl ApplicationHandler for App {
                     let bx = px + (pw - bw) / 2.0;
                     let by = py + ph - bh - 16.0;
                     if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
-                        if let Some(i) = self.options_raccourci_actif {
-                            if i < 12 {
-                                self.options_raccourcis[i] = self.options_texte_raccourci.trim().to_string();
-                            } else if i >= 16 && i < 28 {
-                                self.options_raccourcis2[i - 16] = self.options_texte_raccourci.trim().to_string();
-                            } else if i >= 28 && i < 40 {
-                                self.options_raccourcis3[i - 28] = self.options_texte_raccourci.trim().to_string();
-                            } else if i == 12 {
-                                self.options_raccourci_corps_a_corps = self.options_texte_raccourci.trim().to_string();
-                            } else if i == 13 {
-                                self.options_raccourci_fin_de_tour = self.options_texte_raccourci.trim().to_string();
-                            } else if i == 14 {
-                                self.options_raccourci_fiche_carac = self.options_texte_raccourci.trim().to_string();
-                            } else if i == 15 {
-                                self.options_raccourci_ouvrir_inventaire = self.options_texte_raccourci.trim().to_string();
-                            }
-                        }
-                        self.options_raccourci_actif = None;
-                        self.options_texte_raccourci.clear();
-                        self.options_raccourci_nouveau = false;
-                        self.sauvegarder_raccourcis();
+                        self.valider_raccourci_actif();
                         self.options_ouvert = false;
                         return;
                     }
-                    // Clic à l'intérieur mais hors champ : désactive le champ actif.
+                    // Clic à l'intérieur mais hors champ : valide le champ actif.
                     if !(mx < px || mx > px + pw || my < py || my > py + ph) {
-                        self.options_raccourci_actif = None;
-                        self.options_texte_raccourci.clear();
-                        self.options_raccourci_nouveau = false;
+                        self.valider_raccourci_actif();
                     }
                     // Clic en dehors ferme la fenêtre.
                     if mx < px || mx > px + pw || my < py || my > py + ph {
+                        self.valider_raccourci_actif();
                         self.options_ouvert = false;
-                        self.options_raccourci_actif = None;
-                        self.options_texte_raccourci.clear();
-                        self.options_raccourci_nouveau = false;
                     }
                     return;
                 }
@@ -4120,11 +4234,11 @@ impl ApplicationHandler for App {
                                     let row_y = cy;
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         m.ui_text(px + 24.0, row_y + 4.0, "Ouvrir Inventaire", 13.0, [0.9, 0.9, 0.95, 1.0]);
-                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
+                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 272.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
                                         let champ_actif = self.options_raccourci_actif == Some(15);
                                         let field_color = Self::couleur_champ(champ_actif, survole_champ);
                                         if champ_actif { m.ui_rect(px + 198.0, row_y - 2.0, pw - 212.0, 28.0, [0.18, 0.18, 0.34, 0.98]); }
-                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
+                                        m.ui_rect(px + 200.0, row_y, pw - 272.0, 24.0, field_color);
 let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
@@ -4133,6 +4247,24 @@ let texte = if champ_actif {
                                         let mut affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
 if champ_actif && curseur_visible { affiche.push('|'); }
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        // Boutons : remettre par défaut / supprimer.
+                                        let b1x = px + pw - 68.0;
+                                        let b2x = px + pw - 40.0;
+                                        let (mmx, mmy) = self.mouse_pos;
+                                        let survol_b1 = mmx >= b1x && mmx <= b1x + 24.0 && mmy >= row_y && mmy <= row_y + 24.0;
+                                        let survol_b2 = mmx >= b2x && mmx <= b2x + 24.0 && mmy >= row_y && mmy <= row_y + 24.0;
+                                        let fond_b1 = if survol_b1 { [0.3, 0.34, 0.52, 1.0] } else { [0.22, 0.22, 0.32, 0.95] };
+                                        let fond_b2 = if survol_b2 { [0.45, 0.25, 0.25, 1.0] } else { [0.28, 0.15, 0.15, 0.95] };
+                                        m.ui_rect(b1x, row_y, 24.0, 24.0, fond_b1);
+                                        m.ui_rect(b2x, row_y, 24.0, 24.0, fond_b2);
+                                        m.ui_text(b1x + 7.0, row_y + 4.0, "R", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        m.ui_text(b2x + 7.0, row_y + 4.0, "X", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        if survol_b1 {
+                                            Self::dessiner_infobulle_survol(m, mmx, mmy, "Mettre le raccourci par défaut");
+                                        }
+                                        if survol_b2 {
+                                            Self::dessiner_infobulle_survol(m, mmx, mmy, "Supprimer le raccourci");
+                                        }
                                     }
                                     cy += 28.0;
                                 }
@@ -4141,11 +4273,11 @@ if champ_actif && curseur_visible { affiche.push('|'); }
                                     let row_y = cy;
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         m.ui_text(px + 24.0, row_y + 4.0, "Fiche Caractéristiques", 13.0, [0.9, 0.9, 0.95, 1.0]);
-                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
+                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 272.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
                                         let champ_actif = self.options_raccourci_actif == Some(14);
                                         let field_color = Self::couleur_champ(champ_actif, survole_champ);
                                         if champ_actif { m.ui_rect(px + 198.0, row_y - 2.0, pw - 212.0, 28.0, [0.18, 0.18, 0.34, 0.98]); }
-                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
+                                        m.ui_rect(px + 200.0, row_y, pw - 272.0, 24.0, field_color);
 let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
@@ -4154,6 +4286,24 @@ let texte = if champ_actif {
                                         let mut affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
 if champ_actif && curseur_visible { affiche.push('|'); }
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        // Boutons : remettre par défaut / supprimer.
+                                        let b1x = px + pw - 68.0;
+                                        let b2x = px + pw - 40.0;
+                                        let (mmx, mmy) = self.mouse_pos;
+                                        let survol_b1 = mmx >= b1x && mmx <= b1x + 24.0 && mmy >= row_y && mmy <= row_y + 24.0;
+                                        let survol_b2 = mmx >= b2x && mmx <= b2x + 24.0 && mmy >= row_y && mmy <= row_y + 24.0;
+                                        let fond_b1 = if survol_b1 { [0.3, 0.34, 0.52, 1.0] } else { [0.22, 0.22, 0.32, 0.95] };
+                                        let fond_b2 = if survol_b2 { [0.45, 0.25, 0.25, 1.0] } else { [0.28, 0.15, 0.15, 0.95] };
+                                        m.ui_rect(b1x, row_y, 24.0, 24.0, fond_b1);
+                                        m.ui_rect(b2x, row_y, 24.0, 24.0, fond_b2);
+                                        m.ui_text(b1x + 7.0, row_y + 4.0, "R", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        m.ui_text(b2x + 7.0, row_y + 4.0, "X", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        if survol_b1 {
+                                            Self::dessiner_infobulle_survol(m, mmx, mmy, "Mettre le raccourci par défaut");
+                                        }
+                                        if survol_b2 {
+                                            Self::dessiner_infobulle_survol(m, mmx, mmy, "Supprimer le raccourci");
+                                        }
                                     }
                                     cy += 28.0;
                                 }
@@ -4165,11 +4315,11 @@ if champ_actif && curseur_visible { affiche.push('|'); }
                                     let row_y = cy;
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         m.ui_text(px + 24.0, row_y + 4.0, "Fin de tour", 13.0, [0.9, 0.9, 0.95, 1.0]);
-                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
+                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 272.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
                                         let champ_actif = self.options_raccourci_actif == Some(13);
                                         let field_color = Self::couleur_champ(champ_actif, survole_champ);
                                         if champ_actif { m.ui_rect(px + 198.0, row_y - 2.0, pw - 212.0, 28.0, [0.18, 0.18, 0.34, 0.98]); }
-                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
+                                        m.ui_rect(px + 200.0, row_y, pw - 272.0, 24.0, field_color);
 let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
@@ -4178,6 +4328,24 @@ let texte = if champ_actif {
                                         let mut affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
 if champ_actif && curseur_visible { affiche.push('|'); }
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        // Boutons : remettre par défaut / supprimer.
+                                        let b1x = px + pw - 68.0;
+                                        let b2x = px + pw - 40.0;
+                                        let (mmx, mmy) = self.mouse_pos;
+                                        let survol_b1 = mmx >= b1x && mmx <= b1x + 24.0 && mmy >= row_y && mmy <= row_y + 24.0;
+                                        let survol_b2 = mmx >= b2x && mmx <= b2x + 24.0 && mmy >= row_y && mmy <= row_y + 24.0;
+                                        let fond_b1 = if survol_b1 { [0.3, 0.34, 0.52, 1.0] } else { [0.22, 0.22, 0.32, 0.95] };
+                                        let fond_b2 = if survol_b2 { [0.45, 0.25, 0.25, 1.0] } else { [0.28, 0.15, 0.15, 0.95] };
+                                        m.ui_rect(b1x, row_y, 24.0, 24.0, fond_b1);
+                                        m.ui_rect(b2x, row_y, 24.0, 24.0, fond_b2);
+                                        m.ui_text(b1x + 7.0, row_y + 4.0, "R", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        m.ui_text(b2x + 7.0, row_y + 4.0, "X", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        if survol_b1 {
+                                            Self::dessiner_infobulle_survol(m, mmx, mmy, "Mettre le raccourci par défaut");
+                                        }
+                                        if survol_b2 {
+                                            Self::dessiner_infobulle_survol(m, mmx, mmy, "Supprimer le raccourci");
+                                        }
                                     }
                                     cy += 28.0;
                                 }
@@ -4186,11 +4354,11 @@ if champ_actif && curseur_visible { affiche.push('|'); }
                                     let row_y = cy;
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         m.ui_text(px + 24.0, row_y + 4.0, "Corps à corps", 13.0, [0.9, 0.9, 0.95, 1.0]);
-                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
+                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 272.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
                                         let champ_actif = self.options_raccourci_actif == Some(12);
                                         let field_color = Self::couleur_champ(champ_actif, survole_champ);
                                         if champ_actif { m.ui_rect(px + 198.0, row_y - 2.0, pw - 212.0, 28.0, [0.18, 0.18, 0.34, 0.98]); }
-                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
+                                        m.ui_rect(px + 200.0, row_y, pw - 272.0, 24.0, field_color);
 let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
@@ -4199,6 +4367,24 @@ let texte = if champ_actif {
                                         let mut affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
 if champ_actif && curseur_visible { affiche.push('|'); }
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        // Boutons : remettre par défaut / supprimer.
+                                        let b1x = px + pw - 68.0;
+                                        let b2x = px + pw - 40.0;
+                                        let (mmx, mmy) = self.mouse_pos;
+                                        let survol_b1 = mmx >= b1x && mmx <= b1x + 24.0 && mmy >= row_y && mmy <= row_y + 24.0;
+                                        let survol_b2 = mmx >= b2x && mmx <= b2x + 24.0 && mmy >= row_y && mmy <= row_y + 24.0;
+                                        let fond_b1 = if survol_b1 { [0.3, 0.34, 0.52, 1.0] } else { [0.22, 0.22, 0.32, 0.95] };
+                                        let fond_b2 = if survol_b2 { [0.45, 0.25, 0.25, 1.0] } else { [0.28, 0.15, 0.15, 0.95] };
+                                        m.ui_rect(b1x, row_y, 24.0, 24.0, fond_b1);
+                                        m.ui_rect(b2x, row_y, 24.0, 24.0, fond_b2);
+                                        m.ui_text(b1x + 7.0, row_y + 4.0, "R", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        m.ui_text(b2x + 7.0, row_y + 4.0, "X", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        if survol_b1 {
+                                            Self::dessiner_infobulle_survol(m, mmx, mmy, "Mettre le raccourci par défaut");
+                                        }
+                                        if survol_b2 {
+                                            Self::dessiner_infobulle_survol(m, mmx, mmy, "Supprimer le raccourci");
+                                        }
                                     }
                                     cy += 28.0;
                                 }
@@ -4210,11 +4396,11 @@ if champ_actif && curseur_visible { affiche.push('|'); }
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         let label = format!("Emplacement 1.{}", i + 1);
                                         m.ui_text(px + 24.0, row_y + 4.0, &label, 13.0, [0.9, 0.9, 0.95, 1.0]);
-                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
+                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 272.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
                                         let champ_actif = self.options_raccourci_actif == Some(i);
                                         let field_color = Self::couleur_champ(champ_actif, survole_champ);
                                         if champ_actif { m.ui_rect(px + 198.0, row_y - 2.0, pw - 212.0, 28.0, [0.18, 0.18, 0.34, 0.98]); }
-                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
+                                        m.ui_rect(px + 200.0, row_y, pw - 272.0, 24.0, field_color);
 let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
@@ -4223,6 +4409,24 @@ let texte = if champ_actif {
                                         let mut affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
 if champ_actif && curseur_visible { affiche.push('|'); }
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        // Boutons : remettre par défaut / supprimer.
+                                        let b1x = px + pw - 68.0;
+                                        let b2x = px + pw - 40.0;
+                                        let (mmx, mmy) = self.mouse_pos;
+                                        let survol_b1 = mmx >= b1x && mmx <= b1x + 24.0 && mmy >= row_y && mmy <= row_y + 24.0;
+                                        let survol_b2 = mmx >= b2x && mmx <= b2x + 24.0 && mmy >= row_y && mmy <= row_y + 24.0;
+                                        let fond_b1 = if survol_b1 { [0.3, 0.34, 0.52, 1.0] } else { [0.22, 0.22, 0.32, 0.95] };
+                                        let fond_b2 = if survol_b2 { [0.45, 0.25, 0.25, 1.0] } else { [0.28, 0.15, 0.15, 0.95] };
+                                        m.ui_rect(b1x, row_y, 24.0, 24.0, fond_b1);
+                                        m.ui_rect(b2x, row_y, 24.0, 24.0, fond_b2);
+                                        m.ui_text(b1x + 7.0, row_y + 4.0, "R", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        m.ui_text(b2x + 7.0, row_y + 4.0, "X", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        if survol_b1 {
+                                            Self::dessiner_infobulle_survol(m, mmx, mmy, "Mettre le raccourci par défaut");
+                                        }
+                                        if survol_b2 {
+                                            Self::dessiner_infobulle_survol(m, mmx, mmy, "Supprimer le raccourci");
+                                        }
                                     }
                                     cy += 28.0;
                                 }
@@ -4232,11 +4436,11 @@ if champ_actif && curseur_visible { affiche.push('|'); }
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         let label = format!("Emplacement 2.{}", i + 1);
                                         m.ui_text(px + 24.0, row_y + 4.0, &label, 13.0, [0.9, 0.9, 0.95, 1.0]);
-                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
+                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 272.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
                                         let champ_actif = self.options_raccourci_actif == Some(16 + i);
                                         let field_color = Self::couleur_champ(champ_actif, survole_champ);
                                         if champ_actif { m.ui_rect(px + 198.0, row_y - 2.0, pw - 212.0, 28.0, [0.18, 0.18, 0.34, 0.98]); }
-                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
+                                        m.ui_rect(px + 200.0, row_y, pw - 272.0, 24.0, field_color);
 let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
@@ -4245,6 +4449,24 @@ let texte = if champ_actif {
                                         let mut affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
 if champ_actif && curseur_visible { affiche.push('|'); }
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        // Boutons : remettre par défaut / supprimer.
+                                        let b1x = px + pw - 68.0;
+                                        let b2x = px + pw - 40.0;
+                                        let (mmx, mmy) = self.mouse_pos;
+                                        let survol_b1 = mmx >= b1x && mmx <= b1x + 24.0 && mmy >= row_y && mmy <= row_y + 24.0;
+                                        let survol_b2 = mmx >= b2x && mmx <= b2x + 24.0 && mmy >= row_y && mmy <= row_y + 24.0;
+                                        let fond_b1 = if survol_b1 { [0.3, 0.34, 0.52, 1.0] } else { [0.22, 0.22, 0.32, 0.95] };
+                                        let fond_b2 = if survol_b2 { [0.45, 0.25, 0.25, 1.0] } else { [0.28, 0.15, 0.15, 0.95] };
+                                        m.ui_rect(b1x, row_y, 24.0, 24.0, fond_b1);
+                                        m.ui_rect(b2x, row_y, 24.0, 24.0, fond_b2);
+                                        m.ui_text(b1x + 7.0, row_y + 4.0, "R", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        m.ui_text(b2x + 7.0, row_y + 4.0, "X", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        if survol_b1 {
+                                            Self::dessiner_infobulle_survol(m, mmx, mmy, "Mettre le raccourci par défaut");
+                                        }
+                                        if survol_b2 {
+                                            Self::dessiner_infobulle_survol(m, mmx, mmy, "Supprimer le raccourci");
+                                        }
                                     }
                                     cy += 28.0;
                                 }
@@ -4254,11 +4476,11 @@ if champ_actif && curseur_visible { affiche.push('|'); }
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         let label = format!("Emplacement 3.{}", i + 1);
                                         m.ui_text(px + 24.0, row_y + 4.0, &label, 13.0, [0.9, 0.9, 0.95, 1.0]);
-                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
+                                        let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 272.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
                                         let champ_actif = self.options_raccourci_actif == Some(28 + i);
                                         let field_color = Self::couleur_champ(champ_actif, survole_champ);
                                         if champ_actif { m.ui_rect(px + 198.0, row_y - 2.0, pw - 212.0, 28.0, [0.18, 0.18, 0.34, 0.98]); }
-                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
+                                        m.ui_rect(px + 200.0, row_y, pw - 272.0, 24.0, field_color);
 let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
@@ -4267,6 +4489,24 @@ let texte = if champ_actif {
                                         let mut affiche = if texte.is_empty() { "...".to_string() } else { texte.to_string() };
 if champ_actif && curseur_visible { affiche.push('|'); }
                                         m.ui_text(px + 208.0, row_y + 4.0, &affiche, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        // Boutons : remettre par défaut / supprimer.
+                                        let b1x = px + pw - 68.0;
+                                        let b2x = px + pw - 40.0;
+                                        let (mmx, mmy) = self.mouse_pos;
+                                        let survol_b1 = mmx >= b1x && mmx <= b1x + 24.0 && mmy >= row_y && mmy <= row_y + 24.0;
+                                        let survol_b2 = mmx >= b2x && mmx <= b2x + 24.0 && mmy >= row_y && mmy <= row_y + 24.0;
+                                        let fond_b1 = if survol_b1 { [0.3, 0.34, 0.52, 1.0] } else { [0.22, 0.22, 0.32, 0.95] };
+                                        let fond_b2 = if survol_b2 { [0.45, 0.25, 0.25, 1.0] } else { [0.28, 0.15, 0.15, 0.95] };
+                                        m.ui_rect(b1x, row_y, 24.0, 24.0, fond_b1);
+                                        m.ui_rect(b2x, row_y, 24.0, 24.0, fond_b2);
+                                        m.ui_text(b1x + 7.0, row_y + 4.0, "R", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        m.ui_text(b2x + 7.0, row_y + 4.0, "X", 13.0, [1.0, 1.0, 1.0, 1.0]);
+                                        if survol_b1 {
+                                            Self::dessiner_infobulle_survol(m, mmx, mmy, "Mettre le raccourci par défaut");
+                                        }
+                                        if survol_b2 {
+                                            Self::dessiner_infobulle_survol(m, mmx, mmy, "Supprimer le raccourci");
+                                        }
                                     }
                                     cy += 28.0;
                                 }
