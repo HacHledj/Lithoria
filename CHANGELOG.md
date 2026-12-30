@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.90] - 2026-12-30
+
+### Added
+
+- Découpage (scissor) UI dans le moteur pour masquer tout élément qui dépasse d'une zone.
+
+### Fixed
+
+- Chat : le texte est découpé à la zone grise des messages et ne déborde plus.
+- Chat : le texte est ancré en bas et remonte à chaque nouveau message.
+- Chat : le texte disparaît progressivement lors du défilement à la poignée.
+- Chat : la largeur de retour à la ligne tient compte de la barre de défilement.
+
 ## [0.17.89] - 2026-12-29
 
 ### Fixed

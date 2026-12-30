@@ -171,7 +171,8 @@ pub struct Moteur3D {
     ui_bind_group_white: wgpu::BindGroup,
     ui_uniform_bind_group: wgpu::BindGroup,
     ui_vertices: Vec<UiVertex>,
-    ui_draws: Vec<(u32, u32, usize)>, // start, count, bg index
+    ui_draws: Vec<(u32, u32, usize, Option<[u32; 4]>)>, // start, count, bg index, scissor
+    ui_clip_rect: Option<(f32, f32, f32, f32)>,
 }
 
 impl Moteur3D {
@@ -310,7 +311,7 @@ impl Moteur3D {
             font, atlas_texture, atlas_data: vec![0u8; (ATLAS_SIZE * ATLAS_SIZE) as usize],
             atlas_cursor_x: 1, atlas_cursor_y: 1, atlas_row_height: 0, glyphs: HashMap::new(),
             ui_pipeline, ui_uniform_buffer, ui_bind_group_atlas, ui_bind_group_white, ui_uniform_bind_group,
-            ui_vertices: Vec::new(), ui_draws: Vec::new(),
+            ui_vertices: Vec::new(), ui_draws: Vec::new(), ui_clip_rect: None,
         }
     }
 
@@ -353,7 +354,42 @@ impl Moteur3D {
     }
 
     // --- UI helpers ---
+    /// Active une zone de découpage (scissor) en pixels pour les éléments UI
+    /// dessinés ensuite. Tout ce qui dépasse de ce rectangle est masqué.
+    pub fn ui_clip(&mut self, x: f32, y: f32, w: f32, h: f32) {
+        self.ui_clip_rect = Some((x, y, w, h));
+    }
+
+    /// Désactive la zone de découpage UI.
+    pub fn ui_clip_retirer(&mut self) {
+        self.ui_clip_rect = None;
+    }
+
+    /// Convertit le rectangle de découpage courant en scissor (pixels entiers).
+    fn clip_courant(&self) -> Option<[u32; 4]> {
+        self.ui_clip_rect.map(|(x, y, w, h)| {
+            let sw = self.size.width as f32;
+            let sh = self.size.height as f32;
+            let x0 = x.max(0.0).min(sw).floor();
+            let y0 = y.max(0.0).min(sh).floor();
+            let x1 = (x + w).max(0.0).min(sw).ceil();
+            let y1 = (y + h).max(0.0).min(sh).ceil();
+            [
+                x0 as u32,
+                y0 as u32,
+                (x1 - x0).max(0.0) as u32,
+                (y1 - y0).max(0.0) as u32,
+            ]
+        })
+    }
+
+    fn clip_vide(&self, clip: Option<[u32; 4]>) -> bool {
+        matches!(clip, Some([_, _, w, h]) if w == 0 || h == 0)
+    }
+
     pub fn ui_rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: [f32; 4]) {
+        let clip = self.clip_courant();
+        if self.clip_vide(clip) { return; }
         let start = self.ui_vertices.len() as u32;
         let c = color;
         let verts = [
@@ -365,12 +401,14 @@ impl Moteur3D {
             UiVertex { pos: [x, y + h], color: c, uv: [0.0, 1.0] },
         ];
         self.ui_vertices.extend_from_slice(&verts);
-        self.ui_draws.push((start, 6, 1)); // white
+        self.ui_draws.push((start, 6, 1, clip)); // white
     }
 
     /// Dessine un polygone rempli d'une couleur unie (triangles en éventail).
     pub fn ui_polygone(&mut self, points: &[(f32, f32)], color: [f32; 4]) {
         if points.len() < 3 { return; }
+        let clip = self.clip_courant();
+        if self.clip_vide(clip) { return; }
         let start = self.ui_vertices.len() as u32;
         let p0 = points[0];
         for i in 1..points.len() - 1 {
@@ -379,11 +417,13 @@ impl Moteur3D {
             }
         }
         let count = self.ui_vertices.len() as u32 - start;
-        self.ui_draws.push((start, count, 1)); // white
+        self.ui_draws.push((start, count, 1, clip)); // white
     }
 
     pub fn ui_text(&mut self, mut x: f32, mut y: f32, text: &str, size: f32, color: [f32; 4]) {
         if self.font.is_none() { return; }
+        let clip = self.clip_courant();
+        if self.clip_vide(clip) { return; }
         let start_x = x;
         let mut baseline = y + size;
         for ch in text.chars() {
@@ -406,7 +446,7 @@ impl Moteur3D {
                 UiVertex { pos: [gx, gy + gh], color: c, uv: [u0, v1] },
             ];
             self.ui_vertices.extend_from_slice(&verts);
-            self.ui_draws.push((start, 6, 0)); // atlas
+            self.ui_draws.push((start, 6, 0, clip)); // atlas
             x += g.advance;
         }
     }
@@ -559,11 +599,18 @@ impl Moteur3D {
             rp.set_pipeline(&self.ui_pipeline);
             rp.set_bind_group(0, &self.ui_uniform_bind_group, &[]);
             let mut current_bg: usize = 999;
-            for (start, count, bg) in self.ui_draws.clone() {
+            let full_scissor = [0u32, 0u32, self.size.width.max(1), self.size.height.max(1)];
+            let mut current_clip: Option<[u32; 4]> = None;
+            for (start, count, bg, clip) in self.ui_draws.clone() {
                 if bg != current_bg {
                     current_bg = bg;
                     let bg_ref = if current_bg == 0 { &self.ui_bind_group_atlas } else { &self.ui_bind_group_white };
                     rp.set_bind_group(1, bg_ref, &[]);
+                }
+                if clip != current_clip {
+                    current_clip = clip;
+                    let c = clip.unwrap_or(full_scissor);
+                    rp.set_scissor_rect(c[0], c[1], c[2].max(1), c[3].max(1));
                 }
                 // bind group 0 (uniform) set once
                 rp.set_vertex_buffer(0, vbuf.slice((start as u64 * std::mem::size_of::<UiVertex>() as u64)..));

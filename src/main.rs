@@ -3282,7 +3282,8 @@ impl ApplicationHandler for App {
                                 // Tri par seq (ordre chronologique) déjà garanti par l'insertion.
                                 let line_h = 14.0f32;
                                 let text_size = 11.0f32;
-                                let max_w = (w - 12.0).max(10.0);
+                                // Largeur utile : marge gauche + place pour la barre de défilement.
+                                let max_w = (w - 24.0).max(10.0);
                                 // Calcule les lignes visuelles de chaque message, en
                                 // tenant compte des sauts de ligne explicites et en
                                 // adaptant le texte à la largeur de la fenêtre.
@@ -3350,12 +3351,15 @@ impl ApplicationHandler for App {
                                     }
                                 }
                                 let total_h = all_lines.len() as f32 * line_h;
-                                let visible_h = msg_h;
+                                let visible_h = msg_h.max(20.0);
                                 // Auto-défilement vers le bas si activé.
                                 if self.chat_auto_scroll {
                                     self.chat_scroll = (total_h - visible_h).max(0.0);
                                 }
                                 let max_scroll = (total_h - visible_h).max(0.0);
+                                // Ancrage en bas : si le contenu est plus court que la zone,
+                                // les lignes commencent par le bas et montent.
+                                let bottom_anchor = (visible_h - total_h).max(0.0);
                                 if self.chat_scroll < 0.0 { self.chat_scroll = 0.0; }
                                 if self.chat_scroll > max_scroll { self.chat_scroll = max_scroll; }
                                 // Métriques pour la molette et la barre.
@@ -3369,18 +3373,22 @@ impl ApplicationHandler for App {
                                 self.chat_track_y = track_y;
                                 self.chat_track_h = track_h;
                                 // Dessin des lignes visibles selon le défilement.
+                                // Le texte est découpé (scissor) à la zone grise des messages :
+                                // il ne déborde jamais et disparaît progressivement en défilant.
                                 let top = self.chat_scroll;
                                 let bottom = top + visible_h;
                                 let mut i = (top / line_h).floor() as usize;
-                                let mut ly = msg_top + (i as f32 * line_h - top);
+                                let mut ly = msg_top + bottom_anchor + (i as f32 * line_h - top);
+                                m.ui_clip(x0 + 6.0, msg_top, w - 12.0, visible_h);
                                 while i < all_lines.len() && (i as f32 * line_h) < bottom {
                                     let (col, line) = &all_lines[i];
-                                    if ly + line_h > msg_top && ly < msg_top + msg_h {
-                                        m.ui_text(x0 + 6.0, ly, line, text_size, *col);
+                                    if ly + line_h > msg_top && ly < msg_top + visible_h {
+                                        m.ui_text(x0 + 8.0, ly, line, text_size, *col);
                                     }
                                     ly += line_h;
                                     i += 1;
                                 }
+                                m.ui_clip_retirer();
                                 // Barre de défilement si le contenu dépasse.
                                 if total_h > visible_h {
                                     m.ui_rect(track_x, track_y, 6.0, track_h, [0.15, 0.15, 0.22, 0.9]);
