@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.114] - 2026-12-30
+
+### Changed
+
+- Espacement entre les emotes réduit à la valeur de la marge (6 px).
+
+### Added
+
+- Infobulles au survol des badges du module Vie (PA, PM, PI, PO).
+- Infobulle au survol de la barre d'expérience (module Expériences).
+- Surbrillance des cases vides de la barre de sorts au survol de la souris.
+- Infobulles au survol des boutons de canaux du chat.
+- Infobulles au survol des boutons MIN, -1, +1 et MAX de la Fiche Caractéristiques.
+- Infobulle au survol de la barre d'expérience dans la Fiche Caractéristiques.
+
 ## [0.17.113] - 2026-12-30
 
 ### Changed

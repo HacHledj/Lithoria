@@ -893,7 +893,7 @@ impl App {
     }
 
     /// Module « Vie / PA / PM / PO / PI » : cœur de vie et badges, justifiés en bas.
-    fn dessiner_module_vie(moteur: &mut Moteur3D, module: &ModuleHud, pv: i32, pv_max: i32, pa: u32, pm: u32, po: u32, pi: u32) {
+    fn dessiner_module_vie(moteur: &mut Moteur3D, module: &ModuleHud, pv: i32, pv_max: i32, pa: u32, pm: u32, po: u32, pi: u32, souris: (f32, f32)) {
         let (x0, y0) = module.position;
         let (w, h) = module.taille;
         let cx = x0 + w / 2.0;
@@ -973,6 +973,16 @@ impl App {
             [0.54, 0.24, 0.82, 1.0],
             xs[3], cy_b, po, 11.0 * e,
         );
+        // Infobulles au survol des badges.
+        let labels = ["Points d'action", "Points de mouvement", "Points d'initiative", "Points de portée"];
+        let r_badge = r + bord;
+        for k in 0..4usize {
+            let dx = souris.0 - xs[k];
+            let dy = souris.1 - cy_b;
+            if dx * dx + dy * dy <= r_badge * r_badge {
+                Self::dessiner_infobulle_survol(moteur, souris.0, souris.1, labels[k]);
+            }
+        }
     }
 
     /// Dessine une flèche circulaire (arc de PI/2 à -PI, axe Y écran inversé) centrée en (cx, cy).
@@ -1046,8 +1056,13 @@ impl App {
         let ratio_xp = (heros.experience as f32 / req_xp as f32).clamp(0.0, 1.0);
         let bar_w = largeur - 48.0;
         let bar_h = 12.0;
+        let xp_bar_y = y;
         moteur.ui_rect(x, y, bar_w, bar_h, [0.15, 0.15, 0.2, 0.95]);
         moteur.ui_rect(x, y, bar_w * ratio_xp, bar_h, [0.7059, 0.3373, 0.9216, 0.95]);
+        // Infobulle au survol de la barre d'expérience.
+        if souris.0 >= x && souris.0 <= x + bar_w && souris.1 >= xp_bar_y && souris.1 <= xp_bar_y + bar_h {
+            Self::dessiner_infobulle_survol(moteur, souris.0, souris.1, &format!("Expérience : {} / {}", heros.experience, req_xp));
+        }
         for i in 1..=20 {
             let pct = i as f32 * 0.05;
             let tx = x + bar_w * pct;
@@ -1102,6 +1117,15 @@ impl App {
             let fond_max = if survol_max { [0.25, 0.45, 0.25, 0.98] } else { [0.15, 0.3, 0.15, 0.9] };
             moteur.ui_rect(x + 380.0, by, 50.0, 28.0, fond_max);
             moteur.ui_text(x + 390.0, by + 6.0, "MAX", 14.0, [1.0,1.0,1.0,1.0]);
+            if survol_min {
+                Self::dessiner_infobulle_survol(moteur, souris.0, souris.1, "Mettre la caractéristique au minimum");
+            } else if survol_moins {
+                Self::dessiner_infobulle_survol(moteur, souris.0, souris.1, "Diminuer la caractéristique de 1");
+            } else if survol_plus {
+                Self::dessiner_infobulle_survol(moteur, souris.0, souris.1, "Augmenter la caractéristique de 1");
+            } else if survol_max {
+                Self::dessiner_infobulle_survol(moteur, souris.0, souris.1, "Mettre la caractéristique au maximum");
+            }
         }
         y += 6.0 * 40.0 + 10.0;
         let spent2 = [heros.points_repartis.force as i32, heros.points_repartis.agilite as i32, heros.points_repartis.intelligence as i32, heros.points_repartis.chance as i32, heros.points_repartis.vitalite as i32, heros.points_repartis.sagesse as i32];
@@ -3377,7 +3401,7 @@ impl ApplicationHandler for App {
                                 } else {
                                     (stats.pv_max, stats.pv_max, stats.pa, stats.pm, stats.po)
                                 };
-                                App::dessiner_module_vie(m, etat, pv, pv_max, pa, pm, po, stats.pi);
+                                App::dessiner_module_vie(m, etat, pv, pv_max, pa, pm, po, stats.pi, self.mouse_pos);
                                 let e = etat.taille_badges / 100.0;
                                 etat.enregistrer_min_contenu((99.0 * e + 4.0).max(10.0), (84.0 * e + 4.0).max(10.0));
                             }
@@ -3397,6 +3421,11 @@ impl ApplicationHandler for App {
                                 let decalage = m.ui_decalage_vertical(11.0, bar_h);
                                 m.ui_text_centre(x + bar_w / 2.0, y + decalage, &texte_exp, 11.0, [1.0, 1.0, 1.0, 0.95]);
                                 m.ui_text(x + bar_w + 6.0, y + m.ui_decalage_vertical(12.0, bar_h), &texte_niv, 12.0, [1.0, 1.0, 1.0, 1.0]);
+                                // Infobulle au survol de la barre d'expérience.
+                                let (mx, my) = self.mouse_pos;
+                                if mx >= x && mx <= x + bar_w && my >= y && my <= y + bar_h {
+                                    Self::dessiner_infobulle_survol(m, mx, my, &format!("Expérience : {} / {}", self.heros.experience, req));
+                                }
                                 etat.enregistrer_min_contenu(6.0 + 40.0 + 6.0 + niv_w + 6.0, 24.0);
                             }
                             Module::Sorts => {
@@ -3457,7 +3486,7 @@ impl ApplicationHandler for App {
                                 let (mx, my) = self.mouse_pos;
                                 let emotes = ["Salut", "Bravo", "Rire", "Triste", "Colère", "Merci"];
                                 // Boutons d'emote de 20 x 20 px, libellé centré en dessous.
-                                let cell = 20.0; let col_pitch = 60.0; let row_pitch = 40.0;
+                                let cell = 20.0; let col_pitch = 26.0; let row_pitch = 26.0;
                                 for (i, e) in emotes.iter().enumerate() {
                                     let col = i % 3; let row = i / 3;
                                     let cx = x0 + 6.0 + col as f32 * col_pitch;
@@ -3642,6 +3671,15 @@ impl ApplicationHandler for App {
                                         }
                                         bx += btn_w + btn_gap;
                                     }
+                                    // Infobulle au survol d'un bouton de canal.
+                                    let (mx, my) = self.mouse_pos;
+                                    let mut bx2 = x0 + 6.0;
+                                    for (_i, canal) in CANAUX_CHAT.iter().enumerate() {
+                                        if mx >= bx2 && mx <= bx2 + btn_w && my >= by && my <= by + btn_h {
+                                            Self::dessiner_infobulle_survol(m, mx, my, &format!("Canal {}", canal.nom()));
+                                        }
+                                        bx2 += btn_w + btn_gap;
+                                    }
                                 }
                                 if visibles.is_empty() {
                                     m.ui_text(x0 + 6.0, msg_top + 6.0, "(aucun message)", 12.0, [0.6, 0.6, 0.6, 1.0]);
@@ -3681,14 +3719,15 @@ impl ApplicationHandler for App {
                             Module::BarreSortsObjets => {
                                 let (x0, y0) = etat.position;
                                 let cell = 30.0; let gap = 4.0;
+                                let (mx, my) = self.mouse_pos;
                                 for row in 0..3usize {
                                     for i in 0..12usize {
                                         let arr = match row { 0 => &self.barre_sorts, 1 => &self.barre_sorts2, _ => &self.barre_sorts3 };
                                         let cx = x0 + 6.0 + i as f32 * (cell + gap);
                                         let cy = y0 + etat.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
                                         let nom = arr[i].clone();
-                                        let idx_cell = row * 12 + i;
-                                        let survole = self.sort_survole == Some(idx_cell) && self.drag_sort.is_none();
+                                        let _idx_cell = row * 12 + i;
+                                        let survole = mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell && self.drag_sort.is_none();
                                         let bg = if let Some(s) = &nom {
                                             let lancable = self
                                                 .partie
@@ -3700,6 +3739,8 @@ impl ApplicationHandler for App {
                                             if survole {
                                                 if lancable { [0.30, 0.30, 0.55, 0.95] } else { [0.18, 0.18, 0.30, 0.95] }
                                             } else if lancable { [0.12, 0.12, 0.22, 0.9] } else { [0.06, 0.06, 0.10, 0.9] }
+                                        } else if survole {
+                                            [0.12, 0.12, 0.22, 0.95]
                                         } else {
                                             [0.04, 0.04, 0.08, 0.9]
                                         };
