@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.112] - 2026-12-30
+
+### Fixed
+
+- En combat, les raccourcis (sélection de sorts, déplacement, fin de tour) restent actifs même si un panneau est ouvert.
+
 ## [0.17.111] - 2026-12-30
 
 ### Added

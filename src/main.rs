@@ -1823,7 +1823,8 @@ impl ApplicationHandler for App {
                     }
                 }
 
-                if !panneau_ouvert {
+                // En combat, les raccourcis restent actifs même si un panneau est ouvert.
+                if !panneau_ouvert || self.mode == Mode::Combat {
                     // Éditeur
                     if self.mode_editeur {
                         if code == KeyCode::Digit1 { self.type_selectionne = TypeCase::Herbe; self.mettre_a_jour_titre(); return; }
