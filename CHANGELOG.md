@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.100] - 2026-12-30
+
+### Fixed
+
+- Fiche Caractéristiques : la barre d'expérience ne fait plus grandir le panneau à l'infini. La taille minimale de la fiche est fixe.
+
 ## [0.17.99] - 2026-12-30
 
 ### Changed

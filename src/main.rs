@@ -3201,6 +3201,9 @@ impl ApplicationHandler for App {
                             }
                             Module::FicheHeros => {
                                 App::dessiner_panneau_fiche(m, etat, &self.heros, &self.modif_carac, self.champ_carac, &self.texte_champ, &self.message_panneau);
+                                // Taille fixe : la jauge d'expérience dépend de la largeur du panneau,
+                                // une mesure automatique ferait grandir le panneau à chaque image.
+                                etat.enregistrer_min_contenu(478.0, 454.0);
                             }
                             Module::VieCaracteristiques => {
                                 let stats = self.heros.stats();

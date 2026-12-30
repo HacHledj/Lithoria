@@ -365,6 +365,7 @@ impl ModuleHud {
             self.module,
             Module::VieCaracteristiques
                 | Module::JaugesExperiences
+                | Module::FicheHeros
                 | Module::Sorts
                 | Module::Inventaire
                 | Module::MiniCarte
