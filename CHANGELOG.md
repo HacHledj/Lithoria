@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.91] - 2026-12-30
+
+### Changed
+
+- Module « Ordre des combattants » : la barre de titre est placée verticalement à gauche, le titre est retiré et le bouton d'options à trois points est en haut de cette barre, avec les points alignés verticalement.
+
 ## [0.17.90] - 2026-12-30
 
 ### Added

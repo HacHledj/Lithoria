@@ -306,12 +306,17 @@ impl ModuleHud {
                 Module::JaugesExperiences => (160.0, 24.0),
                 Module::BarreSortsObjets => (416.0, 72.0),
                 Module::Emotes => (204.0, 138.0),
+                Module::OrdreCombattants => (130.0, 81.0),
                 // Module sans contenu mesuré : pas de minimum imposé, la taille
                 // sauvegardée est conservée telle quelle.
                 _ => (10.0, 10.0),
             }
         };
-        (min_w, (min_h + self.hauteur_barre()).max(7.0))
+        if self.barre_a_gauche() {
+            (min_w + self.hauteur_barre(), min_h.max(7.0))
+        } else {
+            (min_w, (min_h + self.hauteur_barre()).max(7.0))
+        }
     }
 
     /// Enregistre la taille minimale du contenu observée au rendu.
@@ -337,10 +342,25 @@ impl ModuleHud {
         if self.barre_reduite { 7.0 } else { HAUTEUR_BARRE }
     }
 
+    /// Vrai si la barre de titre du module est placée à gauche (verticale).
+    pub fn barre_a_gauche(&self) -> bool {
+        self.module == Module::OrdreCombattants
+    }
+
+    /// Largeur de la barre de titre à gauche (0 si la barre est en haut).
+    pub fn largeur_barre_gauche(&self) -> f32 {
+        if self.barre_a_gauche() { self.hauteur_barre() } else { 0.0 }
+    }
+
     /// Vrai si le point (mx, my) est dans la barre de titre du module.
     pub fn dans_barre(&self, mx: f32, my: f32) -> bool {
-        let (x, y, w, _) = self.rect();
-        mx >= x && mx <= x + w && my >= y && my <= y + self.hauteur_barre()
+        let (x, y, w, h) = self.rect();
+        if self.barre_a_gauche() {
+            let lb = self.hauteur_barre();
+            mx >= x && mx <= x + lb && my >= y && my <= y + h
+        } else {
+            mx >= x && mx <= x + w && my >= y && my <= y + self.hauteur_barre()
+        }
     }
 
     /// Centre le module dans la fenêtre.
@@ -447,6 +467,15 @@ impl ModuleHud {
         let (x, y, w, h) = self.rect();
         let hb = self.hauteur_barre();
         moteur.ui_rect(x, y, w, h, [0.05, 0.05, 0.1, 0.95]);
+        if self.barre_a_gauche() {
+            // Barre de titre verticale à gauche, sans titre.
+            moteur.ui_rect(x, y, hb, h, [0.15, 0.15, 0.3, 0.95]);
+            self.bouton_options().dessiner_options_vertical(moteur);
+            if let Some(croix) = self.bouton_fermer() {
+                croix.dessiner(moteur);
+            }
+            return;
+        }
         moteur.ui_rect(x, y, w, hb, [0.15, 0.15, 0.3, 0.95]);
         self.bouton_options().dessiner(moteur);
         if let Some(croix) = self.bouton_fermer() {
@@ -489,6 +518,16 @@ impl ModuleHud {
     /// Bouton d'options (engrenage / trois points) à droite de la barre de titre.
     pub fn bouton_options(&self) -> Bouton {
         let (x, y, w, _) = self.rect();
+        if self.barre_a_gauche() {
+            // En haut de la barre de titre verticale.
+            let lb = self.hauteur_barre();
+            let (bx, by, bw, bh) = if self.barre_reduite {
+                (x, y, lb, 24.0)
+            } else {
+                (x + (lb - 24.0) / 2.0, y + 3.0, 24.0, 24.0)
+            };
+            return Bouton::nouveau(bx, by, bw, bh, "...");
+        }
         let bx = if self.module.est_panneau() {
             x + w - 56.0
         } else {
@@ -560,6 +599,17 @@ impl Bouton {
             ty -= 4.0;
         }
         moteur.ui_text(x + decalage_x, ty, &self.libelle, taille, [1.0, 1.0, 1.0, 1.0]);
+    }
+
+    /// Dessine le bouton d'options avec trois points alignés verticalement.
+    pub fn dessiner_options_vertical(&self, moteur: &mut Moteur3D) {
+        let (x, y, w, h) = self.rect;
+        moteur.ui_rect(x, y, w, h, [0.15, 0.15, 0.3, 0.9]);
+        let cx = x + w / 2.0;
+        let cy = y + h / 2.0;
+        for i in -1..=1 {
+            moteur.ui_rect(cx - 1.5, cy + i as f32 * 7.0 - 1.5, 3.0, 3.0, [1.0, 1.0, 1.0, 1.0]);
+        }
     }
 
     /// Dessine le bouton d'un module, coloré selon son état actif.
@@ -884,7 +934,12 @@ impl ModulesHud {
         let on_top = my <= y && y - my <= m;
         let on_bottom = (my - (y + h)).abs() <= m;
         // L'intérieur de la barre de titre reste une zone de glissement.
-        if my >= y && my <= y + module.hauteur_barre()
+        if module.barre_a_gauche() {
+            let lb = module.hauteur_barre();
+            if mx >= x && mx <= x + lb && my > y + m && my < y + h - m {
+                return None;
+            }
+        } else if my >= y && my <= y + module.hauteur_barre()
             && mx > x + m && mx < x + w - m
         {
             return None;

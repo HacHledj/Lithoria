@@ -440,12 +440,21 @@ impl App {
                 m.barre_reduite = !m.barre_reduite;
                 let new_hb = m.hauteur_barre();
                 let delta = new_hb - old_hb;
-                let min_h = m.taille_minimale().1;
-                m.taille.1 = (m.taille.1 + delta).max(min_h);
-                let sh = self.moteur.as_ref().map(|mt| mt.size.height as f32).unwrap_or(720.0);
+                let (min_w, min_h) = m.taille_minimale();
+                if m.barre_a_gauche() {
+                    // Barre verticale : c'est la largeur du module qui varie.
+                    m.taille.0 = (m.taille.0 + delta).max(min_w);
+                } else {
+                    m.taille.1 = (m.taille.1 + delta).max(min_h);
+                }
+                let (sw, sh) = self.moteur.as_ref().map(|mt| (mt.size.width as f32, mt.size.height as f32)).unwrap_or((1280.0, 720.0));
                 let bottom = m.position.1 + m.taille.1;
                 if bottom > sh {
                     m.position.1 = (sh - m.taille.1).max(0.0);
+                }
+                let right = m.position.0 + m.taille.0;
+                if right > sw {
+                    m.position.0 = (sw - m.taille.0).max(0.0);
                 }
             }
             ActionMenu::ReinitialiserTaille => {
@@ -3499,8 +3508,11 @@ impl ApplicationHandler for App {
                             Module::OrdreCombattants => {
                                 let (x0, y0) = etat.position;
                                 let tour = self.partie.etat.num_tour;
-                                let x = x0 + 12.0;
-                                let y = y0 + etat.hauteur_barre() + 6.0;
+                                // La barre de titre est verticale à gauche : le contenu
+                                // commence à droite de cette barre.
+                                let barre_gauche = etat.largeur_barre_gauche();
+                                let x = x0 + barre_gauche + 12.0;
+                                let y = y0 + 6.0;
                                 if !self.partie.placement_termine {
                                     m.ui_text(x, y, "Phase de placement", 14.0, [1.0, 0.85, 0.3, 1.0]);
                                 } else {
@@ -3510,7 +3522,7 @@ impl ApplicationHandler for App {
                                 let monstre_actif = self.partie.placement_termine && !joueur_actif;
                                 let box_size = 55.0f32;
                                 let gap = 8.0f32;
-                                let base_y = y0 + etat.hauteur_barre() + 26.0;
+                                let base_y = y0 + 26.0;
                                 // Encadré du héros (allié : bleu).
                                 let hero_y = if joueur_actif && self.partie.placement_termine { base_y - 7.0 } else { base_y };
                                 m.ui_rect(x, hero_y, box_size, box_size, [0.2, 0.4, 0.7, 0.95]);
@@ -3531,7 +3543,7 @@ impl ApplicationHandler for App {
                                 m.ui_rect(monstre_x, monstre_y, 6.0, box_size, [0.15, 0.15, 0.2, 0.9]);
                                 let fill_m = box_size * ratio_m;
                                 m.ui_rect(monstre_x, monstre_y + (box_size - fill_m), 6.0, fill_m, [0.2, 0.8, 0.3, 0.95]);
-                                etat.enregistrer_min_contenu(130.0, 79.0);
+                                etat.enregistrer_min_contenu(130.0, 81.0);
                             }
                             Module::FinDeTour => {
                                 let (x0, y0) = etat.position;
