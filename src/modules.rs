@@ -8,6 +8,8 @@
 use crate::moteur3d::Moteur3D;
 use serde::{Deserialize, Serialize};
 
+type RectF4 = (f32, f32, f32, f32);
+
 /// Hauteur commune de la barre de titre d'un module.
 pub const HAUTEUR_BARRE: f32 = 30.0;
 
@@ -811,7 +813,7 @@ pub struct ModulesHud {
     /// Index du module glissé et décalage du clic dans son cadre.
     glissage: Option<(usize, (f32, f32))>,
     /// Redimensionnement en cours : (module, poignée, rect initial).
-    pub redimensionnement: Option<(Module, PoigneeRedimensionnement, (f32, f32, f32, f32))>,
+    pub redimensionnement: Option<(Module, PoigneeRedimensionnement, RectF4)>,
     /// Aperçu de l'emplacement magnétique pendant le glissement.
     apercu_glissement: Option<(f32, f32, f32, f32)>,
     /// Module dont le menu d'options est ouvert.
@@ -835,17 +837,17 @@ impl ModulesHud {
     }
 
     pub fn get(&self, module: Module) -> &ModuleHud {
-        self.modules
-            .iter()
-            .find(|m| m.module == module)
-            .expect("module inconnu")
+        match self.modules.iter().find(|m| m.module == module) {
+            Some(m) => m,
+            None => panic!("module inconnu : {:?}", module),
+        }
     }
 
     pub fn get_mut(&mut self, module: Module) -> &mut ModuleHud {
-        self.modules
-            .iter_mut()
-            .find(|m| m.module == module)
-            .expect("module inconnu")
+        match self.modules.iter_mut().find(|m| m.module == module) {
+            Some(m) => m,
+            None => panic!("module inconnu : {:?}", module),
+        }
     }
 
     pub fn iter_mut(&mut self) -> std::slice::IterMut<'_, ModuleHud> {

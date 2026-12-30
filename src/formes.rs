@@ -167,8 +167,8 @@ mod tests {
         let pts = coeur(100.0, 80.0, 120.0, 100.0);
         assert_eq!(pts.len(), 60);
         for &(x, y) in &pts {
-            assert!(x >= 40.0 - 0.01 && x <= 160.0 + 0.01);
-            assert!(y >= 30.0 - 0.01 && y <= 130.0 + 0.01);
+            assert!((40.0 - 0.01..=160.0 + 0.01).contains(&x));
+            assert!((30.0 - 0.01..=130.0 + 0.01).contains(&y));
         }
         // Le cœur a une pointe en bas (y maximal) et deux lobes en haut.
         let bas = pts

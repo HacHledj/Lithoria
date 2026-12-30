@@ -1,5 +1,8 @@
 use super::*;
 
+/// Contour et fond d'un badge.
+type FormesBadge<'a> = (&'a [(f32, f32)], &'a [(f32, f32)]);
+
 impl App {
     /// Dessine le badge d'une caractéristique (PA, PM, PO, PI).
     /// Couleur d'un champ de saisie de texte selon qu'il est actif ou survolé.
@@ -18,14 +21,14 @@ impl App {
 
     pub fn dessiner_badge(
         moteur: &mut Moteur3D,
-        contour: &[(f32, f32)],
-        fond: &[(f32, f32)],
+        formes_badge: FormesBadge<'_>,
         couleur: [f32; 4],
         cx: f32,
         cy: f32,
         valeur: u32,
         taille: f32,
     ) {
+        let (contour, fond) = formes_badge;
         moteur.ui_polygone(
             contour,
             [couleur[0] * 0.45, couleur[1] * 0.45, couleur[2] * 0.45, 1.0],
@@ -48,14 +51,12 @@ impl App {
     pub fn dessiner_module_vie(
         moteur: &mut Moteur3D,
         module: &ModuleHud,
-        pv: i32,
-        pv_max: i32,
-        pa: u32,
-        pm: u32,
-        po: u32,
-        pi: u32,
+        pv: (i32, i32),
+        pa: (u32, u32, u32, u32),
         souris: (f32, f32),
     ) {
+        let (pv, pv_max) = pv;
+        let (pa, pm, po, pi) = pa;
         let (x0, y0) = module.position;
         let (w, h) = module.taille;
         let cx = x0 + w / 2.0;
@@ -148,8 +149,10 @@ impl App {
         ];
         App::dessiner_badge(
             moteur,
+            (
             &formes::triangle(xs[0], cy_b, r + bord),
             &formes::triangle(xs[0], cy_b, r),
+            ),
             [0.16, 0.38, 0.86, 1.0],
             xs[0],
             cy_b,
@@ -158,8 +161,10 @@ impl App {
         );
         App::dessiner_badge(
             moteur,
+            (
             &formes::losange(xs[1], cy_b, r + 2.0 * e, r + 2.5 * e),
             &formes::losange(xs[1], cy_b, r - 1.0 * e, r + 0.5 * e),
+            ),
             [0.30, 0.62, 0.16, 1.0],
             xs[1],
             cy_b,
@@ -168,8 +173,10 @@ impl App {
         );
         App::dessiner_badge(
             moteur,
+            (
             &formes::polygone_regulier(xs[2], cy_b, r + 2.0 * e, 5, 0.0),
             &formes::polygone_regulier(xs[2], cy_b, r - 1.0 * e, 5, 0.0),
+            ),
             [0.90, 0.48, 0.08, 1.0],
             xs[2],
             cy_b,
@@ -178,8 +185,10 @@ impl App {
         );
         App::dessiner_badge(
             moteur,
+            (
             &formes::polygone_regulier(xs[3], cy_b, r + 2.0 * e, 6, 0.0),
             &formes::polygone_regulier(xs[3], cy_b, r - 1.0 * e, 6, 0.0),
+            ),
             [0.54, 0.24, 0.82, 1.0],
             xs[3],
             cy_b,
@@ -338,12 +347,12 @@ impl App {
         module: &ModuleHud,
         heros: &Heros,
         modif_carac: &[i32; 6],
-        champ_carac: Option<usize>,
-        texte_champ: &str,
+        champ: (Option<usize>, &str),
         message_panneau: &str,
-        souris: (f32, f32),
-        curseur_visible: bool,
+        souris: ((f32, f32), bool),
     ) {
+        let (champ_carac, texte_champ) = champ;
+        let (souris, curseur_visible) = souris;
         let (x0, y0) = module.position;
         let (largeur, hauteur) = module.taille;
         let etat = module;

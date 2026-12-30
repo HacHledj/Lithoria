@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.124] - 2026-12-30
+
+### Changed
+
+- Découpage de `main.rs` : extraction de la boucle `window_event` en sous-modules `mise_a_jour.rs`, `saisie.rs` et `rendu_frame.rs`.
+- Correction des 13 avertissements clippy résiduels (types complexes factorisés, nombre d'arguments réduit, indexation remplacée par `iter_mut`/`enumerate`, copies de tranches via `clone_from_slice`).
+- Remplacement des `.unwrap()`/`.expect()` de production (création de fenêtre, modules inconnus, `champ_carac`, `arr[i]`) par une gestion d'erreur explicite.
+
 ## [0.17.123] - 2026-12-30
 
 ### Changed

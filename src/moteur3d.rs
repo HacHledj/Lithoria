@@ -9,6 +9,10 @@ use std::sync::Arc;
 use wgpu::util::DeviceExt;
 use winit::window::Window;
 
+pub type PostDraw = Box<dyn FnOnce(&mut Moteur3D)>;
+/// Couleur d'une surbrillance et cases concernées.
+pub type Surbrillance<'a> = (&'a [(i32, i32)], [f32; 3]);
+
 #[repr(C)]
 #[derive(Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
 struct Vertex {
@@ -207,7 +211,7 @@ pub struct Moteur3D {
     // Plancher vertical : les éléments dessinés plus haut sont comptés à partir de ce y.
     mesure_plancher_haut: f32,
     // Dessins différés (infobulles) pour qu'ils passent au-dessus de tout.
-    pub ui_post_draws: Vec<Box<dyn FnOnce(&mut Moteur3D)>>,
+    pub ui_post_draws: Vec<PostDraw>,
 }
 
 impl Moteur3D {
@@ -1074,14 +1078,12 @@ impl Moteur3D {
         joueur: (f32, f32),
         monstre: Option<(f32, f32)>,
         extra: &[(f32, f32, [f32; 3])],
-        surbrillance: &[(i32, i32)],
-        couleur_surbrillance: [f32; 3],
-        surbrillance2: &[(i32, i32)],
-        couleur_surbrillance2: [f32; 3],
-        survol: &[(i32, i32)],
-        couleur_survol: [f32; 3],
+        surbrillances: [Surbrillance<'_>; 3],
         sorties: &[(i32, i32)],
     ) {
+        let (surbrillance, couleur_surbrillance) = surbrillances[0];
+        let (surbrillance2, couleur_surbrillance2) = surbrillances[1];
+        let (survol, couleur_survol) = surbrillances[2];
         self.cube_uniform_cursor = 0;
         let output = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t) => t,
