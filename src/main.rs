@@ -482,9 +482,9 @@ impl App {
                 }
             }
             ActionMenu::ReinitialiserTaille => {
-                let taille = module.taille_par_defaut();
-                self.modules.get_mut(module).taille = taille;
-                self.modules.get_mut(module).deplace = true;
+                let m = self.modules.get_mut(module);
+                m.taille = m.taille_reinitialisation();
+                m.deplace = true;
             }
             ActionMenu::ReinitialiserPosition => {
                 let (sw, sh) = self.moteur.as_ref().map(|m| (m.size.width as f32, m.size.height as f32)).unwrap_or((1280.0, 720.0));

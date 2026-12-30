@@ -316,6 +316,15 @@ impl ModuleHud {
         }
     }
 
+    /// Taille appliquée par « Réinitialiser la taille » : la taille par défaut,
+    /// agrandie si le contenu mesuré au rendu demande plus de place. Elle est
+    /// recalculée à chaque appel pour suivre les évolutions du contenu.
+    pub fn taille_reinitialisation(&self) -> (f32, f32) {
+        let (dw, dh) = self.module.taille_par_defaut();
+        let (mw, mh) = self.taille_minimale();
+        (dw.max(mw), dh.max(mh))
+    }
+
     /// Enregistre la taille minimale du contenu observée au rendu.
     pub fn enregistrer_min_contenu(&mut self, w: f32, h: f32) {
         if w > 0.0 && h > 0.0 {
