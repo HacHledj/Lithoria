@@ -306,7 +306,7 @@ impl ModuleHud {
                 Module::JaugesExperiences => (160.0, 24.0),
                 Module::BarreSortsObjets => (416.0, 72.0),
                 Module::Emotes => (204.0, 138.0),
-                Module::OrdreCombattants => (130.0, 81.0),
+                Module::OrdreCombattants => (156.0, 87.0),
                 // Module sans contenu mesuré : pas de minimum imposé, la taille
                 // sauvegardée est conservée telle quelle.
                 _ => (10.0, 10.0),

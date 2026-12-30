@@ -3557,7 +3557,9 @@ impl ApplicationHandler for App {
                                 m.ui_rect(monstre_x, monstre_y, 6.0, box_size, [0.15, 0.15, 0.2, 0.9]);
                                 let fill_m = box_size * ratio_m;
                                 m.ui_rect(monstre_x, monstre_y + (box_size - fill_m), 6.0, fill_m, [0.2, 0.8, 0.3, 0.95]);
-                                etat.enregistrer_min_contenu(156.0, 81.0);
+                                // Marges de 6 px autour du contenu : gauche/droite
+                                // (rectangle 20x55, écart et encadrés) et bas.
+                                etat.enregistrer_min_contenu(156.0, 87.0);
                             }
                             Module::FinDeTour => {
                                 let (x0, y0) = etat.position;

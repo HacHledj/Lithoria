@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.94] - 2026-12-30
+
+### Fixed
+
+- Module « Ordre des combattants » : la taille minimale tient compte d'une marge de 6 px en bas, comme les autres modules.
+
 ## [0.17.93] - 2026-12-30
 
 ### Changed
