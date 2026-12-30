@@ -1076,6 +1076,7 @@ impl App {
         let c = &stats.caracteristiques;
         let noms = ["Vitalité", "Force", "Intelligence", "Chance", "Agilité", "Sagesse"];
         let vals = [c.vitalite, c.force, c.intelligence, c.chance, c.agilite, c.sagesse];
+        let mut info_bouton: Option<&'static str> = None;
         for i in 0..6 {
             let by = y + i as f32 * 40.0;
             let val_affiche = (vals[i] as i32 - spent[i] + modif_carac[i]).max(0) as u32;
@@ -1118,14 +1119,17 @@ impl App {
             moteur.ui_rect(x + 380.0, by, 50.0, 28.0, fond_max);
             moteur.ui_text(x + 390.0, by + 6.0, "MAX", 14.0, [1.0,1.0,1.0,1.0]);
             if survol_min {
-                Self::dessiner_infobulle_survol(moteur, souris.0, souris.1, "Mettre la caractéristique au minimum");
+                info_bouton = Some("Mettre la caractéristique au minimum");
             } else if survol_moins {
-                Self::dessiner_infobulle_survol(moteur, souris.0, souris.1, "Diminuer la caractéristique de 1");
+                info_bouton = Some("Diminuer la caractéristique de 1");
             } else if survol_plus {
-                Self::dessiner_infobulle_survol(moteur, souris.0, souris.1, "Augmenter la caractéristique de 1");
+                info_bouton = Some("Augmenter la caractéristique de 1");
             } else if survol_max {
-                Self::dessiner_infobulle_survol(moteur, souris.0, souris.1, "Mettre la caractéristique au maximum");
+                info_bouton = Some("Mettre la caractéristique au maximum");
             }
+        }
+        if let Some(t) = info_bouton {
+            Self::dessiner_infobulle_survol(moteur, souris.0, souris.1, t);
         }
         y += 6.0 * 40.0 + 10.0;
         let spent2 = [heros.points_repartis.force as i32, heros.points_repartis.agilite as i32, heros.points_repartis.intelligence as i32, heros.points_repartis.chance as i32, heros.points_repartis.vitalite as i32, heros.points_repartis.sagesse as i32];

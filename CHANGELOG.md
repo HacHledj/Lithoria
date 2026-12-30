@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.117] - 2026-12-30
+
+### Fixed
+
+- Fiche Caractéristiques : les infobulles des boutons MIN, -1, +1 et MAX sont désormais dessinées après la boucle des lignes, pour ne plus être masquées par les lignes suivantes.
+
 ## [0.17.116] - 2026-12-30
 
 ### Fixed
