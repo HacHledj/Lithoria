@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.136] - 2026-12-30
+
+### Fixed
+
+- Curseur de redimensionnement : ne change plus en flèche de redimensionnement lors du survol des bords d'une fenêtre en arrière-plan quand une fenêtre ou un module est au premier plan (même correction que pour les infobulles et la surbrillance).
+
 ## [0.17.135] - 2026-12-30
 
 ### Fixed

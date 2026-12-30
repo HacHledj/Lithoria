@@ -1122,6 +1122,11 @@ impl ModulesHud {
 
     /// Poignée sous le point (pour le curseur).
     pub fn poignee_sous(&self, mx: f32, my: f32) -> Option<PoigneeRedimensionnement> {
+        // Si le point est à l'intérieur d'un module plus en avant, les modules
+        // en arrière-plan sont masqués : pas de poignée de redimensionnement.
+        if self.sous(mx, my).is_some() {
+            return None;
+        }
         self.modules.iter().rev().find_map(|m| {
             if m.visible {
                 Self::poignee_pour(m, mx, my)
@@ -1133,6 +1138,11 @@ impl ModulesHud {
 
     /// Commence un redimensionnement si le point touche un bord d'un module.
     pub fn commencer_redimensionnement(&mut self, mx: f32, my: f32) -> Option<Module> {
+        // Si le point est à l'intérieur d'un module plus en avant, les modules
+        // en arrière-plan sont masqués : pas de redimensionnement.
+        if self.sous(mx, my).is_some() {
+            return None;
+        }
         for m in self.modules.iter().rev() {
             if !m.visible || m.verrouille {
                 continue;
