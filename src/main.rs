@@ -1084,6 +1084,9 @@ impl App {
             let field_color = if champ_carac == Some(i) {
                 [0.05, 0.05, 0.12, 0.95]
             } else if survol_champ { [0.18, 0.18, 0.34, 0.98] } else { [0.1, 0.1, 0.2, 0.95] };
+            if champ_carac == Some(i) {
+                moteur.ui_rect(x + 258.0, by - 2.0, 64.0, 32.0, [0.18, 0.18, 0.34, 0.98]);
+            }
             moteur.ui_rect(x + 260.0, by, 60.0, 28.0, field_color);
             let texte = if champ_carac == Some(i) { texte_champ } else { "" };
             let mut affiche = if texte.is_empty() { modif_carac[i].to_string() } else { texte.to_string() };
@@ -3642,6 +3645,9 @@ impl ApplicationHandler for App {
                                 } else {
                                     [0.12, 0.12, 0.22, 0.9]
                                 };
+                                if self.chat_saisie_active {
+                                    m.ui_rect(x0 + 4.0, y0 + h - 32.0, w - 8.0, 28.0, [0.18, 0.18, 0.34, 0.98]);
+                                }
                                 m.ui_rect(x0 + 6.0, y0 + h - 30.0, w - 12.0, 24.0, fond_saisie);
                                 if self.chat_saisie_active {
                                     let aff = if curseur_visible {
@@ -4027,9 +4033,10 @@ impl ApplicationHandler for App {
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         m.ui_text(px + 24.0, row_y + 4.0, "Ouvrir Inventaire", 13.0, [0.9, 0.9, 0.95, 1.0]);
                                         let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
-                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(15), survole_champ);
-                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
                                         let champ_actif = self.options_raccourci_actif == Some(15);
+                                        let field_color = Self::couleur_champ(champ_actif, survole_champ);
+                                        if champ_actif { m.ui_rect(px + 198.0, row_y - 2.0, pw - 212.0, 28.0, [0.18, 0.18, 0.34, 0.98]); }
+                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
 let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
@@ -4047,9 +4054,10 @@ if champ_actif && curseur_visible { affiche.push('|'); }
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         m.ui_text(px + 24.0, row_y + 4.0, "Fiche Caractéristiques", 13.0, [0.9, 0.9, 0.95, 1.0]);
                                         let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
-                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(14), survole_champ);
-                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
                                         let champ_actif = self.options_raccourci_actif == Some(14);
+                                        let field_color = Self::couleur_champ(champ_actif, survole_champ);
+                                        if champ_actif { m.ui_rect(px + 198.0, row_y - 2.0, pw - 212.0, 28.0, [0.18, 0.18, 0.34, 0.98]); }
+                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
 let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
@@ -4070,9 +4078,10 @@ if champ_actif && curseur_visible { affiche.push('|'); }
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         m.ui_text(px + 24.0, row_y + 4.0, "Fin de tour", 13.0, [0.9, 0.9, 0.95, 1.0]);
                                         let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
-                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(13), survole_champ);
-                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
                                         let champ_actif = self.options_raccourci_actif == Some(13);
+                                        let field_color = Self::couleur_champ(champ_actif, survole_champ);
+                                        if champ_actif { m.ui_rect(px + 198.0, row_y - 2.0, pw - 212.0, 28.0, [0.18, 0.18, 0.34, 0.98]); }
+                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
 let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
@@ -4090,9 +4099,10 @@ if champ_actif && curseur_visible { affiche.push('|'); }
                                     if row_y + 24.0 > content_top && row_y < content_bottom {
                                         m.ui_text(px + 24.0, row_y + 4.0, "Corps à corps", 13.0, [0.9, 0.9, 0.95, 1.0]);
                                         let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
-                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(12), survole_champ);
-                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
                                         let champ_actif = self.options_raccourci_actif == Some(12);
+                                        let field_color = Self::couleur_champ(champ_actif, survole_champ);
+                                        if champ_actif { m.ui_rect(px + 198.0, row_y - 2.0, pw - 212.0, 28.0, [0.18, 0.18, 0.34, 0.98]); }
+                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
 let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
@@ -4113,9 +4123,10 @@ if champ_actif && curseur_visible { affiche.push('|'); }
                                         let label = format!("Emplacement 1.{}", i + 1);
                                         m.ui_text(px + 24.0, row_y + 4.0, &label, 13.0, [0.9, 0.9, 0.95, 1.0]);
                                         let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
-                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(i), survole_champ);
-                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
                                         let champ_actif = self.options_raccourci_actif == Some(i);
+                                        let field_color = Self::couleur_champ(champ_actif, survole_champ);
+                                        if champ_actif { m.ui_rect(px + 198.0, row_y - 2.0, pw - 212.0, 28.0, [0.18, 0.18, 0.34, 0.98]); }
+                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
 let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
@@ -4134,9 +4145,10 @@ if champ_actif && curseur_visible { affiche.push('|'); }
                                         let label = format!("Emplacement 2.{}", i + 1);
                                         m.ui_text(px + 24.0, row_y + 4.0, &label, 13.0, [0.9, 0.9, 0.95, 1.0]);
                                         let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
-                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(16 + i), survole_champ);
-                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
                                         let champ_actif = self.options_raccourci_actif == Some(16 + i);
+                                        let field_color = Self::couleur_champ(champ_actif, survole_champ);
+                                        if champ_actif { m.ui_rect(px + 198.0, row_y - 2.0, pw - 212.0, 28.0, [0.18, 0.18, 0.34, 0.98]); }
+                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
 let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {
@@ -4155,9 +4167,10 @@ if champ_actif && curseur_visible { affiche.push('|'); }
                                         let label = format!("Emplacement 3.{}", i + 1);
                                         m.ui_text(px + 24.0, row_y + 4.0, &label, 13.0, [0.9, 0.9, 0.95, 1.0]);
                                         let survole_champ = self.mouse_pos.0 >= px + 200.0 && self.mouse_pos.0 <= px + 200.0 + (pw - 216.0) && self.mouse_pos.1 >= row_y && self.mouse_pos.1 <= row_y + 24.0;
-                                        let field_color = Self::couleur_champ(self.options_raccourci_actif == Some(28 + i), survole_champ);
-                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
                                         let champ_actif = self.options_raccourci_actif == Some(28 + i);
+                                        let field_color = Self::couleur_champ(champ_actif, survole_champ);
+                                        if champ_actif { m.ui_rect(px + 198.0, row_y - 2.0, pw - 212.0, 28.0, [0.18, 0.18, 0.34, 0.98]); }
+                                        m.ui_rect(px + 200.0, row_y, pw - 216.0, 24.0, field_color);
 let texte = if champ_actif {
                                             self.options_texte_raccourci.as_str()
                                         } else {

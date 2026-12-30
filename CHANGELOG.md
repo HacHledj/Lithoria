@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.110] - 2026-12-30
+
+### Added
+
+- Bord de la couleur de la surbrillance autour des champs de saisie de texte lorsqu'ils ont le focus (chat, Fiche Caractéristiques, raccourcis dans Options).
+
 ## [0.17.109] - 2026-12-30
 
 ### Changed
