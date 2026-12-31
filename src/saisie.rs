@@ -1268,6 +1268,19 @@ impl App {
         my: f32,
     ) -> bool {
         if let Some(m) = self.moteur.as_ref() {
+            // Bouton carré d'affichage/masquage des boutons des modules.
+            if matches!(button, winit::event::MouseButton::Left) {
+                let sw = m.size.width as f32;
+                let sq = self.modules.bouton_toggle_modules(sw);
+                if sq.contient(mx, my)
+                    && !self.options_ouvert
+                    && !self.menu_principal_ouvert
+                    && self.modules.sous(mx, my).is_none()
+                {
+                    self.modules.basculer_boutons_modules();
+                    return true;
+                }
+            }
             // Boutons fixes des modules en haut à droite.
             if matches!(button, winit::event::MouseButton::Left) {
                 let sw = m.size.width as f32;

@@ -834,6 +834,8 @@ pub struct PreferencesHud {
 
 pub struct ModulesHud {
     modules: Vec<ModuleHud>,
+    /// Affiche ou masque les boutons fixes des modules en haut à droite.
+    boutons_modules_visibles: bool,
     /// Index du module glissé et décalage du clic dans son cadre.
     glissage: Option<(usize, (f32, f32))>,
     /// Redimensionnement en cours : (module, poignée, rect initial).
@@ -857,6 +859,7 @@ impl ModulesHud {
                 .chain(Module::COMBAT.iter())
                 .map(|m| ModuleHud::nouveau(*m))
                 .collect(),
+            boutons_modules_visibles: true,
             glissage: None,
             redimensionnement: None,
             apercu_glissement: None,
@@ -900,13 +903,41 @@ impl ModulesHud {
 
     /// Boutons fixes des modules, alignés en haut à droite de la fenêtre.
     /// Retourne (module, bouton, actif).
+    /// Affiche ou masque la liste des boutons fixes des modules.
+    pub fn boutons_modules_visibles(&self) -> bool {
+        self.boutons_modules_visibles
+    }
+
+    /// Bascule l'affichage de la liste des boutons fixes des modules.
+    pub fn basculer_boutons_modules(&mut self) {
+        self.boutons_modules_visibles = !self.boutons_modules_visibles;
+    }
+
+    /// Rectangle du bouton carré qui affiche ou masque la liste des boutons
+    /// fixes des modules (entre cette liste et le bouton Menu Principal).
+    pub fn bouton_toggle_modules(&self, largeur_fenetre: f32) -> Bouton {
+        let taille = 30.0;
+        let x = largeur_fenetre - 10.0 - 150.0 - 6.0 - taille;
+        let y = 10.0;
+        let symbole = if self.boutons_modules_visibles {
+            "-"
+        } else {
+            "+"
+        };
+        Bouton::nouveau(x, y, taille, taille, symbole)
+    }
+
     pub fn boutons_fixes(&self, largeur_fenetre: f32) -> Vec<(Module, Bouton, bool)> {
+        if !self.boutons_modules_visibles {
+            return Vec::new();
+        }
         let hauteur = 26.0;
         let y = 8.0;
         let marge = 10.0;
         let espace = 4.0;
-        // Décalage pour laisser la place au bouton Menu Principal (en haut à droite).
-        let mut x = largeur_fenetre - marge - 160.0;
+        // Décalage pour laisser la place au bouton Menu Principal et au bouton
+        // carré qui affiche ou masque la liste des boutons des modules.
+        let mut x = largeur_fenetre - marge - 150.0 - 6.0 - 30.0 - 6.0;
         let mut boutons = Vec::new();
         for module in Module::TOUS.iter().rev() {
             let libelle = module.libelle_bouton();
@@ -1653,7 +1684,7 @@ mod tests {
         }
         // Le dernier bouton touche le bord droit et les boutons ne se chevauchent pas.
         let dernier = &boutons[boutons.len() - 1].1.rect;
-        assert!((dernier.0 + dernier.2 - (1000.0 - 10.0 - 160.0)).abs() < 0.01);
+        assert!((dernier.0 + dernier.2 - (1000.0 - 10.0 - 150.0 - 6.0 - 30.0 - 6.0)).abs() < 0.01);
         for i in 1..boutons.len() {
             let a = boutons[i - 1].1.rect;
             let b = boutons[i].1.rect;
@@ -1685,6 +1716,25 @@ mod tests {
         assert!(hud.get(Module::Chat).actif && hud.get(Module::Chat).visible);
         // Un clic hors des boutons ne change rien.
         assert!(!hud.clic_bouton_fixe(500.0, 500.0, 1000.0));
+    }
+
+    #[test]
+    fn bouton_toggle_modules_affiche_masque() {
+        let mut hud = ModulesHud::nouveau();
+        // Par défaut, les boutons des modules sont affichés.
+        assert!(hud.boutons_modules_visibles());
+        assert_eq!(hud.boutons_fixes(1000.0).len(), Module::TOUS.len());
+        // Le bouton carré affiche « - » quand la liste est visible.
+        assert_eq!(hud.bouton_toggle_modules(1000.0).libelle, "-");
+        // Basculer masque la liste et le pictogramme devient « + ».
+        hud.basculer_boutons_modules();
+        assert!(!hud.boutons_modules_visibles());
+        assert!(hud.boutons_fixes(1000.0).is_empty());
+        assert_eq!(hud.bouton_toggle_modules(1000.0).libelle, "+");
+        // Un second basculement réaffiche la liste.
+        hud.basculer_boutons_modules();
+        assert!(hud.boutons_modules_visibles());
+        assert_eq!(hud.boutons_fixes(1000.0).len(), Module::TOUS.len());
     }
 
     #[test]

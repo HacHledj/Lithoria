@@ -603,6 +603,49 @@ impl App {
                     Self::dessiner_infobulle_survol(m, mx, my, texte);
                 }
             }
+            // Bouton carré d'affichage/masquage des boutons des modules.
+            let sq_x = m.size.width as f32 - 10.0 - 150.0 - 6.0 - 30.0;
+            let sq_y = 10.0f32;
+            let sq_w = 30.0f32;
+            let sq_h = 30.0f32;
+            let survol_sq = mx >= sq_x
+                && mx <= sq_x + sq_w
+                && my >= sq_y
+                && my <= sq_y + sq_h
+                && !self.options_ouvert
+                && !self.menu_principal_ouvert
+                && self.modules.sous(mx, my).is_none();
+            let fond_sq = if survol_sq {
+                [0.26, 0.3, 0.52, 0.95]
+            } else {
+                [0.18, 0.18, 0.28, 0.95]
+            };
+            m.ui_rect(sq_x, sq_y, sq_w, sq_h, fond_sq);
+            let sym = if self.modules.boutons_modules_visibles() {
+                "-"
+            } else {
+                "+"
+            };
+            let tw_sym = m.ui_text_largeur(sym, 16.0);
+            m.ui_text(
+                sq_x + (sq_w - tw_sym) / 2.0,
+                sq_y + m.ui_decalage_vertical(16.0, sq_h),
+                sym,
+                16.0,
+                [1.0, 1.0, 1.0, 1.0],
+            );
+            if survol_sq
+                && !self.options_ouvert
+                && !self.menu_principal_ouvert
+                && self.modules.sous(mx, my).is_none()
+            {
+                Self::dessiner_infobulle_survol(
+                    m,
+                    mx,
+                    my,
+                    "Afficher ou masquer les boutons des modules",
+                );
+            }
             // Bouton Menu Principal en haut à droite.
             let sw = m.size.width as f32;
             let sh = m.size.height as f32;

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-31
+
+### Added
+
+- Bouton carré entre le bouton « Menu Principal » et la liste des boutons des modules, en haut à droite : il affiche « + » ou « - » et permet d'afficher ou de masquer tous les boutons qui affichent les modules.
+
 ## [0.18.4] - 2026-12-31
 
 ### Fixed
