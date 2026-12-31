@@ -603,8 +603,8 @@ impl App {
             } else {
                 let btn_w = 150.0f32;
                 let btn_h = 30.0f32;
-                let bx = sw - btn_w - 10.0;
-                let by = 10.0f32;
+                let bx = sw - btn_w - 5.0;
+                let by = 5.0f32;
                 if mx >= bx && mx <= bx + btn_w && my >= by && my <= by + btn_h {
                     self.menu_principal_ouvert = true;
                     self.chat_saisie_active = false;

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.2] - 2026-12-31
+
+### Changed
+
+- Marge de 5 px en haut et a droite du bord de la fenetre pour le bouton Menu Principal et le bouton + / - (au lieu de 10 px).
+
 ## [0.19.1] - 2026-12-31
 
 ### Fixed

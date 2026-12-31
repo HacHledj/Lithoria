@@ -604,8 +604,8 @@ impl App {
                 }
             }
             // Bouton carré d'affichage/masquage des boutons des modules.
-            let sq_x = m.size.width as f32 - 10.0 - 150.0 - 6.0 - 30.0;
-            let sq_y = 10.0f32;
+            let sq_x = m.size.width as f32 - 5.0 - 150.0 - 6.0 - 30.0;
+            let sq_y = 5.0f32;
             let sq_w = 30.0f32;
             let sq_h = 30.0f32;
             let survol_sq = mx >= sq_x
@@ -651,8 +651,8 @@ impl App {
             let sh = m.size.height as f32;
             let btn_w = 150.0f32;
             let btn_h = 30.0f32;
-            let bx = sw - btn_w - 10.0;
-            let by = 10.0f32;
+            let bx = sw - btn_w - 5.0;
+            let by = 5.0f32;
             let survol_menu = mx >= bx
                 && mx <= bx + btn_w
                 && my >= by

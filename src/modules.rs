@@ -917,8 +917,8 @@ impl ModulesHud {
     /// fixes des modules (entre cette liste et le bouton Menu Principal).
     pub fn bouton_toggle_modules(&self, largeur_fenetre: f32) -> Bouton {
         let taille = 30.0;
-        let x = largeur_fenetre - 10.0 - 150.0 - 6.0 - taille;
-        let y = 10.0;
+        let x = largeur_fenetre - 5.0 - 150.0 - 6.0 - taille;
+        let y = 5.0;
         let symbole = if self.boutons_modules_visibles {
             "-"
         } else {
@@ -932,8 +932,8 @@ impl ModulesHud {
             return Vec::new();
         }
         let hauteur = 26.0;
-        let y = 10.0;
-        let marge = 10.0;
+        let y = 5.0;
+        let marge = 5.0;
         let espace = 4.0;
         // Décalage pour laisser la place au bouton Menu Principal et au bouton
         // carré qui affiche ou masque la liste des boutons des modules.
@@ -1680,11 +1680,11 @@ mod tests {
             assert!(Module::TOUS.contains(m));
             assert!(!m.est_panneau());
             let (x, y, w, h) = b.rect;
-            assert!(x >= 0.0 && y == 10.0 && x + w <= 1000.0 - 10.0 + 0.01 && h > 0.0);
+            assert!(x >= 0.0 && y == 5.0 && x + w <= 1000.0 - 5.0 + 0.01 && h > 0.0);
         }
         // Le dernier bouton touche le bord droit et les boutons ne se chevauchent pas.
         let dernier = &boutons[boutons.len() - 1].1.rect;
-        assert!((dernier.0 + dernier.2 - (1000.0 - 10.0 - 150.0 - 6.0 - 30.0 - 6.0)).abs() < 0.01);
+        assert!((dernier.0 + dernier.2 - (1000.0 - 5.0 - 150.0 - 6.0 - 30.0 - 6.0)).abs() < 0.01);
         for i in 1..boutons.len() {
             let a = boutons[i - 1].1.rect;
             let b = boutons[i].1.rect;

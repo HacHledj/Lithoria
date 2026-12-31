@@ -11,7 +11,7 @@ Format : `MAJEUR.MINEUR.PATCH`
 - PATCH : corrections de bugs compatibles.
 
 La version est mise à jour dans `Cargo.toml` (et `Cargo.lock` via le build) à chaque commit et push.
-La version actuelle est `0.19.1`.
+La version actuelle est `0.19.2`.
 
 ---
 
