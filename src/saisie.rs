@@ -116,6 +116,11 @@ impl App {
         if matches!(button, winit::event::MouseButton::Left) {
             self.chat_scroll_dragging = false;
             self.options_scroll_dragging = false;
+            if self.options_slider_zoom_actif || self.options_slider_rotation_actif {
+                self.sauvegarder_options_generales();
+            }
+            self.options_slider_zoom_actif = false;
+            self.options_slider_rotation_actif = false;
             // Fin du glisser-déposer d'un sort.
             if let Some(d) = self.drag_sort.take() {
                 let (mx, my) = self.mouse_pos;
@@ -269,6 +274,29 @@ impl App {
             d.my = my;
         }
         // Glissement de la barre de défilement du chat.
+        // Glissement des curseurs de sensibilité (Options > Général > Jeu).
+        if self.options_slider_zoom_actif {
+            let (sw, _) = self.moteur.as_ref().map_or((1280.0, 720.0), |m| {
+                (m.size.width as f32, m.size.height as f32)
+            });
+            let pw = 520.0f32;
+            let px = (sw - pw) / 2.0;
+            let fx = px + 200.0;
+            let fw = pw - 272.0;
+            let ratio = ((self.mouse_pos.0 - fx) / fw).clamp(0.0, 1.0);
+            self.zoom_molette_sensibilite = 0.5 + ratio * 1.5;
+        }
+        if self.options_slider_rotation_actif {
+            let (sw, _) = self.moteur.as_ref().map_or((1280.0, 720.0), |m| {
+                (m.size.width as f32, m.size.height as f32)
+            });
+            let pw = 520.0f32;
+            let px = (sw - pw) / 2.0;
+            let fx = px + 200.0;
+            let fw = pw - 272.0;
+            let ratio = ((self.mouse_pos.0 - fx) / fw).clamp(0.0, 1.0);
+            self.rotation_camera_sensibilite = 0.5 + ratio * 1.5;
+        }
         if self.chat_scroll_dragging {
             let total_h = self.chat_msg_h + self.chat_max_scroll;
             if total_h > 0.0 && self.chat_track_h > 0.0 {
@@ -781,25 +809,15 @@ impl App {
                                 return true;
                             }
                         }
-                        // Zoom molette : sensibilité (cycle).
+                        // Zoom molette : sensibilité (curseur).
                         {
                             let fy = cy + 28.0;
                             let fx = px + 200.0;
-                            let fw = pw - 232.0;
+                            let fw = pw - 272.0;
                             if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + 24.0 {
-                                let vals = [0.5, 1.0, 1.5, 2.0];
-                                let cur = self.zoom_molette_sensibilite;
-                                let mut next = vals[0];
-                                for v in vals {
-                                    if v > cur + 0.01 {
-                                        next = v;
-                                        break;
-                                    }
-                                }
-                                if next <= cur + 0.01 {
-                                    next = vals[0];
-                                }
-                                self.zoom_molette_sensibilite = next;
+                                self.options_slider_zoom_actif = true;
+                                let ratio = ((mx - fx) / fw).clamp(0.0, 1.0);
+                                self.zoom_molette_sensibilite = 0.5 + ratio * 1.5;
                                 self.sauvegarder_options_generales();
                                 return true;
                             }
@@ -826,25 +844,15 @@ impl App {
                                 return true;
                             }
                         }
-                        // Rotation : sensibilité (cycle).
+                        // Rotation : sensibilité (curseur).
                         {
                             let fy = cy + 112.0;
                             let fx = px + 200.0;
-                            let fw = pw - 232.0;
+                            let fw = pw - 272.0;
                             if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + 24.0 {
-                                let vals = [0.5, 1.0, 1.5, 2.0];
-                                let cur = self.rotation_camera_sensibilite;
-                                let mut next = vals[0];
-                                for v in vals {
-                                    if v > cur + 0.01 {
-                                        next = v;
-                                        break;
-                                    }
-                                }
-                                if next <= cur + 0.01 {
-                                    next = vals[0];
-                                }
-                                self.rotation_camera_sensibilite = next;
+                                self.options_slider_rotation_actif = true;
+                                let ratio = ((mx - fx) / fw).clamp(0.0, 1.0);
+                                self.rotation_camera_sensibilite = 0.5 + ratio * 1.5;
                                 self.sauvegarder_options_generales();
                                 return true;
                             }
@@ -868,7 +876,7 @@ impl App {
                             if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + 24.0 {
                                 self.zoom_molette_actif = true;
                                 self.zoom_molette_sensibilite = 1.0;
-                                self.rotation_camera_active = false;
+                                self.rotation_camera_active = true;
                                 self.rotation_camera_clic_droit = true;
                                 self.rotation_camera_sensibilite = 1.0;
                                 self.rotation_camera_inversee = false;
@@ -1021,7 +1029,7 @@ impl App {
                         }
                         cy += 6.0;
                     }
-                    if ouvert && self.options_onglet == 1 && *c == "Divers" {
+                    if ouvert && self.options_onglet == 1 && *c == "Options" {
                         // Champ Zoom avant.
                         {
                             let fx = px + 200.0;

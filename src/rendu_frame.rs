@@ -823,9 +823,9 @@ impl App {
                         }
                         if ouvert && self.options_onglet == 1 && *c == "Barre de raccourcis rapide"
                         {
-                            cy += 73.0 * 28.0 + 6.0;
+                            cy += 72.0 * 28.0 + 6.0;
                         }
-                        if ouvert && self.options_onglet == 1 && *c == "Divers" {
+                        if ouvert && self.options_onglet == 1 && *c == "Options" {
                             cy += 2.0 * 28.0 + 6.0;
                         }
                     }
@@ -930,16 +930,32 @@ impl App {
                                     13.0,
                                     [0.9, 0.9, 0.95, 1.0],
                                 );
-                                let val = format!("{:.1}x", self.zoom_molette_sensibilite);
+                                let track_x = px + 200.0;
+                                let track_w = pw - 272.0;
+                                let track_y = row_y + 11.0;
+                                let track_h = 6.0;
                                 m.ui_rect(
-                                    px + 200.0,
-                                    row_y,
-                                    pw - 232.0,
-                                    24.0,
-                                    [0.22, 0.22, 0.32, 0.95],
+                                    track_x,
+                                    track_y,
+                                    track_w,
+                                    track_h,
+                                    [0.25, 0.25, 0.35, 1.0],
                                 );
+                                let sens = self.zoom_molette_sensibilite;
+                                let ratio = ((sens - 0.5) / 1.5).clamp(0.0, 1.0);
+                                m.ui_rect(
+                                    track_x,
+                                    track_y,
+                                    track_w * ratio,
+                                    track_h,
+                                    [0.35, 0.55, 0.95, 1.0],
+                                );
+                                let kx = track_x + track_w * ratio;
+                                let ky = track_y + track_h / 2.0;
+                                m.ui_rect(kx - 4.0, ky - 8.0, 8.0, 16.0, [1.0, 1.0, 1.0, 1.0]);
+                                let val = format!("{:.1}x", sens);
                                 m.ui_text(
-                                    px + 208.0,
+                                    px + pw - 52.0,
                                     row_y + 4.0,
                                     &val,
                                     13.0,
@@ -1013,16 +1029,32 @@ impl App {
                                     13.0,
                                     [0.9, 0.9, 0.95, 1.0],
                                 );
-                                let val = format!("{:.1}x", self.rotation_camera_sensibilite);
+                                let track_x = px + 200.0;
+                                let track_w = pw - 272.0;
+                                let track_y = row_y + 11.0;
+                                let track_h = 6.0;
                                 m.ui_rect(
-                                    px + 200.0,
-                                    row_y,
-                                    pw - 232.0,
-                                    24.0,
-                                    [0.22, 0.22, 0.32, 0.95],
+                                    track_x,
+                                    track_y,
+                                    track_w,
+                                    track_h,
+                                    [0.25, 0.25, 0.35, 1.0],
                                 );
+                                let sens = self.rotation_camera_sensibilite;
+                                let ratio = ((sens - 0.5) / 1.5).clamp(0.0, 1.0);
+                                m.ui_rect(
+                                    track_x,
+                                    track_y,
+                                    track_w * ratio,
+                                    track_h,
+                                    [0.35, 0.55, 0.95, 1.0],
+                                );
+                                let kx = track_x + track_w * ratio;
+                                let ky = track_y + track_h / 2.0;
+                                m.ui_rect(kx - 4.0, ky - 8.0, 8.0, 16.0, [1.0, 1.0, 1.0, 1.0]);
+                                let val = format!("{:.1}x", sens);
                                 m.ui_text(
-                                    px + 208.0,
+                                    px + pw - 52.0,
                                     row_y + 4.0,
                                     &val,
                                     13.0,
@@ -1458,7 +1490,7 @@ impl App {
                         }
                         cy += 6.0;
                     }
-                    if ouvert && self.options_onglet == 1 && *c == "Divers" {
+                    if ouvert && self.options_onglet == 1 && *c == "Options" {
                         // Champ Zoom avant.
                         {
                             let row_y = cy;

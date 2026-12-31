@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-31
+
+### Changed
+
+- Options > Général > Jeu : `rotation_camera_active` est désormais à `true` par défaut (struct `OptionsGenerales` et réinitialisation).
+- Options > Général > Jeu : la sensibilité du zoom et la sensibilité de la rotation sont réglées par curseur (0,5 à 2,0) au lieu d'un sélecteur cyclique ; la valeur est affichée à côté du curseur.
+
+### Fixed
+
+- Options > Raccourcis : correction du défilement, la hauteur totale du contenu est recalculée correctement et la borne maximale du défilement permet d'atteindre le bas (raccourcis de zoom inclus).
+
+### Changed
+
+- Options > Raccourcis : les raccourcis de zoom sont déplacés dans la catégorie « Options ».
+
 ## [0.24.0] - 2026-12-31
 
 ### Added

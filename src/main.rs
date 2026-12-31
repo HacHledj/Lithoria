@@ -115,7 +115,7 @@ pub struct OptionsGenerales {
     pub zoom_molette_actif: bool,
     #[serde(default = "og_un")]
     pub zoom_molette_sensibilite: f32,
-    #[serde(default)]
+    #[serde(default = "og_vrai")]
     pub rotation_camera_active: bool,
     #[serde(default = "og_vrai")]
     pub rotation_camera_clic_droit: bool,
@@ -140,7 +140,7 @@ impl Default for OptionsGenerales {
         Self {
             zoom_molette_actif: true,
             zoom_molette_sensibilite: 1.0,
-            rotation_camera_active: false,
+            rotation_camera_active: true,
             rotation_camera_clic_droit: true,
             rotation_camera_sensibilite: 1.0,
             rotation_camera_inversee: false,
@@ -247,6 +247,9 @@ struct App {
     rotation_camera_clic_droit: bool,
     rotation_camera_sensibilite: f32,
     rotation_camera_inversee: bool,
+    // Glissement en cours des curseurs de sensibilité (Options > Général > Jeu).
+    options_slider_zoom_actif: bool,
+    options_slider_rotation_actif: bool,
     // Index du sort survolé dans la barre de sorts (infobulle).
     sort_survole: Option<usize>,
     // Index du sort survolé dans le panneau Sorts (infobulle).
@@ -1135,6 +1138,8 @@ fn main() {
         rotation_camera_clic_droit: options_gen.rotation_camera_clic_droit,
         rotation_camera_sensibilite: options_gen.rotation_camera_sensibilite,
         rotation_camera_inversee: options_gen.rotation_camera_inversee,
+        options_slider_zoom_actif: false,
+        options_slider_rotation_actif: false,
         dernier_clic_titre: None,
         sort_survole: None,
         sort_survole_panneau: None,
