@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.2] - 2026-12-31
+
+### Fixed
+
+- Redimensionnement de la fenêtre : la deuxième barre de sorts est désormais repositionnée comme les autres modules (ancrage à droite du module Vie, alignement des bas), au lieu de rester à son ancienne position.
+
 ## [0.20.1] - 2026-12-31
 
 ### Changed

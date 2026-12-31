@@ -877,6 +877,11 @@ impl ModulesHud {
             .expect("module inconnu dans ModulesHud::get")
     }
 
+    /// Indique si un module optionnel (ajouté dynamiquement) est présent.
+    pub fn contient_module(&self, module: Module) -> bool {
+        self.modules.iter().any(|m| m.module == module)
+    }
+
     pub fn get_mut(&mut self, module: Module) -> &mut ModuleHud {
         self.modules
             .iter_mut()

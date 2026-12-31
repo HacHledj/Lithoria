@@ -18,12 +18,19 @@ impl App {
         let sh = size.height as f32;
         let mut vie_pos = (0.0_f32, 0.0_f32);
         let mut vie_taille = (100.0_f32, 100.0_f32);
-        for module in Module::TOUS
+        // La deuxième barre de sorts est un module optionnel (ajouté
+        // dynamiquement) : on l'inclut au redimensionnement pour qu'elle soit
+        // repositionnée comme les autres modules.
+        let mut modules_a_traiter: Vec<Module> = Module::TOUS
             .iter()
             .chain(Module::PANNEAUX.iter())
             .chain(Module::COMBAT.iter())
-        {
-            let module = *module;
+            .copied()
+            .collect();
+        if self.modules.contient_module(Module::BarreSortsObjets2) {
+            modules_a_traiter.push(Module::BarreSortsObjets2);
+        }
+        for module in modules_a_traiter {
             let etat = self.modules.get_mut(module);
             if !etat.visible {
                 if !etat.deplace {
