@@ -880,9 +880,9 @@ fn main() {
     let mut options_raccourcis: [String; 12] = Default::default();
     let mut options_raccourcis2: [String; 12] = Default::default();
     let mut options_raccourcis3: [String; 12] = Default::default();
-    let options_raccourcis4: [String; 12] = Default::default();
-    let options_raccourcis5: [String; 12] = Default::default();
-    let options_raccourcis6: [String; 12] = Default::default();
+    let mut options_raccourcis4: [String; 12] = Default::default();
+    let mut options_raccourcis5: [String; 12] = Default::default();
+    let mut options_raccourcis6: [String; 12] = Default::default();
     let mut options_raccourci_corps_a_corps: String = "²".to_string();
     let mut options_raccourci_fin_de_tour: String = "Espace".to_string();
     let mut options_raccourci_fiche_carac: String = "C".to_string();
@@ -892,101 +892,21 @@ fn main() {
     if let Ok(contenu) = std::fs::read_to_string("raccourcis.json")
         && let Ok(vals) = serde_json::from_str::<Vec<String>>(&contenu)
     {
-        if vals.len() >= 40 {
-            // Nouveau format : 12 + 12 + 12 + 4.
-            for (i, v) in vals.iter().enumerate().take(12) {
-                options_raccourcis[i] = v.clone();
-            }
-            for (i, v) in vals.iter().enumerate().skip(12).take(12) {
-                options_raccourcis2[i - 12] = v.clone();
-            }
-            for (i, v) in vals.iter().enumerate().skip(24).take(12) {
-                options_raccourcis3[i - 24] = v.clone();
-            }
-            if let Some(v) = vals.get(36)
-                && !v.trim().is_empty()
-            {
-                options_raccourci_corps_a_corps = v.clone();
-            }
-            if let Some(v) = vals.get(37)
-                && !v.trim().is_empty()
-            {
-                options_raccourci_fin_de_tour = v.clone();
-            }
-            if let Some(v) = vals.get(38)
-                && !v.trim().is_empty()
-            {
-                options_raccourci_fiche_carac = v.clone();
-            }
-            if let Some(v) = vals.get(39)
-                && !v.trim().is_empty()
-            {
-                options_raccourci_ouvrir_inventaire = v.clone();
-            }
-            if let Some(v) = vals.get(40)
-                && !v.trim().is_empty()
-            {
-                options_raccourci_zoom_avant = v.clone();
-            }
-            if let Some(v) = vals.get(41)
-                && !v.trim().is_empty()
-            {
-                options_raccourci_zoom_arriere = v.clone();
-            }
-        } else if vals.len() >= 28 {
-            // Format 12 + 12 + 4.
-            for (i, v) in vals.iter().enumerate().take(12) {
-                options_raccourcis[i] = v.clone();
-            }
-            for (i, v) in vals.iter().enumerate().skip(12).take(12) {
-                options_raccourcis2[i - 12] = v.clone();
-            }
-            if let Some(v) = vals.get(24)
-                && !v.trim().is_empty()
-            {
-                options_raccourci_corps_a_corps = v.clone();
-            }
-            if let Some(v) = vals.get(25)
-                && !v.trim().is_empty()
-            {
-                options_raccourci_fin_de_tour = v.clone();
-            }
-            if let Some(v) = vals.get(26)
-                && !v.trim().is_empty()
-            {
-                options_raccourci_fiche_carac = v.clone();
-            }
-            if let Some(v) = vals.get(27)
-                && !v.trim().is_empty()
-            {
-                options_raccourci_ouvrir_inventaire = v.clone();
-            }
-        } else {
-            // Ancien format : 12 + 4.
-            for (i, v) in vals.iter().enumerate().take(12) {
-                options_raccourcis[i] = v.clone();
-            }
-            if let Some(v) = vals.get(12)
-                && !v.trim().is_empty()
-            {
-                options_raccourci_corps_a_corps = v.clone();
-            }
-            if let Some(v) = vals.get(13)
-                && !v.trim().is_empty()
-            {
-                options_raccourci_fin_de_tour = v.clone();
-            }
-            if let Some(v) = vals.get(14)
-                && !v.trim().is_empty()
-            {
-                options_raccourci_fiche_carac = v.clone();
-            }
-            if let Some(v) = vals.get(15)
-                && !v.trim().is_empty()
-            {
-                options_raccourci_ouvrir_inventaire = v.clone();
-            }
-        }
+        raccourcis::appliquer_raccourcis(
+            &vals,
+            &mut options_raccourcis,
+            &mut options_raccourcis2,
+            &mut options_raccourcis3,
+            &mut options_raccourcis4,
+            &mut options_raccourcis5,
+            &mut options_raccourcis6,
+            &mut options_raccourci_corps_a_corps,
+            &mut options_raccourci_fin_de_tour,
+            &mut options_raccourci_fiche_carac,
+            &mut options_raccourci_ouvrir_inventaire,
+            &mut options_raccourci_zoom_avant,
+            &mut options_raccourci_zoom_arriere,
+        );
     }
     // Valeurs par défaut pour les slots 1 à 9.
     for (i, opt) in options_raccourcis.iter_mut().enumerate().take(9) {
@@ -1031,25 +951,22 @@ fn main() {
     let mut barre_sorts: [Option<String>; 12] = [const { None }; 12];
     let mut barre_sorts2: [Option<String>; 12] = [const { None }; 12];
     let mut barre_sorts3: [Option<String>; 12] = [const { None }; 12];
-    let barre_sorts4: [Option<String>; 12] = [const { None }; 12];
-    let barre_sorts5: [Option<String>; 12] = [const { None }; 12];
-    let barre_sorts6: [Option<String>; 12] = [const { None }; 12];
+    let mut barre_sorts4: [Option<String>; 12] = [const { None }; 12];
+    let mut barre_sorts5: [Option<String>; 12] = [const { None }; 12];
+    let mut barre_sorts6: [Option<String>; 12] = [const { None }; 12];
     let mut barre_sorts_charge = false;
     if let Ok(contenu) = std::fs::read_to_string("barre_sorts.json")
         && let Ok(vals) = serde_json::from_str::<Vec<Option<String>>>(&contenu)
     {
-        if vals.len() >= 36 {
-            barre_sorts.clone_from_slice(&vals[..12usize]);
-            barre_sorts2.clone_from_slice(&vals[12..(12usize + 12)]);
-            barre_sorts3.clone_from_slice(&vals[24..(12usize + 24)]);
-        } else if vals.len() >= 24 {
-            barre_sorts.clone_from_slice(&vals[..12usize]);
-            barre_sorts2.clone_from_slice(&vals[12..(12usize + 12)]);
-        } else {
-            for (i, v) in vals.into_iter().enumerate().take(12) {
-                barre_sorts[i] = v;
-            }
-        }
+        raccourcis::appliquer_barre_sorts(
+            &vals,
+            &mut barre_sorts,
+            &mut barre_sorts2,
+            &mut barre_sorts3,
+            &mut barre_sorts4,
+            &mut barre_sorts5,
+            &mut barre_sorts6,
+        );
         barre_sorts_charge = true;
     }
     if !barre_sorts_charge {

@@ -75,18 +75,20 @@ impl App {
 
     /// Sauvegarde les raccourcis de la barre rapide.
     pub fn sauvegarder_raccourcis(&self) {
-        let mut vals: Vec<String> = self.options_raccourcis.to_vec();
-        vals.extend(self.options_raccourcis2.to_vec());
-        vals.extend(self.options_raccourcis3.to_vec());
-        vals.extend(self.options_raccourcis4.to_vec());
-        vals.extend(self.options_raccourcis5.to_vec());
-        vals.extend(self.options_raccourcis6.to_vec());
-        vals.push(self.options_raccourci_corps_a_corps.clone());
-        vals.push(self.options_raccourci_fin_de_tour.clone());
-        vals.push(self.options_raccourci_fiche_carac.clone());
-        vals.push(self.options_raccourci_ouvrir_inventaire.clone());
-        vals.push(self.options_raccourci_zoom_avant.clone());
-        vals.push(self.options_raccourci_zoom_arriere.clone());
+        let vals = collecter_raccourcis(
+            &self.options_raccourcis,
+            &self.options_raccourcis2,
+            &self.options_raccourcis3,
+            &self.options_raccourcis4,
+            &self.options_raccourcis5,
+            &self.options_raccourcis6,
+            &self.options_raccourci_corps_a_corps,
+            &self.options_raccourci_fin_de_tour,
+            &self.options_raccourci_fiche_carac,
+            &self.options_raccourci_ouvrir_inventaire,
+            &self.options_raccourci_zoom_avant,
+            &self.options_raccourci_zoom_arriere,
+        );
         if let Ok(contenu) = serde_json::to_string_pretty(&vals) {
             let _ = std::fs::write("raccourcis.json", contenu);
         }
@@ -206,14 +208,289 @@ impl App {
 
     /// Sauvegarde les emplacements de la barre de sorts.
     pub fn sauvegarder_barre_sorts(&self) {
-        let mut vals: Vec<Option<String>> = self.barre_sorts.to_vec();
-        vals.extend(self.barre_sorts2.to_vec());
-        vals.extend(self.barre_sorts3.to_vec());
-        vals.extend(self.barre_sorts4.to_vec());
-        vals.extend(self.barre_sorts5.to_vec());
-        vals.extend(self.barre_sorts6.to_vec());
+        let vals = collecter_barre_sorts(
+            &self.barre_sorts,
+            &self.barre_sorts2,
+            &self.barre_sorts3,
+            &self.barre_sorts4,
+            &self.barre_sorts5,
+            &self.barre_sorts6,
+        );
         if let Ok(contenu) = serde_json::to_string_pretty(&vals) {
             let _ = std::fs::write("barre_sorts.json", contenu);
         }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn collecter_raccourcis(
+    options_raccourcis: &[String; 12],
+    options_raccourcis2: &[String; 12],
+    options_raccourcis3: &[String; 12],
+    options_raccourcis4: &[String; 12],
+    options_raccourcis5: &[String; 12],
+    options_raccourcis6: &[String; 12],
+    corps_a_corps: &str,
+    fin_de_tour: &str,
+    fiche_carac: &str,
+    ouvrir_inventaire: &str,
+    zoom_avant: &str,
+    zoom_arriere: &str,
+) -> Vec<String> {
+    let mut vals: Vec<String> = Vec::with_capacity(78);
+    vals.extend_from_slice(options_raccourcis);
+    vals.extend_from_slice(options_raccourcis2);
+    vals.extend_from_slice(options_raccourcis3);
+    vals.extend_from_slice(options_raccourcis4);
+    vals.extend_from_slice(options_raccourcis5);
+    vals.extend_from_slice(options_raccourcis6);
+    vals.push(corps_a_corps.to_string());
+    vals.push(fin_de_tour.to_string());
+    vals.push(fiche_carac.to_string());
+    vals.push(ouvrir_inventaire.to_string());
+    vals.push(zoom_avant.to_string());
+    vals.push(zoom_arriere.to_string());
+    vals
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn appliquer_raccourcis(
+    vals: &[String],
+    options_raccourcis: &mut [String; 12],
+    options_raccourcis2: &mut [String; 12],
+    options_raccourcis3: &mut [String; 12],
+    options_raccourcis4: &mut [String; 12],
+    options_raccourcis5: &mut [String; 12],
+    options_raccourcis6: &mut [String; 12],
+    corps_a_corps: &mut String,
+    fin_de_tour: &mut String,
+    fiche_carac: &mut String,
+    ouvrir_inventaire: &mut String,
+    zoom_avant: &mut String,
+    zoom_arriere: &mut String,
+) {
+    if vals.len() >= 72 + 6 {
+        options_raccourcis.clone_from_slice(&vals[0..12]);
+        options_raccourcis2.clone_from_slice(&vals[12..24]);
+        options_raccourcis3.clone_from_slice(&vals[24..36]);
+        options_raccourcis4.clone_from_slice(&vals[36..48]);
+        options_raccourcis5.clone_from_slice(&vals[48..60]);
+        options_raccourcis6.clone_from_slice(&vals[60..72]);
+        if !vals[72].trim().is_empty() {
+            *corps_a_corps = vals[72].clone();
+        }
+        if !vals[73].trim().is_empty() {
+            *fin_de_tour = vals[73].clone();
+        }
+        if !vals[74].trim().is_empty() {
+            *fiche_carac = vals[74].clone();
+        }
+        if !vals[75].trim().is_empty() {
+            *ouvrir_inventaire = vals[75].clone();
+        }
+        if !vals[76].trim().is_empty() {
+            *zoom_avant = vals[76].clone();
+        }
+        if !vals[77].trim().is_empty() {
+            *zoom_arriere = vals[77].clone();
+        }
+    } else if vals.len() >= 36 + 6 {
+        options_raccourcis.clone_from_slice(&vals[0..12]);
+        options_raccourcis2.clone_from_slice(&vals[12..24]);
+        options_raccourcis3.clone_from_slice(&vals[24..36]);
+        if !vals[36].trim().is_empty() {
+            *corps_a_corps = vals[36].clone();
+        }
+        if !vals[37].trim().is_empty() {
+            *fin_de_tour = vals[37].clone();
+        }
+        if !vals[38].trim().is_empty() {
+            *fiche_carac = vals[38].clone();
+        }
+        if !vals[39].trim().is_empty() {
+            *ouvrir_inventaire = vals[39].clone();
+        }
+        if vals.len() >= 41 && !vals[40].trim().is_empty() {
+            *zoom_avant = vals[40].clone();
+        }
+        if vals.len() >= 42 && !vals[41].trim().is_empty() {
+            *zoom_arriere = vals[41].clone();
+        }
+    } else if vals.len() >= 24 + 4 {
+        options_raccourcis.clone_from_slice(&vals[0..12]);
+        options_raccourcis2.clone_from_slice(&vals[12..24]);
+        if !vals[24].trim().is_empty() {
+            *corps_a_corps = vals[24].clone();
+        }
+        if !vals[25].trim().is_empty() {
+            *fin_de_tour = vals[25].clone();
+        }
+        if !vals[26].trim().is_empty() {
+            *fiche_carac = vals[26].clone();
+        }
+        if !vals[27].trim().is_empty() {
+            *ouvrir_inventaire = vals[27].clone();
+        }
+    } else {
+        for (i, v) in vals.iter().enumerate().take(12) {
+            options_raccourcis[i] = v.clone();
+        }
+        if let Some(v) = vals.get(12)
+            && !v.trim().is_empty()
+        {
+            *corps_a_corps = v.clone();
+        }
+        if let Some(v) = vals.get(13)
+            && !v.trim().is_empty()
+        {
+            *fin_de_tour = v.clone();
+        }
+        if let Some(v) = vals.get(14)
+            && !v.trim().is_empty()
+        {
+            *fiche_carac = v.clone();
+        }
+        if let Some(v) = vals.get(15)
+            && !v.trim().is_empty()
+        {
+            *ouvrir_inventaire = v.clone();
+        }
+    }
+}
+
+pub fn collecter_barre_sorts(
+    barre_sorts: &[Option<String>; 12],
+    barre_sorts2: &[Option<String>; 12],
+    barre_sorts3: &[Option<String>; 12],
+    barre_sorts4: &[Option<String>; 12],
+    barre_sorts5: &[Option<String>; 12],
+    barre_sorts6: &[Option<String>; 12],
+) -> Vec<Option<String>> {
+    let mut vals: Vec<Option<String>> = Vec::with_capacity(72);
+    vals.extend_from_slice(barre_sorts);
+    vals.extend_from_slice(barre_sorts2);
+    vals.extend_from_slice(barre_sorts3);
+    vals.extend_from_slice(barre_sorts4);
+    vals.extend_from_slice(barre_sorts5);
+    vals.extend_from_slice(barre_sorts6);
+    vals
+}
+
+pub fn appliquer_barre_sorts(
+    vals: &[Option<String>],
+    barre_sorts: &mut [Option<String>; 12],
+    barre_sorts2: &mut [Option<String>; 12],
+    barre_sorts3: &mut [Option<String>; 12],
+    barre_sorts4: &mut [Option<String>; 12],
+    barre_sorts5: &mut [Option<String>; 12],
+    barre_sorts6: &mut [Option<String>; 12],
+) {
+    if vals.len() >= 72 {
+        barre_sorts.clone_from_slice(&vals[0..12]);
+        barre_sorts2.clone_from_slice(&vals[12..24]);
+        barre_sorts3.clone_from_slice(&vals[24..36]);
+        barre_sorts4.clone_from_slice(&vals[36..48]);
+        barre_sorts5.clone_from_slice(&vals[48..60]);
+        barre_sorts6.clone_from_slice(&vals[60..72]);
+    } else if vals.len() >= 36 {
+        barre_sorts.clone_from_slice(&vals[0..12]);
+        barre_sorts2.clone_from_slice(&vals[12..24]);
+        barre_sorts3.clone_from_slice(&vals[24..36]);
+    } else if vals.len() >= 24 {
+        barre_sorts.clone_from_slice(&vals[0..12]);
+        barre_sorts2.clone_from_slice(&vals[12..24]);
+    } else {
+        for (i, v) in vals.iter().enumerate().take(12) {
+            barre_sorts[i] = v.clone();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round_trip_raccourcis() {
+        let mut barres: [[String; 12]; 6] = Default::default();
+        for (b, row) in barres.iter_mut().enumerate() {
+            for (i, slot) in row.iter_mut().enumerate() {
+                *slot = format!("b{}-{}", b, i);
+            }
+        }
+        let corps = "CORPS".to_string();
+        let fin = "FIN".to_string();
+        let fiche = "FICHE".to_string();
+        let inv = "INV".to_string();
+        let za = "ZA".to_string();
+        let zb = "ZB".to_string();
+
+        let vals = collecter_raccourcis(
+            &barres[0], &barres[1], &barres[2], &barres[3], &barres[4], &barres[5], &corps, &fin,
+            &fiche, &inv, &za, &zb,
+        );
+        assert_eq!(vals.len(), 78);
+
+        let mut o0: [String; 12] = Default::default();
+        let mut o1: [String; 12] = Default::default();
+        let mut o2: [String; 12] = Default::default();
+        let mut o3: [String; 12] = Default::default();
+        let mut o4: [String; 12] = Default::default();
+        let mut o5: [String; 12] = Default::default();
+        let mut c = String::new();
+        let mut f = String::new();
+        let mut fc = String::new();
+        let mut oi = String::new();
+        let mut zav = String::new();
+        let mut zar = String::new();
+
+        appliquer_raccourcis(
+            &vals, &mut o0, &mut o1, &mut o2, &mut o3, &mut o4, &mut o5, &mut c, &mut f, &mut fc,
+            &mut oi, &mut zav, &mut zar,
+        );
+
+        assert_eq!(o0, barres[0]);
+        assert_eq!(o1, barres[1]);
+        assert_eq!(o2, barres[2]);
+        assert_eq!(o3, barres[3]);
+        assert_eq!(o4, barres[4]);
+        assert_eq!(o5, barres[5]);
+        assert_eq!(c, corps);
+        assert_eq!(f, fin);
+        assert_eq!(fc, fiche);
+        assert_eq!(oi, inv);
+        assert_eq!(zav, za);
+        assert_eq!(zar, zb);
+    }
+
+    #[test]
+    fn round_trip_barre_sorts() {
+        let mut barres: [[Option<String>; 12]; 6] = Default::default();
+        for (b, row) in barres.iter_mut().enumerate() {
+            for (i, slot) in row.iter_mut().enumerate() {
+                *slot = Some(format!("s{}-{}", b, i));
+            }
+        }
+
+        let vals = collecter_barre_sorts(
+            &barres[0], &barres[1], &barres[2], &barres[3], &barres[4], &barres[5],
+        );
+        assert_eq!(vals.len(), 72);
+
+        let mut o0: [Option<String>; 12] = Default::default();
+        let mut o1: [Option<String>; 12] = Default::default();
+        let mut o2: [Option<String>; 12] = Default::default();
+        let mut o3: [Option<String>; 12] = Default::default();
+        let mut o4: [Option<String>; 12] = Default::default();
+        let mut o5: [Option<String>; 12] = Default::default();
+
+        appliquer_barre_sorts(&vals, &mut o0, &mut o1, &mut o2, &mut o3, &mut o4, &mut o5);
+
+        assert_eq!(o0, barres[0]);
+        assert_eq!(o1, barres[1]);
+        assert_eq!(o2, barres[2]);
+        assert_eq!(o3, barres[3]);
+        assert_eq!(o4, barres[4]);
+        assert_eq!(o5, barres[5]);
     }
 }

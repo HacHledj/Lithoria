@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.4] - 2026-12-31
+
+### Fixed
+
+- `raccourcis.json` : le fichier écrit (6 barres + 6 raccourcis spéciaux, 78 valeurs) est désormais relu avec le même format ; les raccourcis personnalisés des barres 4 à 6 sont conservés et ne sont plus écrasés par les valeurs par défaut, et les raccourcis spéciaux ne sont plus confondus avec les emplacements de la barre 4.
+- `barre_sorts.json` : les 6 barres (72 emplacements) sont désormais toutes rechargées au démarrage, y compris les 3 lignes de la deuxième barre de sorts, qui n'étaient jamais restaurées.
+
+### Changed
+
+- Ajout de tests de round-trip pour la sérialisation/désérialisation de `raccourcis.json` et `barre_sorts.json`.
+
 ## [0.18.3] - 2026-12-30
 
 ### Fixed
