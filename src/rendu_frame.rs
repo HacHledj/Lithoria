@@ -786,20 +786,41 @@ impl App {
                             self.options_cat_raccourcis[idx]
                         };
                         if ouvert && self.options_onglet == 0 && *c == "Jeu" {
-                            cy += 7.0 * 28.0 + 6.0;
+                            for _ in 0..7usize {
+                                cy += 28.0;
+                            }
                         }
                         if ouvert && self.options_onglet == 1 && *c == "Menus" {
-                            cy += 2.0 * 28.0 + 6.0;
+                            for _ in 0..2usize {
+                                cy += 28.0;
+                            }
+                            cy += 6.0;
                         }
                         if ouvert && self.options_onglet == 1 && *c == "Combat" {
-                            cy += 2.0 * 28.0 + 6.0;
+                            for _ in 0..2usize {
+                                cy += 28.0;
+                            }
+                            cy += 6.0;
                         }
                         if ouvert && self.options_onglet == 1 && *c == "Barre de raccourcis rapide"
                         {
-                            cy += 72.0 * 28.0 + 6.0;
+                            for ligne in 0..6usize {
+                                for _ in 0..12usize {
+                                    cy += 28.0;
+                                }
+                                // Ligne vide de séparation après les lignes 3, 4, 5 et 6,
+                                // comme dans le passage de dessin.
+                                if ligne >= 2 {
+                                    cy += 28.0;
+                                }
+                            }
+                            cy += 6.0;
                         }
                         if ouvert && self.options_onglet == 1 && *c == "Options" {
-                            cy += 2.0 * 28.0 + 6.0;
+                            for _ in 0..2usize {
+                                cy += 28.0;
+                            }
+                            cy += 6.0;
                         }
                     }
                     cy

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.1] - 2026-12-31
+
+### Fixed
+
+- Options > Raccourcis : la hauteur totale du contenu inclut désormais les lignes vides de séparation réellement dessinées dans la catégorie « Barre de raccourcis rapide » (4 séparateurs) et l'espacement de la catégorie « Jeu » est corrigé ; le défilement permet d'atteindre la dernière ligne (Emplacement 6.12) sans rognage. Le calcul se fait à partir des lignes/catégories réellement rendues, sans constante magique.
+- `SimState` : vérification du drapeau `combat_retourne` (remis à zéro dans `mettre_a_jour_fin_combat()` et `retour_spawn_apres_mort()`, pas de double déclenchement) ; `Moteur3D` et `dessiner_modele_dev_anime` ne dépendent pas de `SimState`.
+
 ## [0.26.0] - 2026-12-31
 
 ### Changed

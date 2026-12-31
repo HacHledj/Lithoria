@@ -1230,6 +1230,7 @@ impl App {
                             }
                             cy += 28.0;
                         }
+                        cy += 28.0;
                         // Ligne 5 : emplacements 5.1 à 5.12.
                         for i in 0..12usize {
                             let fx = px + 200.0;
@@ -1262,6 +1263,7 @@ impl App {
                             }
                             cy += 28.0;
                         }
+                        cy += 28.0;
                         // Ligne 6 : emplacements 6.1 à 6.12.
                         for i in 0..12usize {
                             let fx = px + 200.0;
@@ -1294,6 +1296,7 @@ impl App {
                             }
                             cy += 28.0;
                         }
+                        cy += 28.0;
                         cy += 6.0;
                     }
                 }
