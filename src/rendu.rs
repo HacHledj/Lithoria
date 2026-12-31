@@ -797,7 +797,8 @@ impl App {
 
     /// Sorts de la classe (onglet classe) présents dans le panneau Sorts.
     pub fn sorts_panneau_classe(&self) -> Vec<String> {
-        self.heros
+        self.sim
+            .heros
             .sorts
             .iter()
             .filter(|n| !mon_jeu_dragon::donnees::est_sort_commun(n))
@@ -807,7 +808,8 @@ impl App {
 
     /// Sorts communs (onglet communs).
     pub fn sorts_panneau_communs(&self) -> Vec<String> {
-        self.heros
+        self.sim
+            .heros
             .sorts
             .iter()
             .filter(|n| mon_jeu_dragon::donnees::est_sort_commun(n))

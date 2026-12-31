@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-31
+
+### Changed
+
+- Extraction headless de `SimState` dans `lib.rs` (module `sim`), déplaçant `partie`, `heros`, `carte`, `pos_joueur`, `monstre_pos`, `mode` et le chat, avec `SimState::tick(dt)` et `SimState::mettre_a_jour_fin_combat()` ; les champs sont désormais accessibles via `App.sim`.
+- `Mode`, `CanalChat`, `MessageChat` et `CANAUX_CHAT` sont désormais définis dans la bibliothèque (`sim`) et réexportés.
+
 ## [0.25.0] - 2026-12-31
 
 ### Changed

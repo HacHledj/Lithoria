@@ -24,7 +24,10 @@ pub mod pathfinding;
 pub mod personnage;
 pub mod reseau;
 pub mod serveur;
+pub mod sim;
 pub mod sort;
+
+pub use sim::*;
 
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,

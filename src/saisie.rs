@@ -101,8 +101,8 @@ impl App {
         }
         self.zoomer_camera(dy);
         if let Some(m) = self.moteur.as_mut() {
-            let px = self.hero_visuel.0;
-            let pz = (self.carte.hauteur as f32 - 1.0) - self.hero_visuel.1;
+            let px = self.sim.hero_visuel.0;
+            let pz = (self.sim.carte.hauteur as f32 - 1.0) - self.sim.hero_visuel.1;
             m.camera.target = Vec3::new(px, 0.0, pz);
             let d = 8.0 * self.zoom_camera;
             m.camera.position = Vec3::new(px, d, pz + d);
@@ -204,33 +204,35 @@ impl App {
                     self.mettre_a_jour_titre();
                 } else {
                     // Pas de déplacement : clic simple. Sélection de sort en combat si barre.
-                    if self.mode == Mode::Combat
-                        && !self.partie.combat_termine
-                        && self.partie.placement_termine
+                    if self.sim.mode == Mode::Combat
+                        && !self.sim.partie.combat_termine
+                        && self.sim.partie.placement_termine
                         && let DragSource::Barre(i) = d.source
                     {
                         let nom_opt = self.barre_slot(i / 12, i % 12);
                         if let Some(nom) = nom_opt {
                             let lancable = self
+                                .sim
                                 .partie
                                 .sorts
                                 .iter()
                                 .find(|x| x.nom == nom)
-                                .map(|so| self.partie.sort_lancable(so))
+                                .map(|so| self.sim.partie.sort_lancable(so))
                                 .unwrap_or(false);
                             if lancable {
-                                if self.sort_selectionne && self.partie.sort.nom == nom {
+                                if self.sort_selectionne && self.sim.partie.sort.nom == nom {
                                     self.sort_selectionne = false;
                                 } else {
                                     if let Some(sort) =
-                                        self.partie.sorts.iter().find(|x| x.nom == nom)
+                                        self.sim.partie.sorts.iter().find(|x| x.nom == nom)
                                     {
-                                        self.partie.sort = sort.clone();
-                                        self.partie.carac_lanceur = self
+                                        self.sim.partie.sort = sort.clone();
+                                        self.sim.partie.carac_lanceur = self
+                                            .sim
                                             .heros
                                             .stats()
                                             .caracteristiques
-                                            .get(self.partie.sort.caracteristique);
+                                            .get(self.sim.partie.sort.caracteristique);
                                     }
                                     self.sort_selectionne = true;
                                 }
@@ -446,7 +448,7 @@ impl App {
             let cols = 5usize;
             let mx = self.mouse_pos.0;
             let my = self.mouse_pos.1;
-            for (i, _o) in self.heros.inventaire.iter().enumerate() {
+            for (i, _o) in self.sim.heros.inventaire.iter().enumerate() {
                 let cx = x0 + 360.0 + (i % cols) as f32 * (cell + gap);
                 let cy = y0 + 70.0 + (i / cols) as f32 * (cell + gap);
                 if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
@@ -458,7 +460,7 @@ impl App {
                     && mx <= sx + 45.0
                     && my >= sy
                     && my <= sy + 45.0
-                    && self.heros.equipement.lire(empl).is_some()
+                    && self.sim.heros.equipement.lire(empl).is_some()
                 {
                     self.equipement_survole = Some(empl);
                 }
@@ -542,7 +544,7 @@ impl App {
         }
         let (mx, my) = self.mouse_pos;
         if matches!(button, winit::event::MouseButton::Left) {
-            self.chat_saisie_active = false;
+            self.sim.chat_saisie_active = false;
             self.champ_carac = None;
             self.texte_champ.clear();
             self.champ_nouveau = false;
@@ -566,17 +568,18 @@ impl App {
                 || self.options_ouvert
                 || self.menu_principal_ouvert;
             if !sur_panneau
-                && self.mode == Mode::Combat
-                && !self.partie.combat_termine
-                && self.partie.placement_termine
-                && self.partie.etat.est_tour_joueur()
-                && self.partie.sort_lancable(&self.partie.sort)
+                && self.sim.mode == Mode::Combat
+                && !self.sim.partie.combat_termine
+                && self.sim.partie.placement_termine
+                && self.sim.partie.etat.est_tour_joueur()
+                && self.sim.partie.sort_lancable(&self.sim.partie.sort)
                 && let Some(m) = self.moteur.as_ref()
                 && let Some(pos_brut) = Self::case_sous_souris(m, mx, my)
             {
-                let pos = Position::nouveau(pos_brut.x, self.carte.hauteur as i32 - 1 - pos_brut.y);
-                if self.carte.est_dans(&pos) {
-                    let valides = self.partie.cases_de_sort(&self.carte);
+                let pos =
+                    Position::nouveau(pos_brut.x, self.sim.carte.hauteur as i32 - 1 - pos_brut.y);
+                if self.sim.carte.est_dans(&pos) {
+                    let valides = self.sim.partie.cases_de_sort(&self.sim.carte);
                     case_valide = valides.contains(&pos);
                 }
             }
@@ -644,10 +647,10 @@ impl App {
                                 self.options_ouvert = true;
                                 self.options_onglet = 0;
                                 self.menu_principal_ouvert = false;
-                                self.chat_saisie_active = false;
+                                self.sim.chat_saisie_active = false;
                             }
                             _ => {
-                                self.message_jeu = format!("{} : bientôt disponible", label);
+                                self.sim.message_jeu = format!("{} : bientôt disponible", label);
                                 self.menu_principal_ouvert = false;
                             }
                         }
@@ -662,7 +665,7 @@ impl App {
                 let by = 5.0f32;
                 if mx >= bx && mx <= bx + btn_w && my >= by && my <= by + btn_h {
                     self.menu_principal_ouvert = true;
-                    self.chat_saisie_active = false;
+                    self.sim.chat_saisie_active = false;
                     return true;
                 }
             }
@@ -680,7 +683,7 @@ impl App {
             // Valide le champ de raccourci actif avant tout autre traitement (désélection).
             self.valider_raccourci_actif();
             // Un champ de la fiche ou du chat ne garde pas le focus.
-            self.chat_saisie_active = false;
+            self.sim.chat_saisie_active = false;
             self.champ_carac = None;
             self.texte_champ.clear();
             self.champ_nouveau = false;
@@ -1325,9 +1328,9 @@ impl App {
             let mut bx = cx0 + 8.0;
             for i in 0..nb_canaux {
                 if mx >= bx && mx <= bx + btn_w && my >= by && my <= by + btn_h {
-                    self.chat_canaux_actifs[i] = !self.chat_canaux_actifs[i];
-                    if self.chat_canaux_actifs[i] {
-                        self.chat_notif[i] = 0;
+                    self.sim.chat_canaux_actifs[i] = !self.sim.chat_canaux_actifs[i];
+                    if self.sim.chat_canaux_actifs[i] {
+                        self.sim.chat_notif[i] = 0;
                     }
                     return true;
                 }
@@ -1390,10 +1393,10 @@ impl App {
                 let iw = cw - 16.0;
                 let ih = 24.0;
                 if mx >= ix && mx <= ix + iw && my >= iy && my <= iy + ih {
-                    self.chat_saisie_active = true;
+                    self.sim.chat_saisie_active = true;
                     return true;
                 } else {
-                    self.chat_saisie_active = false;
+                    self.sim.chat_saisie_active = false;
                 }
             }
         }
@@ -1488,7 +1491,7 @@ impl App {
             if matches!(button, winit::event::MouseButton::Left)
                 && self.modules.fermer_sous(mx, my).is_some()
             {
-                self.chat_saisie_active = false;
+                self.sim.chat_saisie_active = false;
                 self.message_panneau.clear();
                 self.mettre_a_jour_titre();
                 self.sauvegarder_preferences();
@@ -1547,7 +1550,7 @@ impl App {
                 return true;
             }
             // Bouton du module « Fin de tour » (Prêt / Fin de tour).
-            if self.mode == Mode::Combat
+            if self.sim.mode == Mode::Combat
                 && matches!(button, winit::event::MouseButton::Left)
                 && self.modules.get(Module::FinDeTour).visible
             {
@@ -1559,16 +1562,19 @@ impl App {
                 let bw = (w - 24.0).max(40.0);
                 let bh = 32.0;
                 if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
-                    if !self.partie.placement_termine {
-                        self.partie.placement_termine = true;
-                        self.partie
+                    if !self.sim.partie.placement_termine {
+                        self.sim.partie.placement_termine = true;
+                        self.sim
+                            .partie
                             .set_message("Prêt ! Le combat commence.".to_string());
-                    } else if !self.partie.combat_termine && self.partie.etat.est_tour_joueur() {
-                        if self.anim_en_cours {
-                            self.fin_tour_demandee = true;
+                    } else if !self.sim.partie.combat_termine
+                        && self.sim.partie.etat.est_tour_joueur()
+                    {
+                        if self.sim.anim_en_cours {
+                            self.sim.fin_tour_demandee = true;
                         } else {
-                            self.partie.terminer_tour_joueur();
-                            self.monstre_attente = 0.0;
+                            self.sim.partie.terminer_tour_joueur();
+                            self.sim.monstre_attente = 0.0;
                         }
                     }
                     self.mettre_a_jour_titre();
@@ -1616,14 +1622,15 @@ impl App {
                 if self.modules.get(Module::FicheHeros).visible {
                     let (fx, fy) = self.modules.get(Module::FicheHeros).position;
                     let spent = [
-                        self.heros.points_repartis.force as i32,
-                        self.heros.points_repartis.agilite as i32,
-                        self.heros.points_repartis.intelligence as i32,
-                        self.heros.points_repartis.chance as i32,
-                        self.heros.points_repartis.vitalite as i32,
-                        self.heros.points_repartis.sagesse as i32,
+                        self.sim.heros.points_repartis.force as i32,
+                        self.sim.heros.points_repartis.agilite as i32,
+                        self.sim.heros.points_repartis.intelligence as i32,
+                        self.sim.heros.points_repartis.chance as i32,
+                        self.sim.heros.points_repartis.vitalite as i32,
+                        self.sim.heros.points_repartis.sagesse as i32,
                     ];
-                    let total_dispo = self.heros.points_carac as i32 + spent.iter().sum::<i32>();
+                    let total_dispo =
+                        self.sim.heros.points_carac as i32 + spent.iter().sum::<i32>();
                     let total_modif: i32 = self.modif_carac.iter().sum();
                     let restants = total_dispo - total_modif;
                     let hb = self.modules.get(Module::FicheHeros).hauteur_barre();
@@ -1667,7 +1674,7 @@ impl App {
                             && my <= by + 28.0
                         {
                             self.champ_carac = Some(i);
-                            self.chat_saisie_active = false;
+                            self.sim.chat_saisie_active = false;
                             self.options_raccourci_actif = None;
                             self.texte_champ = self.modif_carac[i].to_string();
                             self.champ_nouveau = true;
@@ -1714,27 +1721,27 @@ impl App {
                     {
                         // Applique les modifications.
                         let old_spent = [
-                            self.heros.points_repartis.force as i32,
-                            self.heros.points_repartis.agilite as i32,
-                            self.heros.points_repartis.intelligence as i32,
-                            self.heros.points_repartis.chance as i32,
-                            self.heros.points_repartis.vitalite as i32,
-                            self.heros.points_repartis.sagesse as i32,
+                            self.sim.heros.points_repartis.force as i32,
+                            self.sim.heros.points_repartis.agilite as i32,
+                            self.sim.heros.points_repartis.intelligence as i32,
+                            self.sim.heros.points_repartis.chance as i32,
+                            self.sim.heros.points_repartis.vitalite as i32,
+                            self.sim.heros.points_repartis.sagesse as i32,
                         ];
                         let total_dispo =
-                            self.heros.points_carac as i32 + old_spent.iter().sum::<i32>();
+                            self.sim.heros.points_carac as i32 + old_spent.iter().sum::<i32>();
                         let total_modif: i32 = self.modif_carac.iter().sum();
-                        self.heros.points_carac = (total_dispo - total_modif).max(0) as u32;
-                        let pr = &mut self.heros.points_repartis;
+                        self.sim.heros.points_carac = (total_dispo - total_modif).max(0) as u32;
+                        let pr = &mut self.sim.heros.points_repartis;
                         pr.vitalite = self.modif_carac[0].max(0) as u32;
                         pr.force = self.modif_carac[1].max(0) as u32;
                         pr.intelligence = self.modif_carac[2].max(0) as u32;
                         pr.chance = self.modif_carac[3].max(0) as u32;
                         pr.agilite = self.modif_carac[4].max(0) as u32;
                         pr.sagesse = self.modif_carac[5].max(0) as u32;
-                        let _ = self.heros.sauvegarder(CHEMIN_SAUVEGARDE);
+                        let _ = self.sim.heros.sauvegarder(CHEMIN_SAUVEGARDE);
                         self.message_panneau = "Caractéristiques mises à jour.".to_string();
-                        let pr2 = &self.heros.points_repartis;
+                        let pr2 = &self.sim.heros.points_repartis;
                         self.modif_carac = [
                             pr2.vitalite as i32,
                             pr2.force as i32,
@@ -1772,11 +1779,11 @@ impl App {
                             && mx <= sx + slot_size
                             && my >= sy
                             && my <= sy + slot_size
-                            && self.heros.equipement.lire(empl).is_some()
+                            && self.sim.heros.equipement.lire(empl).is_some()
                         {
-                            self.message_panneau = match self.heros.retirer(empl) {
+                            self.message_panneau = match self.sim.heros.retirer(empl) {
                                 Ok(m) => {
-                                    let _ = self.heros.sauvegarder(CHEMIN_SAUVEGARDE);
+                                    let _ = self.sim.heros.sauvegarder(CHEMIN_SAUVEGARDE);
                                     m
                                 }
                                 Err(err) => err,
@@ -1791,15 +1798,15 @@ impl App {
                     let cell = 45.0;
                     let gap = 4.0;
                     let cols = 5usize;
-                    for i in 0..self.heros.inventaire.len() {
+                    for i in 0..self.sim.heros.inventaire.len() {
                         let col = i % cols;
                         let row = i / cols;
                         let cx = grid_x + col as f32 * (cell + gap);
                         let cy = grid_y + row as f32 * (cell + gap);
                         if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
-                            self.message_panneau = match self.heros.equiper(i) {
+                            self.message_panneau = match self.sim.heros.equiper(i) {
                                 Ok(m) => {
-                                    let _ = self.heros.sauvegarder(CHEMIN_SAUVEGARDE);
+                                    let _ = self.sim.heros.sauvegarder(CHEMIN_SAUVEGARDE);
                                     m
                                 }
                                 Err(e) => e,
@@ -1950,9 +1957,9 @@ impl App {
             }
             // Clic sur une case de la barre de sorts : sélectionne/déselectionne le sort.
             if matches!(button, winit::event::MouseButton::Left)
-                && self.mode == Mode::Combat
-                && !self.partie.combat_termine
-                && self.partie.placement_termine
+                && self.sim.mode == Mode::Combat
+                && !self.sim.partie.combat_termine
+                && self.sim.partie.placement_termine
             {
                 let etat_barre = self.modules.get(Module::BarreSortsObjets);
                 if etat_barre.visible {
@@ -1976,23 +1983,27 @@ impl App {
                             if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
                                 // Sort non lançable : grisé et non sélectionnable.
                                 let lancable = self
+                                    .sim
                                     .partie
                                     .sorts
                                     .iter()
                                     .find(|x| x.nom == s)
-                                    .map(|so| self.partie.sort_lancable(so))
+                                    .map(|so| self.sim.partie.sort_lancable(so))
                                     .unwrap_or(false);
                                 if !lancable {
                                     self.mettre_a_jour_titre();
                                     return true;
                                 }
-                                if let Some(sort) = self.partie.sorts.iter().find(|x| x.nom == s) {
-                                    self.partie.sort = sort.clone();
-                                    self.partie.carac_lanceur = self
+                                if let Some(sort) =
+                                    self.sim.partie.sorts.iter().find(|x| x.nom == s)
+                                {
+                                    self.sim.partie.sort = sort.clone();
+                                    self.sim.partie.carac_lanceur = self
+                                        .sim
                                         .heros
                                         .stats()
                                         .caracteristiques
-                                        .get(self.partie.sort.caracteristique);
+                                        .get(self.sim.partie.sort.caracteristique);
                                 }
                                 self.sort_selectionne = true;
                                 self.mettre_a_jour_titre();
@@ -2022,23 +2033,27 @@ impl App {
                                 y0 + etat_barre2.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
                             if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
                                 let lancable = self
+                                    .sim
                                     .partie
                                     .sorts
                                     .iter()
                                     .find(|x| x.nom == s)
-                                    .map(|so| self.partie.sort_lancable(so))
+                                    .map(|so| self.sim.partie.sort_lancable(so))
                                     .unwrap_or(false);
                                 if !lancable {
                                     self.mettre_a_jour_titre();
                                     return true;
                                 }
-                                if let Some(sort) = self.partie.sorts.iter().find(|x| x.nom == s) {
-                                    self.partie.sort = sort.clone();
-                                    self.partie.carac_lanceur = self
+                                if let Some(sort) =
+                                    self.sim.partie.sorts.iter().find(|x| x.nom == s)
+                                {
+                                    self.sim.partie.sort = sort.clone();
+                                    self.sim.partie.carac_lanceur = self
+                                        .sim
                                         .heros
                                         .stats()
                                         .caracteristiques
-                                        .get(self.partie.sort.caracteristique);
+                                        .get(self.sim.partie.sort.caracteristique);
                                 }
                                 self.sort_selectionne = true;
                                 self.mettre_a_jour_titre();
@@ -2059,90 +2074,104 @@ impl App {
                 return true;
             }
             if let Some(pos_brut) = Self::case_sous_souris(m, mx, my) {
-                let pos = Position::nouveau(pos_brut.x, self.carte.hauteur as i32 - 1 - pos_brut.y);
-                if self.carte.est_dans(&pos) {
+                let pos =
+                    Position::nouveau(pos_brut.x, self.sim.carte.hauteur as i32 - 1 - pos_brut.y);
+                if self.sim.carte.est_dans(&pos) {
                     if self.mode_editeur {
                         // handled by keyboard; ignore mouse
-                    } else if self.mode == Mode::Exploration {
+                    } else if self.sim.mode == Mode::Exploration {
                         self.traiter_clic_deplacement(button, pos);
-                    } else if self.mode == Mode::Combat
-                        && !self.partie.combat_termine
-                        && !self.partie.placement_termine
+                    } else if self.sim.mode == Mode::Combat
+                        && !self.sim.partie.combat_termine
+                        && !self.sim.partie.placement_termine
                     {
                         // Phase de placement : repositionnement du héros sans coût.
                         if matches!(button, winit::event::MouseButton::Left) {
-                            if self.partie.placer_heros(&self.carte, &pos) {
-                                self.hero_visuel = (
-                                    self.partie.pos_heros.x as f32,
-                                    self.partie.pos_heros.y as f32,
+                            if self.sim.partie.placer_heros(&self.sim.carte, &pos) {
+                                self.sim.hero_visuel = (
+                                    self.sim.partie.pos_heros.x as f32,
+                                    self.sim.partie.pos_heros.y as f32,
                                 );
-                                self.partie
+                                self.sim
+                                    .partie
                                     .set_message("Position de départ mise à jour.".to_string());
                             } else {
-                                self.partie
+                                self.sim
+                                    .partie
                                     .set_message("Case de placement invalide.".to_string());
                             }
                         }
-                    } else if self.mode == Mode::Combat
-                        && !self.partie.combat_termine
-                        && self.partie.placement_termine
+                    } else if self.sim.mode == Mode::Combat
+                        && !self.sim.partie.combat_termine
+                        && self.sim.partie.placement_termine
                     {
-                        if !self.partie.etat.est_tour_joueur() {
-                            self.partie.set_message("Attends ton tour !".to_string());
+                        if !self.sim.partie.etat.est_tour_joueur() {
+                            self.sim
+                                .partie
+                                .set_message("Attends ton tour !".to_string());
                         } else if matches!(button, winit::event::MouseButton::Left) {
                             // Mode lancement de sort : clic sur une case valide lance le sort.
                             if self.sort_selectionne {
-                                let valides = self.partie.cases_de_sort(&self.carte);
+                                let valides = self.sim.partie.cases_de_sort(&self.sim.carte);
                                 if valides.contains(&pos) {
-                                    if self.anim_en_cours {
-                                        self.anim_en_cours = false;
-                                        self.progression_anim = 0.0;
-                                        self.chemin_anim.clear();
-                                        self.hero_visuel = (
-                                            self.partie.pos_heros.x as f32,
-                                            self.partie.pos_heros.y as f32,
+                                    if self.sim.anim_en_cours {
+                                        self.sim.anim_en_cours = false;
+                                        self.sim.progression_anim = 0.0;
+                                        self.sim.chemin_anim.clear();
+                                        self.sim.hero_visuel = (
+                                            self.sim.partie.pos_heros.x as f32,
+                                            self.sim.partie.pos_heros.y as f32,
                                         );
                                     }
-                                    self.partie.lancer_sort(&self.carte, &pos);
+                                    self.sim.partie.lancer_sort(&self.sim.carte, &pos);
                                     // On garde la sélection pour permettre le spam du sort.
                                 } else {
                                     // Clic sur une case non valide : déselectionne le sort.
                                     self.sort_selectionne = false;
                                 }
                                 self.mettre_a_jour_titre();
-                            } else if !self.carte.est_dans(&pos) {
-                                self.partie
+                            } else if !self.sim.carte.est_dans(&pos) {
+                                self.sim
+                                    .partie
                                     .set_message("Clic hors de la carte !".to_string());
                             } else {
                                 // Si un déplacement est en cours, on mémorise la nouvelle cible :
                                 // le changement de chemin attend l'arrivée à la prochaine case.
-                                if self.anim_en_cours {
-                                    if self.partie.cases_de_deplacement(&self.carte).contains(&pos)
+                                if self.sim.anim_en_cours {
+                                    if self
+                                        .sim
+                                        .partie
+                                        .cases_de_deplacement(&self.sim.carte)
+                                        .contains(&pos)
                                     {
-                                        self.cible_en_attente = Some(pos);
+                                        self.sim.cible_en_attente = Some(pos);
                                     } else {
-                                        self.partie.set_message("Case inaccessible.".to_string());
+                                        self.sim
+                                            .partie
+                                            .set_message("Case inaccessible.".to_string());
                                     }
                                 } else {
                                     let chemin =
-                                        self.partie.demander_deplacement(&self.carte, &pos);
-                                    let path = self.partie.chemin.clone();
+                                        self.sim.partie.demander_deplacement(&self.sim.carte, &pos);
+                                    let path = self.sim.partie.chemin.clone();
                                     if path.len() >= 2 {
-                                        self.chemin_anim = path;
-                                        self.etape_anim = 0;
-                                        self.progression_anim = 0.0;
-                                        self.anim_en_cours = true;
-                                        self.partie.set_message(format!(
+                                        self.sim.chemin_anim = path;
+                                        self.sim.etape_anim = 0;
+                                        self.sim.progression_anim = 0.0;
+                                        self.sim.anim_en_cours = true;
+                                        self.sim.partie.set_message(format!(
                                             "Déplacement vers ({}, {}).",
                                             pos.x, pos.y
                                         ));
-                                    } else if !chemin && pos != self.partie.pos_heros {
-                                        self.partie.set_message("Case inaccessible.".to_string());
+                                    } else if !chemin && pos != self.sim.partie.pos_heros {
+                                        self.sim
+                                            .partie
+                                            .set_message("Case inaccessible.".to_string());
                                     }
                                 }
                             }
                         }
-                    } else if self.mode == Mode::Multijoueur
+                    } else if self.sim.mode == Mode::Multijoueur
                         && let Some(c) = self.client.as_mut()
                         && c.est_mon_tour()
                     {
@@ -2164,30 +2193,30 @@ impl App {
 
     fn traiter_clic_deplacement(&mut self, button: winit::event::MouseButton, pos: Position) {
         if matches!(button, winit::event::MouseButton::Left) {
-            if !self.carte.est_dans(&pos) {
-                self.message_jeu = "Hors de la carte.".to_string();
+            if !self.sim.carte.est_dans(&pos) {
+                self.sim.message_jeu = "Hors de la carte.".to_string();
             } else {
                 // Si un déplacement est en cours, on mémorise la nouvelle cible :
                 // le changement de chemin attend l'arrivée à la prochaine case
                 // pour éviter un retour visuel à la case précédente.
-                if self.anim_en_cours {
-                    self.cible_en_attente = Some(pos);
+                if self.sim.anim_en_cours {
+                    self.sim.cible_en_attente = Some(pos);
                 } else {
                     let chemin = pathfinding_a_star(
-                        &self.carte,
-                        &self.pos_joueur,
+                        &self.sim.carte,
+                        &self.sim.pos_joueur,
                         &pos,
                         &Contexte::Exploration,
                     )
                     .unwrap_or_default();
                     if chemin.is_empty() {
-                        self.message_jeu = "Case inaccessible (mur/eau).".to_string();
+                        self.sim.message_jeu = "Case inaccessible (mur/eau).".to_string();
                     } else if chemin.len() >= 2 {
-                        self.chemin_anim = chemin;
-                        self.etape_anim = 0;
-                        self.progression_anim = 0.0;
-                        self.anim_en_cours = true;
-                        self.message_jeu = format!("Déplacement vers ({}, {}).", pos.x, pos.y);
+                        self.sim.chemin_anim = chemin;
+                        self.sim.etape_anim = 0;
+                        self.sim.progression_anim = 0.0;
+                        self.sim.anim_en_cours = true;
+                        self.sim.message_jeu = format!("Déplacement vers ({}, {}).", pos.x, pos.y);
                     }
                 }
             }
@@ -2201,38 +2230,43 @@ impl App {
     ) -> bool {
         // Raccourci Entrée : focus l'input du chat s'il n'est pas actif.
         if code == KeyCode::Enter
-            && !self.chat_saisie_active
+            && !self.sim.chat_saisie_active
             && !self.options_ouvert
             && !self.menu_principal_ouvert
             && self.modules.get(Module::Chat).visible
         {
-            self.chat_saisie_active = true;
+            self.sim.chat_saisie_active = true;
             self.mettre_a_jour_titre();
             return true;
         }
-        if self.chat_saisie_active
+        if self.sim.chat_saisie_active
             && !self.options_ouvert
             && !self.menu_principal_ouvert
             && self.modules.get(Module::Chat).visible
         {
             if code == KeyCode::Escape {
-                self.chat_saisie_active = false;
+                self.sim.chat_saisie_active = false;
                 self.mettre_a_jour_titre();
                 return true;
             }
             if code == KeyCode::Backspace {
-                self.chat_texte_saisi.pop();
+                self.sim.chat_texte_saisi.pop();
                 self.mettre_a_jour_titre();
                 return true;
             }
             if code == KeyCode::Enter {
-                let texte = self.chat_texte_saisi.trim().to_string();
+                let texte = self.sim.chat_texte_saisi.trim().to_string();
                 if !texte.is_empty() {
                     // Détermine le canal d'envoi : le premier canal actif, sinon Global.
-                    let canal_idx = self.chat_canaux_actifs.iter().position(|&a| a).unwrap_or(0);
+                    let canal_idx = self
+                        .sim
+                        .chat_canaux_actifs
+                        .iter()
+                        .position(|&a| a)
+                        .unwrap_or(0);
                     let canal = CANAUX_CHAT[canal_idx];
                     // En multijoueur, diffuse Global/Map via le réseau.
-                    if self.mode == Mode::Multijoueur
+                    if self.sim.mode == Mode::Multijoueur
                         && (canal == CanalChat::Global || canal == CanalChat::Map)
                     {
                         if let Some(c) = self.client.as_mut() {
@@ -2240,19 +2274,19 @@ impl App {
                         }
                     } else {
                         // Message local.
-                        self.chat_seq_counter += 1;
-                        self.chat_messages.push(MessageChat {
+                        self.sim.chat_seq_counter += 1;
+                        self.sim.chat_messages.push(MessageChat {
                             canal,
-                            expediteur: self.heros.nom.clone(),
+                            expediteur: self.sim.heros.nom.clone(),
                             texte: texte.clone(),
-                            seq: self.chat_seq_counter,
+                            seq: self.sim.chat_seq_counter,
                         });
                         let i = canal_idx;
-                        if !self.chat_canaux_actifs[i] {
-                            self.chat_notif[i] += 1;
+                        if !self.sim.chat_canaux_actifs[i] {
+                            self.sim.chat_notif[i] += 1;
                         }
                     }
-                    self.chat_texte_saisi.clear();
+                    self.sim.chat_texte_saisi.clear();
                 }
                 // Le focus est conservé après l'envoi ; l'envoi est bloqué si le message est vide.
                 self.mettre_a_jour_titre();
@@ -2261,7 +2295,7 @@ impl App {
             if let Some(t) = text {
                 for ch in t.chars() {
                     if !ch.is_control() {
-                        self.chat_texte_saisi.push(ch);
+                        self.sim.chat_texte_saisi.push(ch);
                     }
                 }
                 self.mettre_a_jour_titre();
@@ -2376,13 +2410,13 @@ impl App {
                 self.fermer_panneaux();
                 return true;
             }
-            if self.mode == Mode::Multijoueur {
+            if self.sim.mode == Mode::Multijoueur {
                 if let Some(c) = self.client.as_mut() {
                     c.quitter();
                 }
                 self.client = None;
-                self.mode = Mode::Exploration;
-                self.message_jeu = "Multijoueur quitté.".to_string();
+                self.sim.mode = Mode::Exploration;
+                self.sim.message_jeu = "Multijoueur quitté.".to_string();
                 self.mettre_a_jour_titre();
                 return true;
             }
@@ -2397,7 +2431,7 @@ impl App {
         }
 
         // Panneaux
-        if !self.mode_editeur && self.mode == Mode::Exploration {
+        if !self.mode_editeur && self.sim.mode == Mode::Exploration {
             if self.est_raccourci_cfg(code, text, &self.options_raccourci_fiche_carac) {
                 self.basculer_panneau(Module::FicheHeros);
                 return true;
@@ -2417,7 +2451,7 @@ impl App {
         // Contenu panneaux
         if panneau_ouvert
             && !self.mode_editeur
-            && self.mode == Mode::Exploration
+            && self.sim.mode == Mode::Exploration
             && self.modules.get(Module::FicheHeros).visible
         {
             // Saisie dans le champ de quantite selectionne.
@@ -2457,15 +2491,15 @@ impl App {
                     };
                     if let Ok(v) = self.texte_champ.parse::<i32>() {
                         let spent = [
-                            self.heros.points_repartis.force as i32,
-                            self.heros.points_repartis.agilite as i32,
-                            self.heros.points_repartis.intelligence as i32,
-                            self.heros.points_repartis.chance as i32,
-                            self.heros.points_repartis.vitalite as i32,
-                            self.heros.points_repartis.sagesse as i32,
+                            self.sim.heros.points_repartis.force as i32,
+                            self.sim.heros.points_repartis.agilite as i32,
+                            self.sim.heros.points_repartis.intelligence as i32,
+                            self.sim.heros.points_repartis.chance as i32,
+                            self.sim.heros.points_repartis.vitalite as i32,
+                            self.sim.heros.points_repartis.sagesse as i32,
                         ];
                         let total_dispo =
-                            self.heros.points_carac as i32 + spent.iter().sum::<i32>();
+                            self.sim.heros.points_carac as i32 + spent.iter().sum::<i32>();
                         let total_other: i32 = self
                             .modif_carac
                             .iter()
@@ -2498,8 +2532,8 @@ impl App {
             if self.est_raccourci_cfg(code, text.as_deref(), &self.options_raccourci_zoom_avant) {
                 self.zoomer_camera(-120.0);
                 if let Some(m) = self.moteur.as_mut() {
-                    let px = self.hero_visuel.0;
-                    let pz = (self.carte.hauteur as f32 - 1.0) - self.hero_visuel.1;
+                    let px = self.sim.hero_visuel.0;
+                    let pz = (self.sim.carte.hauteur as f32 - 1.0) - self.sim.hero_visuel.1;
                     m.camera.target = Vec3::new(px, 0.0, pz);
                     let d = 8.0 * self.zoom_camera;
                     m.camera.position = Vec3::new(px, d, pz + d);
@@ -2510,8 +2544,8 @@ impl App {
             if self.est_raccourci_cfg(code, text.as_deref(), &self.options_raccourci_zoom_arriere) {
                 self.zoomer_camera(120.0);
                 if let Some(m) = self.moteur.as_mut() {
-                    let px = self.hero_visuel.0;
-                    let pz = (self.carte.hauteur as f32 - 1.0) - self.hero_visuel.1;
+                    let px = self.sim.hero_visuel.0;
+                    let pz = (self.sim.carte.hauteur as f32 - 1.0) - self.sim.hero_visuel.1;
                     m.camera.target = Vec3::new(px, 0.0, pz);
                     let d = 8.0 * self.zoom_camera;
                     m.camera.position = Vec3::new(px, d, pz + d);
@@ -2523,24 +2557,25 @@ impl App {
         let panneau_ouvert = self.panneau_ouvert();
         // Raccourci « Fin de tour » : pendant la phase de placement, valide
         // le placement (bouton « Prêt ») ; sinon passe le tour.
-        if self.mode == Mode::Combat
-            && !self.partie.combat_termine
+        if self.sim.mode == Mode::Combat
+            && !self.sim.partie.combat_termine
             && self.est_raccourci_fin_de_tour(code, text.as_deref())
         {
-            if !self.partie.placement_termine {
-                self.partie.placement_termine = true;
-                self.partie
+            if !self.sim.partie.placement_termine {
+                self.sim.partie.placement_termine = true;
+                self.sim
+                    .partie
                     .set_message("Prêt ! Le combat commence.".to_string());
                 self.mettre_a_jour_titre();
                 return;
             }
-            if self.partie.etat.est_tour_joueur() {
-                if self.anim_en_cours {
+            if self.sim.partie.etat.est_tour_joueur() {
+                if self.sim.anim_en_cours {
                     // On laisse le déplacement se terminer avant de passer le tour.
-                    self.fin_tour_demandee = true;
+                    self.sim.fin_tour_demandee = true;
                 } else {
-                    self.partie.terminer_tour_joueur();
-                    self.monstre_attente = 0.0;
+                    self.sim.partie.terminer_tour_joueur();
+                    self.sim.monstre_attente = 0.0;
                 }
                 self.mettre_a_jour_titre();
                 return;
@@ -2548,7 +2583,7 @@ impl App {
         }
 
         // En combat, les raccourcis restent actifs même si un panneau est ouvert.
-        if !panneau_ouvert || self.mode == Mode::Combat {
+        if !panneau_ouvert || self.sim.mode == Mode::Combat {
             // Éditeur
             if self.mode_editeur {
                 if code == KeyCode::Digit1 {
@@ -2579,21 +2614,21 @@ impl App {
                     _ => None,
                 };
                 if let Some((dx, dy)) = delta {
-                    let nx = (self.cursor.x + dx).clamp(0, self.carte.largeur as i32 - 1);
-                    let ny = (self.cursor.y + dy).clamp(0, self.carte.hauteur as i32 - 1);
+                    let nx = (self.cursor.x + dx).clamp(0, self.sim.carte.largeur as i32 - 1);
+                    let ny = (self.cursor.y + dy).clamp(0, self.sim.carte.hauteur as i32 - 1);
                     self.cursor = Position::nouveau(nx, ny);
                     self.mettre_a_jour_titre();
                     return;
                 }
                 if code == KeyCode::Enter {
-                    self.carte.set_case(&self.cursor, self.type_selectionne);
+                    self.sim.carte.set_case(&self.cursor, self.type_selectionne);
                     self.mettre_a_jour_titre();
                     return;
                 }
                 if code == KeyCode::KeyS && self.ctrl_down {
-                    match sauvegarder_map(&self.carte, "ma_map.json") {
-                        Ok(_) => self.message_jeu = "Map sauvegardée : ma_map.json".to_string(),
-                        Err(e) => self.message_jeu = format!("Erreur : {}", e),
+                    match sauvegarder_map(&self.sim.carte, "ma_map.json") {
+                        Ok(_) => self.sim.message_jeu = "Map sauvegardée : ma_map.json".to_string(),
+                        Err(e) => self.sim.message_jeu = format!("Erreur : {}", e),
                     }
                     self.mettre_a_jour_titre();
                     return;
@@ -2601,10 +2636,10 @@ impl App {
                 if code == KeyCode::KeyL && self.ctrl_down {
                     match charger_map("ma_map.json") {
                         Ok(nc) => {
-                            self.carte = nc;
-                            self.message_jeu = "Map chargée : ma_map.json".to_string();
+                            self.sim.carte = nc;
+                            self.sim.message_jeu = "Map chargée : ma_map.json".to_string();
                         }
-                        Err(e) => self.message_jeu = format!("Erreur : {}", e),
+                        Err(e) => self.sim.message_jeu = format!("Erreur : {}", e),
                     }
                     self.mettre_a_jour_titre();
                     return;
@@ -2613,9 +2648,9 @@ impl App {
             }
 
             // Combat
-            if self.mode == Mode::Combat
-                && !self.partie.combat_termine
-                && self.partie.placement_termine
+            if self.sim.mode == Mode::Combat
+                && !self.sim.partie.combat_termine
+                && self.sim.partie.placement_termine
             {
                 // Raccourcis configurés des emplacements de la barre rapide.
                 let touche = if let Some(t) = text {
@@ -2752,6 +2787,7 @@ impl App {
                     };
                     if !rc.is_empty() && canon_r == canon_t {
                         let so = self
+                            .sim
                             .partie
                             .sorts
                             .iter()
@@ -2763,14 +2799,15 @@ impl App {
                                     .find(|x| x.nom == "Coup de Poing")
                             });
                         if let Some(so) = so
-                            && self.partie.sort_lancable(&so)
+                            && self.sim.partie.sort_lancable(&so)
                         {
-                            self.partie.sort = so.clone();
-                            self.partie.carac_lanceur = self
+                            self.sim.partie.sort = so.clone();
+                            self.sim.partie.carac_lanceur = self
+                                .sim
                                 .heros
                                 .stats()
                                 .caracteristiques
-                                .get(self.partie.sort.caracteristique);
+                                .get(self.sim.partie.sort.caracteristique);
                             self.sort_selectionne = true;
                         }
                         self.mettre_a_jour_titre();
@@ -2794,15 +2831,16 @@ impl App {
                         self.barre_sorts6[i - 500].clone()
                     };
                     if let Some(nom) = nom_sort
-                        && let Some(so) = self.partie.sorts.iter().find(|x| x.nom == nom)
-                        && self.partie.sort_lancable(so)
+                        && let Some(so) = self.sim.partie.sorts.iter().find(|x| x.nom == nom)
+                        && self.sim.partie.sort_lancable(so)
                     {
-                        self.partie.sort = so.clone();
-                        self.partie.carac_lanceur = self
+                        self.sim.partie.sort = so.clone();
+                        self.sim.partie.carac_lanceur = self
+                            .sim
                             .heros
                             .stats()
                             .caracteristiques
-                            .get(self.partie.sort.caracteristique);
+                            .get(self.sim.partie.sort.caracteristique);
                         self.sort_selectionne = true;
                     }
                     self.mettre_a_jour_titre();
@@ -2826,30 +2864,31 @@ impl App {
                         .barre_sorts
                         .get(i)
                         .and_then(|x| x.clone())
-                        .or_else(|| self.partie.sorts.get(i).map(|s| s.nom.clone()));
+                        .or_else(|| self.sim.partie.sorts.get(i).map(|s| s.nom.clone()));
                     if let Some(nom) = nom_sort
-                        && let Some(so) = self.partie.sorts.iter().find(|x| x.nom == nom)
-                        && self.partie.sort_lancable(so)
+                        && let Some(so) = self.sim.partie.sorts.iter().find(|x| x.nom == nom)
+                        && self.sim.partie.sort_lancable(so)
                     {
-                        self.partie.sort = so.clone();
-                        self.partie.carac_lanceur = self
+                        self.sim.partie.sort = so.clone();
+                        self.sim.partie.carac_lanceur = self
+                            .sim
                             .heros
                             .stats()
                             .caracteristiques
-                            .get(self.partie.sort.caracteristique);
+                            .get(self.sim.partie.sort.caracteristique);
                         self.sort_selectionne = true;
                     }
                     self.mettre_a_jour_titre();
                     return;
                 }
-                if code == KeyCode::Space && self.partie.etat.est_tour_joueur() {
-                    if self.anim_en_cours {
+                if code == KeyCode::Space && self.sim.partie.etat.est_tour_joueur() {
+                    if self.sim.anim_en_cours {
                         // On laisse le déplacement se terminer avant de passer le tour.
-                        self.fin_tour_demandee = true;
+                        self.sim.fin_tour_demandee = true;
                     } else {
-                        self.cible_en_attente = None;
-                        self.partie.terminer_tour_joueur();
-                        self.monstre_attente = 0.0;
+                        self.sim.cible_en_attente = None;
+                        self.sim.partie.terminer_tour_joueur();
+                        self.sim.monstre_attente = 0.0;
                     }
                     self.mettre_a_jour_titre();
                     return;
@@ -2857,7 +2896,7 @@ impl App {
             }
 
             // Multijoueur
-            if self.mode == Mode::Multijoueur {
+            if self.sim.mode == Mode::Multijoueur {
                 let mut perte: Option<String> = None;
                 if let Some(c) = self.client.as_mut() {
                     c.mettre_a_jour();
@@ -2881,8 +2920,8 @@ impl App {
                 }
                 if let Some(raison) = perte {
                     self.client = None;
-                    self.mode = Mode::Exploration;
-                    self.message_jeu = format!("Connexion fermée : {}", raison);
+                    self.sim.mode = Mode::Exploration;
+                    self.sim.message_jeu = format!("Connexion fermée : {}", raison);
                 }
                 self.mettre_a_jour_titre();
                 return;

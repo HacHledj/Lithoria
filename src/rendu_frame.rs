@@ -12,7 +12,7 @@ impl App {
         self.update(dt);
 
         // Multijoueur : mise à jour réseau chaque frame.
-        if self.mode == Mode::Multijoueur {
+        if self.sim.mode == Mode::Multijoueur {
             let mut perte: Option<String> = None;
             if let Some(c) = self.client.as_mut() {
                 c.mettre_a_jour();
@@ -21,15 +21,15 @@ impl App {
                 for (canal_nom, expediteur, texte, _seq) in recus {
                     if let Some(canal) = CanalChat::depuis_nom(&canal_nom) {
                         let i = CANAUX_CHAT.iter().position(|x| *x == canal).unwrap_or(0);
-                        self.chat_seq_counter += 1;
-                        self.chat_messages.push(MessageChat {
+                        self.sim.chat_seq_counter += 1;
+                        self.sim.chat_messages.push(MessageChat {
                             canal,
                             expediteur,
                             texte,
-                            seq: self.chat_seq_counter,
+                            seq: self.sim.chat_seq_counter,
                         });
-                        if !self.chat_canaux_actifs[i] {
-                            self.chat_notif[i] += 1;
+                        if !self.sim.chat_canaux_actifs[i] {
+                            self.sim.chat_notif[i] += 1;
                         }
                     }
                 }
@@ -43,44 +43,13 @@ impl App {
             }
             if let Some(raison) = perte {
                 self.client = None;
-                self.mode = Mode::Exploration;
-                self.message_jeu = format!("Connexion fermée : {}", raison);
+                self.sim.mode = Mode::Exploration;
+                self.sim.message_jeu = format!("Connexion fermée : {}", raison);
             }
         }
 
-        // Auto retour combat
-        if self.mode == Mode::Combat && self.partie.combat_termine && self.combat_retourne {
-            if self.partie.pv_monstre <= 0 {
-                self.pos_joueur = self.partie.pos_heros;
-                self.monstre_pos = None;
-                self.mode = Mode::Exploration;
-                let monstre = monstre_par_defaut();
-                let butin = self.heros.recevoir_butin(&monstre.butin, &self.objets);
-                let niveaux = self.heros.gagner_experience(monstre.experience);
-                let _ = self.heros.sauvegarder(CHEMIN_SAUVEGARDE);
-                let tb = if butin.is_empty() {
-                    String::new()
-                } else {
-                    format!(", butin : {}", butin.join(", "))
-                };
-                let tn = if niveaux == 0 {
-                    String::new()
-                } else {
-                    format!(
-                        " | Niveau {} ! +{} points",
-                        self.heros.niveau,
-                        niveaux * POINTS_PAR_NIVEAU
-                    )
-                };
-                self.message_jeu = format!(
-                    "Monstre vaincu ! +{} XP{}{}. C = fiche | I = inventaire",
-                    monstre.experience, tb, tn
-                );
-            } else {
-                self.retour_spawn_apres_mort();
-            }
-            self.combat_retourne = false;
-        }
+        // Auto retour combat (logique déplacée dans SimState).
+        self.sim.mettre_a_jour_fin_combat();
     }
 
     pub fn dessiner_hud(&mut self) {
@@ -88,12 +57,14 @@ impl App {
         let apercu_drag = self.modules.apercu_glissement();
         let sorts_panneau_lignes = {
             let n_classe = self
+                .sim
                 .heros
                 .sorts
                 .iter()
                 .filter(|n| !mon_jeu_dragon::donnees::est_sort_commun(n))
                 .count();
             let n_communs = self
+                .sim
                 .heros
                 .sorts
                 .iter()
@@ -102,14 +73,16 @@ impl App {
             n_classe.max(n_communs).div_ceil(3).max(1)
         };
         let sorts_panneau_actifs_liste: Vec<String> = if self.sorts_onglet == 0 {
-            self.heros
+            self.sim
+                .heros
                 .sorts
                 .iter()
                 .filter(|n| !mon_jeu_dragon::donnees::est_sort_commun(n))
                 .cloned()
                 .collect()
         } else {
-            self.heros
+            self.sim
+                .heros
                 .sorts
                 .iter()
                 .filter(|n| mon_jeu_dragon::donnees::est_sort_commun(n))
@@ -119,7 +92,7 @@ impl App {
         let curseur_visible = (self.temps_ui * 2.0).floor() as i32 % 2 == 0;
         if let Some(m) = self.moteur.as_mut() {
             // HUD exploration
-            if !self.mode_editeur && self.mode == Mode::Exploration {
+            if !self.mode_editeur && self.sim.mode == Mode::Exploration {
                 m.ui_text(20.0, 40.0, "E = éditeur", 16.0, [0.83, 0.83, 0.83, 1.0]);
             }
             if self.mode_editeur {
@@ -141,12 +114,12 @@ impl App {
                 m.ui_text(
                     20.0,
                     130.0,
-                    &self.message_jeu,
+                    &self.sim.message_jeu,
                     18.0,
                     [0.83, 0.83, 0.83, 1.0],
                 );
             }
-            if self.mode == Mode::Multijoueur {
+            if self.sim.mode == Mode::Multijoueur {
                 m.ui_text(20.0, 40.0, "MULTIJOUEUR", 24.0, [1.0, 0.65, 0.0, 1.0]);
                 if let Some(c) = self.client.as_ref()
                     && let Some(etat) = c.etat.as_ref()
@@ -156,7 +129,7 @@ impl App {
             }
             // Modules de combat : visibles uniquement pendant un combat.
             for module_combat in [Module::OrdreCombattants, Module::FinDeTour] {
-                if self.mode == Mode::Combat {
+                if self.sim.mode == Mode::Combat {
                     let m = self.modules.get_mut(module_combat);
                     if !m.actif {
                         m.actif = true;
@@ -309,7 +282,7 @@ impl App {
                         App::dessiner_panneau_fiche(
                             m,
                             etat,
-                            &self.heros,
+                            &self.sim.heros,
                             &self.modif_carac,
                             (self.champ_carac, &self.texte_champ),
                             &self.message_panneau,
@@ -323,9 +296,9 @@ impl App {
                         App::dessiner_module_vie_caracteristiques(
                             m,
                             etat,
-                            self.mode,
-                            &self.heros,
-                            &self.partie,
+                            self.sim.mode,
+                            &self.sim.heros,
+                            &self.sim.partie,
                             self.mouse_pos,
                         );
                     }
@@ -333,7 +306,7 @@ impl App {
                         App::dessiner_module_jauges_experience(
                             m,
                             etat,
-                            &self.heros,
+                            &self.sim.heros,
                             self.mouse_pos,
                         );
                     }
@@ -341,7 +314,7 @@ impl App {
                         App::dessiner_panneau_sorts(
                             m,
                             etat,
-                            &self.heros,
+                            &self.sim.heros,
                             self.sorts_onglet,
                             &self.message_panneau,
                             self.mouse_pos,
@@ -356,7 +329,7 @@ impl App {
                             let liste = &sorts_panneau_actifs_liste;
                             if idx < liste.len() {
                                 let nom = liste[idx].clone();
-                                if let Some(so) = Self::sort_par_nom(&self.partie.sorts, &nom) {
+                                if let Some(so) = Self::sort_par_nom(&self.sim.partie.sorts, &nom) {
                                     let (x0, y0) = etat.position;
                                     let entry_w = 120.0_f32;
                                     let entry_h = 34.0_f32;
@@ -385,7 +358,7 @@ impl App {
                         App::dessiner_panneau_inventaire(
                             m,
                             etat,
-                            &self.heros,
+                            &self.sim.heros,
                             &self.message_panneau,
                             self.mouse_pos,
                         );
@@ -397,14 +370,14 @@ impl App {
                             let gap = 4.0_f32;
                             let cols = 5usize;
                             if let Some(idx) = self.objet_survole
-                                && let Some(objet) = self.heros.inventaire.get(idx)
+                                && let Some(objet) = self.sim.heros.inventaire.get(idx)
                             {
                                 let cx = x0 + 360.0 + (idx % cols) as f32 * (cell + gap);
                                 let cy = y0 + 70.0 + (idx / cols) as f32 * (cell + gap);
                                 Self::dessiner_infobulle_objet(m, cx, cy, cell, &objet.infobulle());
                             }
                             if let Some(empl) = self.equipement_survole
-                                && let Some(objet) = self.heros.equipement.lire(empl)
+                                && let Some(objet) = self.sim.heros.equipement.lire(empl)
                                 && let Some((_, sx, sy)) = App::positions_slots_equipement(x0, y0)
                                     .into_iter()
                                     .find(|(e, _, _)| *e == empl)
@@ -423,7 +396,7 @@ impl App {
                         App::dessiner_module_suivi_quetes(m, etat);
                     }
                     Module::MiniCarte => {
-                        App::dessiner_module_mini_carte(m, etat, &self.pos_joueur);
+                        App::dessiner_module_mini_carte(m, etat, &self.sim.pos_joueur);
                     }
                     Module::Emotes => {
                         App::dessiner_module_emotes(m, etat, self.mouse_pos);
@@ -433,11 +406,11 @@ impl App {
                             m,
                             etat,
                             (
-                                &self.chat_messages,
-                                &self.chat_canaux_actifs,
-                                &self.chat_notif,
-                                &self.chat_texte_saisi,
-                                self.chat_saisie_active,
+                                &self.sim.chat_messages,
+                                &self.sim.chat_canaux_actifs,
+                                &self.sim.chat_notif,
+                                &self.sim.chat_texte_saisi,
+                                self.sim.chat_saisie_active,
                                 self.chat_auto_scroll,
                             ),
                             (
@@ -460,8 +433,8 @@ impl App {
                             etat,
                             (&self.barre_sorts, &self.barre_sorts2, &self.barre_sorts3),
                             (
-                                &self.heros,
-                                &self.partie,
+                                &self.sim.heros,
+                                &self.sim.partie,
                                 self.drag_sort.as_ref(),
                                 self.sort_survole,
                             ),
@@ -475,8 +448,8 @@ impl App {
                             etat,
                             (&self.barre_sorts4, &self.barre_sorts5, &self.barre_sorts6),
                             (
-                                &self.heros,
-                                &self.partie,
+                                &self.sim.heros,
+                                &self.sim.partie,
                                 self.drag_sort.as_ref(),
                                 self.sort_survole,
                             ),
@@ -492,10 +465,10 @@ impl App {
                         App::dessiner_module_alterations(m, etat);
                     }
                     Module::OrdreCombattants => {
-                        App::dessiner_module_ordre_combattants(m, etat, &self.partie);
+                        App::dessiner_module_ordre_combattants(m, etat, &self.sim.partie);
                     }
                     Module::FinDeTour => {
-                        App::dessiner_module_fin_de_tour(m, etat, &self.partie, self.mouse_pos);
+                        App::dessiner_module_fin_de_tour(m, etat, &self.sim.partie, self.mouse_pos);
                     }
                     Module::Quetes
                     | Module::Metiers
@@ -2280,24 +2253,29 @@ impl App {
         // Rendu
         if let Some(m) = self.moteur.as_mut() {
             let mut cases = Vec::new();
-            let h = self.carte.hauteur as i32;
-            for y in 0..(self.carte.hauteur as i32) {
-                for x in 0..(self.carte.largeur as i32) {
+            let h = self.sim.carte.hauteur as i32;
+            for y in 0..(self.sim.carte.hauteur as i32) {
+                for x in 0..(self.sim.carte.largeur as i32) {
                     let t = self
+                        .sim
                         .carte
                         .case(&Position::nouveau(x, y))
                         .unwrap_or(TypeCase::Herbe);
                     cases.push((x, (h - 1) - y, t));
                 }
             }
-            let joueur_render = (self.hero_visuel.0, (h - 1) as f32 - self.hero_visuel.1);
-            let monstre_render = match self.mode {
+            let joueur_render = (
+                self.sim.hero_visuel.0,
+                (h - 1) as f32 - self.sim.hero_visuel.1,
+            );
+            let monstre_render = match self.sim.mode {
                 Mode::Exploration => self
+                    .sim
                     .monstre_pos
                     .map(|p| (p.x as f32, (h - 1) as f32 - p.y as f32)),
                 Mode::Combat => Some((
-                    self.monstre_visuel.0,
-                    (h - 1) as f32 - self.monstre_visuel.1,
+                    self.sim.monstre_visuel.0,
+                    (h - 1) as f32 - self.sim.monstre_visuel.1,
                 )),
                 Mode::Multijoueur => None,
             };
@@ -2318,37 +2296,37 @@ impl App {
             // Case survolée par la souris (destination PM / cible de sort).
             let mut survol: Vec<(i32, i32)> = Vec::new();
             let mut couleur_survol = [1.0, 1.0, 1.0];
-            if self.mode == Mode::Combat
-                && !self.partie.combat_termine
-                && !self.partie.placement_termine
+            if self.sim.mode == Mode::Combat
+                && !self.sim.partie.combat_termine
+                && !self.sim.partie.placement_termine
             {
-                for p in self.partie.cases_de_placement_heros(&self.carte) {
+                for p in self.sim.partie.cases_de_placement_heros(&self.sim.carte) {
                     surbrillance.push((p.x, (h - 1) - p.y));
                 }
                 couleur_surbrillance = [0.20, 0.40, 0.90];
-                for p in self.partie.cases_de_placement_monstre(&self.carte) {
+                for p in self.sim.partie.cases_de_placement_monstre(&self.sim.carte) {
                     surbrillance2.push((p.x, (h - 1) - p.y));
                 }
                 couleur_surbrillance2 = [0.90, 0.20, 0.20];
-            } else if self.mode == Mode::Combat
-                && !self.partie.combat_termine
-                && self.partie.placement_termine
-                && self.partie.etat.est_tour_joueur()
+            } else if self.sim.mode == Mode::Combat
+                && !self.sim.partie.combat_termine
+                && self.sim.partie.placement_termine
+                && self.sim.partie.etat.est_tour_joueur()
             {
                 if self.sort_selectionne {
                     // Pendant un déplacement en cours, la portée (PO) est
                     // affichée sur la case d'arrivée finale (voir bloc
                     // plus bas) : on évite un double halo autour de la
                     // position intermédiaire du héros.
-                    if !self.anim_en_cours {
-                        for p in self.partie.cases_de_sort(&self.carte) {
+                    if !self.sim.anim_en_cours {
+                        for p in self.sim.partie.cases_de_sort(&self.sim.carte) {
                             surbrillance.push((p.x, (h - 1) - p.y));
                         }
                         // Portée (PO) : violet, couleur du badge PO.
                         couleur_surbrillance = [0.54, 0.24, 0.82];
                     }
                 } else {
-                    for p in self.partie.cases_de_deplacement(&self.carte) {
+                    for p in self.sim.partie.cases_de_deplacement(&self.sim.carte) {
                         surbrillance.push((p.x, (h - 1) - p.y));
                     }
                     couleur_surbrillance = [0.30, 0.62, 0.16];
@@ -2357,32 +2335,40 @@ impl App {
             // Case survolée par la souris : mise en surbrillance si elle
             // fait partie de la zone active (PM / sort / placement).
             if let Some(pos_brut) = App::case_sous_souris(m, self.mouse_pos.0, self.mouse_pos.1) {
-                let pos = Position::nouveau(pos_brut.x, self.carte.hauteur as i32 - 1 - pos_brut.y);
-                if self.carte.est_dans(&pos) {
-                    let dans_zone = if self.mode == Mode::Combat
-                        && !self.partie.combat_termine
-                        && !self.partie.placement_termine
+                let pos =
+                    Position::nouveau(pos_brut.x, self.sim.carte.hauteur as i32 - 1 - pos_brut.y);
+                if self.sim.carte.est_dans(&pos) {
+                    let dans_zone = if self.sim.mode == Mode::Combat
+                        && !self.sim.partie.combat_termine
+                        && !self.sim.partie.placement_termine
                     {
-                        self.partie
-                            .cases_de_placement_heros(&self.carte)
+                        self.sim
+                            .partie
+                            .cases_de_placement_heros(&self.sim.carte)
                             .contains(&pos)
-                    } else if self.mode == Mode::Combat
-                        && !self.partie.combat_termine
-                        && self.partie.placement_termine
-                        && self.partie.etat.est_tour_joueur()
+                    } else if self.sim.mode == Mode::Combat
+                        && !self.sim.partie.combat_termine
+                        && self.sim.partie.placement_termine
+                        && self.sim.partie.etat.est_tour_joueur()
                     {
                         if self.sort_selectionne {
-                            self.partie.cases_de_sort(&self.carte).contains(&pos)
+                            self.sim
+                                .partie
+                                .cases_de_sort(&self.sim.carte)
+                                .contains(&pos)
                         } else {
-                            self.partie.cases_de_deplacement(&self.carte).contains(&pos)
+                            self.sim
+                                .partie
+                                .cases_de_deplacement(&self.sim.carte)
+                                .contains(&pos)
                         }
                     } else {
                         false
                     };
                     if dans_zone {
-                        if self.mode == Mode::Combat
-                            && !self.partie.combat_termine
-                            && !self.partie.placement_termine
+                        if self.sim.mode == Mode::Combat
+                            && !self.sim.partie.combat_termine
+                            && !self.sim.partie.placement_termine
                         {
                             survol.push((pos.x, (h - 1) - pos.y));
                             couleur_survol = [0.40, 0.70, 1.00];
@@ -2391,9 +2377,9 @@ impl App {
                             // centrée sur la case survolée (sans tuile orange).
                             for p in cases_dans_zone(
                                 &pos,
-                                &self.partie.sort.forme,
-                                self.partie.sort.taille_zone,
-                                &self.carte,
+                                &self.sim.partie.sort.forme,
+                                self.sim.partie.sort.taille_zone,
+                                &self.sim.carte,
                             ) {
                                 surbrillance2.push((p.x, (h - 1) - p.y));
                             }
@@ -2407,21 +2393,22 @@ impl App {
             }
             // Pendant un déplacement en cours, prévisualiser la zone du sort
             // sur la case d'arrivée, en plus du survol de la souris.
-            if self.sort_selectionne && self.anim_en_cours {
+            if self.sort_selectionne && self.sim.anim_en_cours {
                 // Case d'arrivée finale : celle cliquée pour le
                 // déplacement (ou la nouvelle cible en attente), pas la
                 // position intermédiaire du héros.
-                let dest = self.cible_en_attente.unwrap_or_else(|| {
-                    self.chemin_anim
+                let dest = self.sim.cible_en_attente.unwrap_or_else(|| {
+                    self.sim
+                        .chemin_anim
                         .last()
                         .copied()
-                        .unwrap_or(self.partie.pos_heros)
+                        .unwrap_or(self.sim.partie.pos_heros)
                 });
                 for p in cases_dans_zone(
                     &dest,
-                    &self.partie.sort.forme,
-                    self.partie.sort.taille_zone,
-                    &self.carte,
+                    &self.sim.partie.sort.forme,
+                    self.sim.partie.sort.taille_zone,
+                    &self.sim.carte,
                 ) {
                     surbrillance2.push((p.x, (h - 1) - p.y));
                 }
@@ -2429,13 +2416,14 @@ impl App {
                 // Prévisualisation de la PO (portée de lancement) sur la
                 // case d'arrivée finale : mêmes cases que si le héros
                 // était déjà à destination.
-                for p in self.partie.cases_de_sort_depuis(&self.carte, &dest) {
+                for p in self.sim.partie.cases_de_sort_depuis(&self.sim.carte, &dest) {
                     surbrillance.push((p.x, (h - 1) - p.y));
                 }
                 couleur_surbrillance = [0.54, 0.24, 0.82];
             }
             // Sorties de la carte courante.
             let sorties: Vec<(i32, i32)> = self
+                .sim
                 .carte
                 .sorties
                 .iter()
