@@ -1609,43 +1609,116 @@ impl App {
     pub fn dessiner_module_micro_menu(m: &mut Moteur3D, etat: &ModuleHud, mouse_pos: (f32, f32)) {
         let (mx, my) = mouse_pos;
         let mut survole: Option<usize> = None;
+
         for (i, bouton) in etat.boutons().iter().enumerate() {
             let (bx, by, bw, bh) = bouton.rect;
             let sur = bouton.contient(mx, my);
-            // Fond ardoise sombre avec bordure subtile.
-            let fond = if sur {
-                [0.24, 0.27, 0.33, 0.98]
+
+            // Fond biseauté (deux bandes + filet lumière haut / ombre bas).
+            let haut = if sur {
+                [0.29, 0.32, 0.39, 0.99]
             } else {
-                [0.16, 0.18, 0.22, 0.95]
+                [0.19, 0.21, 0.26, 0.97]
             };
-            m.ui_rect(bx, by, bw, bh, fond);
+            let bas = if sur {
+                [0.18, 0.20, 0.25, 0.99]
+            } else {
+                [0.12, 0.14, 0.18, 0.97]
+            };
             let bordure = if sur {
-                [0.78, 0.70, 0.45, 0.9]
+                [0.92, 0.80, 0.46, 0.98]
             } else {
-                [0.32, 0.34, 0.40, 0.9]
+                [0.36, 0.39, 0.46, 0.92]
             };
-            // Bordure d'1 px.
+            let couleur_or = if sur {
+                [1.0, 0.93, 0.66, 1.0]
+            } else {
+                [0.92, 0.80, 0.48, 1.0]
+            };
+            let couleur_bronze = if sur {
+                [0.78, 0.65, 0.38, 1.0]
+            } else {
+                [0.62, 0.52, 0.34, 1.0]
+            };
+
+            m.ui_rect(bx, by, bw, bh * 0.5, haut);
+            m.ui_rect(bx, by + bh * 0.5, bw, bh * 0.5, bas);
+
+            // Reflet interne en haut et ombre portée interne en bas.
+            m.ui_rect(
+                bx + 1.0,
+                by + 1.0,
+                (bw - 2.0).max(0.0),
+                1.0,
+                [1.0, 1.0, 1.0, if sur { 0.18 } else { 0.08 }],
+            );
+            m.ui_rect(
+                bx + 1.0,
+                by + bh - 2.0,
+                (bw - 2.0).max(0.0),
+                1.0,
+                [0.0, 0.0, 0.0, 0.35],
+            );
+
+            // Bordure extérieure + coins dorés discrets au survol.
             m.ui_rect(bx, by, bw, 1.0, bordure);
             m.ui_rect(bx, by + bh - 1.0, bw, 1.0, bordure);
             m.ui_rect(bx, by, 1.0, bh, bordure);
             m.ui_rect(bx + bw - 1.0, by, 1.0, bh, bordure);
-            // Icône minimaliste monochrome dorée/ivoire.
-            let couleur_icone = if sur {
-                [1.0, 0.92, 0.65, 1.0]
-            } else {
-                [0.92, 0.82, 0.55, 1.0]
-            };
-            Self::dessiner_icone_micro_menu(m, i, bx, by, bw, bh, couleur_icone);
-            // Support de badge de notification.
-            if bouton.badge > 0 {
-                let badge = format!("{}", bouton.badge);
-                m.ui_rect(bx + bw - 10.0, by - 2.0, 12.0, 12.0, [0.9, 0.2, 0.2, 0.95]);
-                m.ui_text(bx + bw - 8.0, by, &badge, 8.0, [1.0, 1.0, 1.0, 1.0]);
+            if sur {
+                m.ui_rect(bx + 2.0, by + 2.0, 4.0, 1.0, couleur_or);
+                m.ui_rect(bx + 2.0, by + 2.0, 1.0, 4.0, couleur_or);
+                m.ui_rect(bx + bw - 6.0, by + bh - 3.0, 4.0, 1.0, couleur_or);
+                m.ui_rect(bx + bw - 3.0, by + bh - 6.0, 1.0, 4.0, couleur_or);
             }
+
+            // Passe 1 : ombre portée de l'icône.
+            Self::dessiner_icone_micro_menu(
+                m,
+                i,
+                bx + 1.0,
+                by + 1.2,
+                bw,
+                bh,
+                [0.0, 0.0, 0.0, 0.48],
+                [0.0, 0.0, 0.0, 0.48],
+                bas,
+            );
+            // Passe 2 : icône double-ton.
+            Self::dessiner_icone_micro_menu(m, i, bx, by, bw, bh, couleur_or, couleur_bronze, bas);
+
+            if bouton.badge > 0 {
+                let badge = if bouton.badge > 99 {
+                    "99+".to_string()
+                } else {
+                    bouton.badge.to_string()
+                };
+                let badge_w = if badge.len() >= 3 { 18.0 } else { 13.0 };
+                let x_badge = bx + bw - badge_w + 2.0;
+                let y_badge = by - 3.0;
+                m.ui_rect(
+                    x_badge + 1.0,
+                    y_badge + 1.0,
+                    badge_w,
+                    12.0,
+                    [0.0, 0.0, 0.0, 0.45],
+                );
+                m.ui_rect(x_badge, y_badge, badge_w, 12.0, [0.88, 0.20, 0.20, 0.98]);
+                m.ui_rect(x_badge, y_badge, badge_w, 1.0, [1.0, 0.78, 0.78, 0.85]);
+                m.ui_text(
+                    x_badge + 2.5,
+                    y_badge + 2.0,
+                    &badge,
+                    8.0,
+                    [1.0, 1.0, 1.0, 1.0],
+                );
+            }
+
             if sur {
                 survole = Some(i);
             }
         }
+
         if let Some(i) = survole
             && let Some((_, module)) = Module::MICRO_BOUTONS.get(i)
         {
@@ -1653,7 +1726,7 @@ impl App {
         }
     }
 
-    /// Icônes minimalistes pour les boutons carrés du micro menu.
+    #[allow(clippy::too_many_arguments)]
     fn dessiner_icone_micro_menu(
         m: &mut Moteur3D,
         index: usize,
@@ -1661,102 +1734,227 @@ impl App {
         by: f32,
         bw: f32,
         bh: f32,
-        couleur: [f32; 4],
+        or: [f32; 4],
+        bronze: [f32; 4],
+        masque: [f32; 4],
     ) {
-        let cx = bx + bw / 2.0;
-        let cy = by + bh / 2.0;
-        let s = bw * 0.42;
+        let cx = bx + bw * 0.5;
+        let cy = by + bh * 0.5;
+        let u = (bw.min(bh) * 0.04).max(1.0);
+        let cut = [masque[0], masque[1], masque[2], 1.0];
+
         match index {
             0 => {
-                // Fiche : silhouette de personnage.
-                // Tête.
-                m.ui_rect(cx - 3.0, cy - s + 2.0, 6.0, 6.0, couleur);
-                // Corps.
-                m.ui_rect(cx - 5.0, cy - 2.0, 10.0, 8.0, couleur);
+                // Fiche : buste + col/épaules + médaillon.
+                m.ui_rect(cx - 2.6 * u, cy - 8.0 * u, 5.2 * u, 5.2 * u, or);
+                m.ui_polygone(
+                    &[
+                        (cx - 7.2 * u, cy + 7.2 * u),
+                        (cx - 4.8 * u, cy - 0.8 * u),
+                        (cx + 4.8 * u, cy - 0.8 * u),
+                        (cx + 7.2 * u, cy + 7.2 * u),
+                    ],
+                    bronze,
+                );
+                m.ui_polygone(
+                    &[
+                        (cx - 2.0 * u, cy - 0.8 * u),
+                        (cx + 2.0 * u, cy - 0.8 * u),
+                        (cx, cy + 3.2 * u),
+                    ],
+                    or,
+                );
             }
             1 => {
-                // Sorts : étoile à quatre branches.
-                m.ui_rect(cx - 1.0, cy - s, 2.0, s * 2.0, couleur);
-                m.ui_rect(cx - s, cy - 1.0, s * 2.0, 2.0, couleur);
-                m.ui_polygone(
-                    &[(cx - 4.0, cy - 4.0), (cx, cy - 7.0), (cx + 4.0, cy - 4.0)],
-                    couleur,
-                );
+                // Sorts : étoile à 4 branches + 2 étincelles latérales.
+                let r_ext = 7.6 * u;
+                let r_in = 2.2 * u;
+                let pts = [
+                    (cx, cy - r_ext),
+                    (cx + r_in, cy - r_in),
+                    (cx + r_ext, cy),
+                    (cx + r_in, cy + r_in),
+                    (cx, cy + r_ext),
+                    (cx - r_in, cy + r_in),
+                    (cx - r_ext, cy),
+                    (cx - r_in, cy - r_in),
+                ];
+                for k in 0..8 {
+                    let p1 = pts[k];
+                    let p2 = pts[(k + 1) % 8];
+                    let col = if k < 4 { or } else { bronze };
+                    m.ui_polygone(&[(cx, cy), p1, p2], col);
+                }
+                m.ui_rect(cx + 6.2 * u, cy - 7.2 * u, 1.8 * u, 1.8 * u, or);
+                m.ui_rect(cx - 7.8 * u, cy + 5.6 * u, 1.5 * u, 1.5 * u, bronze);
             }
             2 => {
-                // Inventaire : sac.
-                m.ui_rect(cx - 6.0, cy - 3.0, 12.0, 9.0, couleur);
-                m.ui_rect(cx - 4.0, cy - 7.0, 8.0, 3.0, couleur);
+                // Inventaire : sac à dos + rabat + sangles + boucle.
+                m.ui_rect(cx - 3.2 * u, cy - 8.4 * u, 6.4 * u, 2.2 * u, bronze);
+                m.ui_rect(cx - 6.4 * u, cy - 5.6 * u, 12.8 * u, 12.6 * u, bronze);
+                m.ui_rect(cx - 6.4 * u, cy - 5.6 * u, 12.8 * u, 4.4 * u, or);
+                m.ui_rect(cx - 6.4 * u, cy - 1.2 * u, 12.8 * u, 1.3 * u, cut);
+                m.ui_rect(cx - 4.4 * u, cy - 1.2 * u, 1.5 * u, 8.2 * u, or);
+                m.ui_rect(cx + 2.9 * u, cy - 1.2 * u, 1.5 * u, 8.2 * u, or);
+                m.ui_rect(cx - 1.6 * u, cy - 2.3 * u, 3.2 * u, 3.4 * u, or);
             }
             3 => {
-                // Quêtes : parchemin.
-                m.ui_rect(cx - 4.0, cy - s + 1.0, 8.0, s * 2.0 - 2.0, couleur);
-                m.ui_rect(cx - 6.0, cy - s + 1.0, 2.0, 4.0, couleur);
-                m.ui_rect(cx + 4.0, cy + s - 5.0, 2.0, 4.0, couleur);
+                // Quêtes : parchemin + rouleaux + point d'exclamation.
+                m.ui_rect(cx - 5.2 * u, cy - 5.8 * u, 10.4 * u, 11.6 * u, bronze);
+                m.ui_rect(cx - 6.8 * u, cy - 7.6 * u, 13.6 * u, 2.3 * u, or);
+                m.ui_rect(cx - 6.8 * u, cy + 5.3 * u, 13.6 * u, 2.3 * u, or);
+                m.ui_rect(cx - 1.1 * u, cy - 4.0 * u, 2.2 * u, 5.4 * u, cut);
+                m.ui_rect(cx - 1.1 * u, cy + 2.8 * u, 2.2 * u, 2.0 * u, cut);
             }
             4 => {
-                // Métiers : marteau.
-                m.ui_rect(cx - 1.0, cy - s + 2.0, 2.0, s * 2.0 - 2.0, couleur);
-                m.ui_rect(cx - 6.0, cy - s + 2.0, 12.0, 4.0, couleur);
+                // Métiers : deux outils croisés (bandes convexes).
+                let mut diag = |x0: f32, y0: f32, x1: f32, y1: f32, w: f32, col: [f32; 4]| {
+                    m.ui_polygone(
+                        &[(x0 - w, y0), (x0 + w, y0), (x1 + w, y1), (x1 - w, y1)],
+                        col,
+                    );
+                };
+                diag(
+                    cx - 6.5 * u,
+                    cy + 6.8 * u,
+                    cx + 5.5 * u,
+                    cy - 5.2 * u,
+                    1.3 * u,
+                    bronze,
+                );
+                diag(
+                    cx + 6.5 * u,
+                    cy + 6.8 * u,
+                    cx - 5.5 * u,
+                    cy - 5.2 * u,
+                    1.3 * u,
+                    bronze,
+                );
+                m.ui_polygone(
+                    &[
+                        (cx + 2.5 * u, cy - 7.6 * u),
+                        (cx + 8.0 * u, cy - 4.5 * u),
+                        (cx + 5.5 * u, cy - 1.8 * u),
+                        (cx + 1.2 * u, cy - 5.2 * u),
+                    ],
+                    or,
+                );
+                m.ui_polygone(
+                    &[
+                        (cx - 7.8 * u, cy - 4.2 * u),
+                        (cx - 2.6 * u, cy - 7.2 * u),
+                        (cx - 1.6 * u, cy - 4.6 * u),
+                        (cx - 6.2 * u, cy - 1.8 * u),
+                    ],
+                    or,
+                );
             }
             5 => {
-                // Succès : trophée.
-                m.ui_rect(cx - 6.0, cy - s + 1.0, 12.0, 4.0, couleur);
-                m.ui_rect(cx - 1.0, cy - s + 5.0, 2.0, 6.0, couleur);
-                m.ui_rect(cx - 4.0, cy + 3.0, 8.0, 2.0, couleur);
+                // Succès : coupe de trophée + anses + pied + socle.
+                m.ui_polygone(
+                    &[
+                        (cx - 6.8 * u, cy - 7.2 * u),
+                        (cx + 6.8 * u, cy - 7.2 * u),
+                        (cx + 4.1 * u, cy + 0.8 * u),
+                        (cx - 4.1 * u, cy + 0.8 * u),
+                    ],
+                    or,
+                );
+                m.ui_rect(cx - 8.2 * u, cy - 5.6 * u, 1.6 * u, 4.2 * u, bronze);
+                m.ui_rect(cx + 6.6 * u, cy - 5.6 * u, 1.6 * u, 4.2 * u, bronze);
+                m.ui_rect(cx - 1.5 * u, cy + 0.8 * u, 3.0 * u, 4.0 * u, bronze);
+                m.ui_rect(cx - 5.6 * u, cy + 4.8 * u, 11.2 * u, 2.4 * u, or);
             }
             6 => {
-                // Encyclopédie : livre.
-                m.ui_rect(cx - 6.0, cy - s + 1.0, 12.0, s * 2.0 - 2.0, couleur);
-                m.ui_rect(
-                    cx - 1.0,
-                    cy - s + 1.0,
-                    2.0,
-                    s * 2.0 - 2.0,
-                    [0.16, 0.18, 0.22, 1.0],
-                );
+                // Encyclopédie : livre ouvert + pages + gouttière.
+                m.ui_rect(cx - 7.8 * u, cy - 6.0 * u, 7.2 * u, 12.2 * u, or);
+                m.ui_rect(cx + 0.6 * u, cy - 6.0 * u, 7.2 * u, 12.2 * u, bronze);
+                m.ui_rect(cx - 0.8 * u, cy - 6.6 * u, 1.6 * u, 13.4 * u, cut);
+                m.ui_rect(cx - 6.0 * u, cy - 3.2 * u, 4.0 * u, 1.1 * u, cut);
+                m.ui_rect(cx - 6.0 * u, cy - 0.4 * u, 3.2 * u, 1.1 * u, cut);
+                m.ui_rect(cx + 2.0 * u, cy - 3.2 * u, 4.0 * u, 1.1 * u, cut);
+                m.ui_rect(cx + 2.0 * u, cy - 0.4 * u, 3.2 * u, 1.1 * u, cut);
             }
             7 => {
-                // Contacts : deux silhouettes.
-                m.ui_rect(cx - 7.0, cy - s + 2.0, 5.0, 5.0, couleur);
-                m.ui_rect(cx + 2.0, cy - s + 2.0, 5.0, 5.0, couleur);
-                m.ui_rect(cx - 8.0, cy - 2.0, 7.0, 6.0, couleur);
-                m.ui_rect(cx + 1.0, cy - 2.0, 7.0, 6.0, couleur);
+                // Contacts : deux bustes superposés.
+                m.ui_rect(cx + 1.8 * u, cy - 6.6 * u, 4.2 * u, 4.2 * u, bronze);
+                m.ui_polygone(
+                    &[
+                        (cx + 0.4 * u, cy + 5.8 * u),
+                        (cx + 2.0 * u, cy - 1.0 * u),
+                        (cx + 7.4 * u, cy - 1.0 * u),
+                        (cx + 8.4 * u, cy + 5.8 * u),
+                    ],
+                    bronze,
+                );
+                m.ui_rect(cx - 5.8 * u, cy - 5.6 * u, 4.8 * u, 4.8 * u, or);
+                m.ui_polygone(
+                    &[
+                        (cx - 8.2 * u, cy + 7.2 * u),
+                        (cx - 6.2 * u, cy + 0.2 * u),
+                        (cx - 0.2 * u, cy + 0.2 * u),
+                        (cx + 1.8 * u, cy + 7.2 * u),
+                    ],
+                    or,
+                );
             }
             8 => {
-                // Guilde : bouclier.
+                // Guilde : écu + bordure + croix/chevron.
                 m.ui_polygone(
                     &[
-                        (cx - 6.0, cy - s + 1.0),
-                        (cx + 6.0, cy - s + 1.0),
-                        (cx + 6.0, cy + 2.0),
-                        (cx, cy + s),
-                        (cx - 6.0, cy + 2.0),
+                        (cx - 6.6 * u, cy - 7.2 * u),
+                        (cx + 6.6 * u, cy - 7.2 * u),
+                        (cx + 6.6 * u, cy + 0.6 * u),
+                        (cx, cy + 7.8 * u),
+                        (cx - 6.6 * u, cy + 0.6 * u),
                     ],
-                    couleur,
+                    bronze,
                 );
+                m.ui_polygone(
+                    &[
+                        (cx - 4.6 * u, cy - 5.4 * u),
+                        (cx + 4.6 * u, cy - 5.4 * u),
+                        (cx + 4.6 * u, cy + 0.2 * u),
+                        (cx, cy + 5.5 * u),
+                        (cx - 4.6 * u, cy + 0.2 * u),
+                    ],
+                    or,
+                );
+                m.ui_rect(cx - 1.1 * u, cy - 4.0 * u, 2.2 * u, 7.6 * u, cut);
+                m.ui_rect(cx - 3.4 * u, cy - 1.8 * u, 6.8 * u, 1.9 * u, cut);
             }
             9 => {
-                // Boutique : chariot.
-                m.ui_rect(cx - 6.0, cy - 4.0, 12.0, 7.0, couleur);
-                m.ui_rect(cx - 5.0, cy + 4.0, 3.0, 3.0, couleur);
-                m.ui_rect(cx + 2.0, cy + 4.0, 3.0, 3.0, couleur);
-            }
-            10 => {
-                // Cosmétiques : éclat.
+                // Boutique : auvent rayé + étal + roues.
                 m.ui_polygone(
                     &[
-                        (cx, cy - s),
-                        (cx + 3.0, cy - 3.0),
-                        (cx + s, cy),
-                        (cx + 3.0, cy + 3.0),
-                        (cx, cy + s),
-                        (cx - 3.0, cy + 3.0),
-                        (cx - s, cy),
-                        (cx - 3.0, cy - 3.0),
+                        (cx - 7.8 * u, cy - 2.4 * u),
+                        (cx - 6.0 * u, cy - 7.2 * u),
+                        (cx + 6.0 * u, cy - 7.2 * u),
+                        (cx + 7.8 * u, cy - 2.4 * u),
                     ],
-                    couleur,
+                    or,
                 );
+                m.ui_rect(cx - 4.2 * u, cy - 7.2 * u, 2.2 * u, 4.8 * u, cut);
+                m.ui_rect(cx + 2.0 * u, cy - 7.2 * u, 2.2 * u, 4.8 * u, cut);
+                m.ui_rect(cx - 6.2 * u, cy - 1.2 * u, 12.4 * u, 5.4 * u, bronze);
+                m.ui_rect(cx - 5.4 * u, cy + 5.0 * u, 2.8 * u, 2.4 * u, or);
+                m.ui_rect(cx + 2.6 * u, cy + 5.0 * u, 2.8 * u, 2.4 * u, or);
+            }
+            10 => {
+                // Cosmétiques : couronne à 3 pointes + socle.
+                m.ui_polygone(
+                    &[
+                        (cx - 7.4 * u, cy + 2.8 * u),
+                        (cx - 7.4 * u, cy - 5.6 * u),
+                        (cx - 3.6 * u, cy - 1.2 * u),
+                        (cx, cy - 7.4 * u),
+                        (cx + 3.6 * u, cy - 1.2 * u),
+                        (cx + 7.4 * u, cy - 5.6 * u),
+                        (cx + 7.4 * u, cy + 2.8 * u),
+                    ],
+                    or,
+                );
+                m.ui_rect(cx - 7.4 * u, cy + 2.8 * u, 14.8 * u, 3.6 * u, bronze);
             }
             _ => {}
         }

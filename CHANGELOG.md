@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-31
+
+### Changed
+
+- Micro Menu : refonte visuelle des boutons carrés (fond biseauté, bordure dorée, icônes détaillées en double ton, ombre portée, coins dorés au survol) et amélioration du badge de notification (affichage jusqu'à « 99+ »).
+
 ## [0.20.0] - 2026-12-31
 
 ### Changed
