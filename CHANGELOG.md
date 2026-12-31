@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-31
+
+### Added
+
+- Rendu 3D : nouvelle méthode `Moteur3D::dessiner_boite_matrice` acceptant une matrice modèle complète (translation + rotation + échelle).
+
+### Changed
+
+- Rendu 3D : `dessiner_cube` devient un wrapper de `dessiner_boite_matrice`.
+- Rendu 3D : `dessiner_modele_dev` est reconstruit pièce par pièce via `Mat4` (translation, yaw, offset local, échelle), sans rotation manuelle des décalages.
+
 ## [0.21.0] - 2026-12-31
 
 ### Changed

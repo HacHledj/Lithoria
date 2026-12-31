@@ -666,16 +666,17 @@ impl Moteur3D {
         }
     }
 
-    pub fn dessiner_cube(
+    /// Dessine une boîte avec une matrice modèle complète (translation +
+    /// rotation + échelle). `dessiner_cube` en est un simple wrapper pour les
+    /// cas sans rotation.
+    pub fn dessiner_boite_matrice(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         vp: Mat4,
-        pos: Vec3,
-        scale: Vec3,
+        model: Mat4,
         color: [f32; 3],
     ) {
-        let model = Mat4::from_translation(pos) * Mat4::from_scale(scale);
         let mvp = vp * model;
         let uniforms = Uniforms {
             mvp: mvp.to_cols_array_2d(),
@@ -721,6 +722,19 @@ impl Moteur3D {
         drop(render_pass);
     }
 
+    pub fn dessiner_cube(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        vp: Mat4,
+        pos: Vec3,
+        scale: Vec3,
+        color: [f32; 3],
+    ) {
+        let model = Mat4::from_translation(pos) * Mat4::from_scale(scale);
+        self.dessiner_boite_matrice(encoder, view, vp, model, color);
+    }
+
     /// Modèle 3D dédié à la classe Dev : silhouette composée de cubes
     /// (casque, torse, épaulières, bras, ceinture, jambes, bottes) orientée
     /// selon `yaw` (rotation autour de l'axe vertical). Le pivot est au sol :
@@ -733,15 +747,6 @@ impl Moteur3D {
         pos: Vec3,
         yaw: f32,
     ) {
-        // Rotation d'un décalage autour de l'axe vertical (yaw).
-        let rot = |offset: Vec3| -> Vec3 {
-            let (s, c) = yaw.sin_cos();
-            Vec3::new(
-                offset.x * c + offset.z * s,
-                offset.y,
-                -offset.x * s + offset.z * c,
-            )
-        };
         // Palette : ardoise sombre + accents dorés/cyan + rappel vert discret.
         let ardoise = [0.24, 0.26, 0.30];
         let ardoise_fonce = [0.14, 0.16, 0.19];
@@ -749,117 +754,179 @@ impl Moteur3D {
         let cyan = [0.20, 0.78, 0.88];
         let vert_discret = [0.22, 0.52, 0.32];
 
+        // Transformation d'une pièce : translation du modèle, yaw, offset local,
+        // puis échelle. L'offset est exprimé dans l'espace local du modèle,
+        // donc la pièce tourne avec le yaw.
+        let piece = |pos: Vec3, yaw: f32, offset: Vec3, scale: Vec3| -> Mat4 {
+            Mat4::from_translation(pos)
+                * Mat4::from_rotation_y(yaw)
+                * Mat4::from_translation(offset)
+                * Mat4::from_scale(scale)
+        };
+
         // Torse.
-        self.dessiner_cube(
+        self.dessiner_boite_matrice(
             encoder,
             view,
             vp,
-            pos + rot(Vec3::new(0.0, 0.225, 0.0)),
-            Vec3::new(0.55, 0.65, 0.32),
+            piece(
+                pos,
+                yaw,
+                Vec3::new(0.0, 0.225, 0.0),
+                Vec3::new(0.55, 0.65, 0.32),
+            ),
             ardoise,
         );
         // Rappel vert discret (plaque de poitrine).
-        self.dessiner_cube(
+        self.dessiner_boite_matrice(
             encoder,
             view,
             vp,
-            pos + rot(Vec3::new(0.0, 0.20, 0.18)),
-            Vec3::new(0.12, 0.40, 0.06),
+            piece(
+                pos,
+                yaw,
+                Vec3::new(0.0, 0.20, 0.18),
+                Vec3::new(0.12, 0.40, 0.06),
+            ),
             vert_discret,
         );
         // Casque.
-        self.dessiner_cube(
+        self.dessiner_boite_matrice(
             encoder,
             view,
             vp,
-            pos + rot(Vec3::new(0.0, 0.75, 0.0)),
-            Vec3::new(0.40, 0.40, 0.40),
+            piece(
+                pos,
+                yaw,
+                Vec3::new(0.0, 0.75, 0.0),
+                Vec3::new(0.40, 0.40, 0.40),
+            ),
             ardoise,
         );
         // Visière.
-        self.dessiner_cube(
+        self.dessiner_boite_matrice(
             encoder,
             view,
             vp,
-            pos + rot(Vec3::new(0.0, 0.70, 0.22)),
-            Vec3::new(0.26, 0.12, 0.06),
+            piece(
+                pos,
+                yaw,
+                Vec3::new(0.0, 0.70, 0.22),
+                Vec3::new(0.26, 0.12, 0.06),
+            ),
             cyan,
         );
         // Épaulières.
-        self.dessiner_cube(
+        self.dessiner_boite_matrice(
             encoder,
             view,
             vp,
-            pos + rot(Vec3::new(-0.30, 0.45, 0.0)),
-            Vec3::new(0.20, 0.16, 0.26),
+            piece(
+                pos,
+                yaw,
+                Vec3::new(-0.30, 0.45, 0.0),
+                Vec3::new(0.20, 0.16, 0.26),
+            ),
             or,
         );
-        self.dessiner_cube(
+        self.dessiner_boite_matrice(
             encoder,
             view,
             vp,
-            pos + rot(Vec3::new(0.30, 0.45, 0.0)),
-            Vec3::new(0.20, 0.16, 0.26),
+            piece(
+                pos,
+                yaw,
+                Vec3::new(0.30, 0.45, 0.0),
+                Vec3::new(0.20, 0.16, 0.26),
+            ),
             or,
         );
         // Ceinture.
-        self.dessiner_cube(
+        self.dessiner_boite_matrice(
             encoder,
             view,
             vp,
-            pos + rot(Vec3::new(0.0, -0.12, 0.0)),
-            Vec3::new(0.60, 0.10, 0.34),
+            piece(
+                pos,
+                yaw,
+                Vec3::new(0.0, -0.12, 0.0),
+                Vec3::new(0.60, 0.10, 0.34),
+            ),
             or,
         );
         // Bras.
-        self.dessiner_cube(
+        self.dessiner_boite_matrice(
             encoder,
             view,
             vp,
-            pos + rot(Vec3::new(-0.34, 0.15, 0.0)),
-            Vec3::new(0.16, 0.58, 0.16),
+            piece(
+                pos,
+                yaw,
+                Vec3::new(-0.34, 0.15, 0.0),
+                Vec3::new(0.16, 0.58, 0.16),
+            ),
             ardoise_fonce,
         );
-        self.dessiner_cube(
+        self.dessiner_boite_matrice(
             encoder,
             view,
             vp,
-            pos + rot(Vec3::new(0.34, 0.15, 0.0)),
-            Vec3::new(0.16, 0.58, 0.16),
+            piece(
+                pos,
+                yaw,
+                Vec3::new(0.34, 0.15, 0.0),
+                Vec3::new(0.16, 0.58, 0.16),
+            ),
             ardoise_fonce,
         );
         // Jambes.
-        self.dessiner_cube(
+        self.dessiner_boite_matrice(
             encoder,
             view,
             vp,
-            pos + rot(Vec3::new(-0.13, -0.25, 0.0)),
-            Vec3::new(0.18, 0.30, 0.18),
+            piece(
+                pos,
+                yaw,
+                Vec3::new(-0.13, -0.25, 0.0),
+                Vec3::new(0.18, 0.30, 0.18),
+            ),
             ardoise_fonce,
         );
-        self.dessiner_cube(
+        self.dessiner_boite_matrice(
             encoder,
             view,
             vp,
-            pos + rot(Vec3::new(0.13, -0.25, 0.0)),
-            Vec3::new(0.18, 0.30, 0.18),
+            piece(
+                pos,
+                yaw,
+                Vec3::new(0.13, -0.25, 0.0),
+                Vec3::new(0.18, 0.30, 0.18),
+            ),
             ardoise_fonce,
         );
         // Bottes.
-        self.dessiner_cube(
+        self.dessiner_boite_matrice(
             encoder,
             view,
             vp,
-            pos + rot(Vec3::new(-0.13, -0.45, 0.04)),
-            Vec3::new(0.20, 0.10, 0.24),
+            piece(
+                pos,
+                yaw,
+                Vec3::new(-0.13, -0.45, 0.04),
+                Vec3::new(0.20, 0.10, 0.24),
+            ),
             ardoise_fonce,
         );
-        self.dessiner_cube(
+        self.dessiner_boite_matrice(
             encoder,
             view,
             vp,
-            pos + rot(Vec3::new(0.13, -0.45, 0.04)),
-            Vec3::new(0.20, 0.10, 0.24),
+            piece(
+                pos,
+                yaw,
+                Vec3::new(0.13, -0.45, 0.04),
+                Vec3::new(0.20, 0.10, 0.24),
+            ),
             ardoise_fonce,
         );
     }
