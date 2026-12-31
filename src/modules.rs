@@ -196,7 +196,7 @@ impl Module {
     /// Taille par défaut (largeur, hauteur) du module.
     pub fn taille_par_defaut(&self) -> (f32, f32) {
         match self {
-            Module::MicroMenu => (138.0, 40.0 + Module::MICRO_BOUTONS.len() as f32 * 32.0),
+            Module::MicroMenu => (44.0, 40.0 + Module::MICRO_BOUTONS.len() as f32 * 40.0),
             Module::JaugesExperiences => (160.0, 54.0),
             Module::SuiviQuetes => (280.0, 180.0),
             Module::MiniCarte => (220.0, 220.0),
@@ -597,9 +597,9 @@ impl ModuleHud {
                     .map(|(i, (label, _))| {
                         Bouton::nouveau(
                             x + 6.0,
-                            y + self.hauteur_barre() + 6.0 + i as f32 * 32.0,
-                            124.0,
-                            28.0,
+                            y + self.hauteur_barre() + 6.0 + i as f32 * 40.0,
+                            32.0,
+                            32.0,
                             label,
                         )
                     })
@@ -700,6 +700,8 @@ impl ModuleHud {
 pub struct Bouton {
     pub rect: (f32, f32, f32, f32),
     pub libelle: String,
+    /// Compteur de notification affiché en badge rouge (0 = aucun badge).
+    pub badge: u32,
 }
 
 impl Bouton {
@@ -707,6 +709,7 @@ impl Bouton {
         Bouton {
             rect: (x, y, largeur, hauteur),
             libelle: libelle.to_string(),
+            badge: 0,
         }
     }
 

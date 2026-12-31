@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-31
+
+### Changed
+
+- Micro Menu : les boutons texte sont remplacés par des boutons carrés au style épuré (fond ardoise sombre, bordure subtile, icônes minimalistes dorées/ivoire, sans texte, libellé en infobulle au survol), avec support de badge de notification.
+
 ## [0.19.2] - 2026-12-31
 
 ### Changed
