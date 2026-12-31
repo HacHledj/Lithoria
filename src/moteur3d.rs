@@ -721,6 +721,71 @@ impl Moteur3D {
         drop(render_pass);
     }
 
+    /// Modèle 3D dédié à la classe Dev : personnage composé de cubes
+    /// (corps, tête, jambes, bras) au lieu du pavé vert générique.
+    pub fn dessiner_modele_dev(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        vp: Mat4,
+        pos: Vec3,
+    ) {
+        let vert = [0.0, 0.9, 0.0];
+        let vert_fonce = [0.0, 0.6, 0.0];
+        // Corps.
+        self.dessiner_cube(
+            encoder,
+            view,
+            vp,
+            Vec3::new(pos.x, pos.y, pos.z),
+            Vec3::new(0.5, 0.8, 0.3),
+            vert,
+        );
+        // Tête.
+        self.dessiner_cube(
+            encoder,
+            view,
+            vp,
+            Vec3::new(pos.x, pos.y + 0.55, pos.z),
+            Vec3::new(0.35, 0.35, 0.35),
+            vert,
+        );
+        // Jambes.
+        self.dessiner_cube(
+            encoder,
+            view,
+            vp,
+            Vec3::new(pos.x - 0.13, pos.y - 0.35, pos.z),
+            Vec3::new(0.18, 0.3, 0.18),
+            vert_fonce,
+        );
+        self.dessiner_cube(
+            encoder,
+            view,
+            vp,
+            Vec3::new(pos.x + 0.13, pos.y - 0.35, pos.z),
+            Vec3::new(0.18, 0.3, 0.18),
+            vert_fonce,
+        );
+        // Bras.
+        self.dessiner_cube(
+            encoder,
+            view,
+            vp,
+            Vec3::new(pos.x - 0.32, pos.y, pos.z),
+            Vec3::new(0.15, 0.6, 0.15),
+            vert_fonce,
+        );
+        self.dessiner_cube(
+            encoder,
+            view,
+            vp,
+            Vec3::new(pos.x + 0.32, pos.y, pos.z),
+            Vec3::new(0.15, 0.6, 0.15),
+            vert_fonce,
+        );
+    }
+
     // --- UI helpers ---
     /// Commence la mesure de la boîte englobante des éléments UI dessinés.
     pub fn ui_mesure_debut(&mut self) {
@@ -1200,13 +1265,11 @@ impl Moteur3D {
                 [0.0, 0.8, 0.8],
             );
         }
-        self.dessiner_cube(
+        self.dessiner_modele_dev(
             &mut encoder,
             &texture_view,
             vp,
             Vec3::new(joueur.0, 0.5, joueur.1),
-            Vec3::new(0.6, 1.0, 0.6),
-            [0.0, 1.0, 0.0],
         );
         if let Some((mx, mz)) = monstre {
             self.dessiner_cube(

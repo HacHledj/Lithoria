@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.3] - 2026-12-31
+
+### Changed
+
+- Rendu 3D : le pavé vert générique du héros (classe Dev) est remplacé par un modèle 3D dédié composé de cubes (corps, tête, jambes, bras) dessiné via Moteur3D.
+
 ## [0.20.2] - 2026-12-31
 
 ### Fixed
