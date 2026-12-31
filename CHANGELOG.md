@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-31
+
+### Changed
+
+- Rendu 3D : le modèle dédié de la classe Dev devient une silhouette orientée selon `yaw` (casque, torse, épaulières, bras, ceinture, jambes, bottes), avec contacts au sol corrigés, palette plus riche et détails de silhouette.
+
 ## [0.20.3] - 2026-12-31
 
 ### Changed

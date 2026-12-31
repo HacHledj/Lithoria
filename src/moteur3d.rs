@@ -721,68 +721,146 @@ impl Moteur3D {
         drop(render_pass);
     }
 
-    /// Modèle 3D dédié à la classe Dev : personnage composé de cubes
-    /// (corps, tête, jambes, bras) au lieu du pavé vert générique.
+    /// Modèle 3D dédié à la classe Dev : silhouette composée de cubes
+    /// (casque, torse, épaulières, bras, ceinture, jambes, bottes) orientée
+    /// selon `yaw` (rotation autour de l'axe vertical). Le pivot est au sol :
+    /// les pieds reposent sur y = 0 quand `pos.y` vaut 0,5.
     pub fn dessiner_modele_dev(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         vp: Mat4,
         pos: Vec3,
+        yaw: f32,
     ) {
-        let vert = [0.0, 0.9, 0.0];
-        let vert_fonce = [0.0, 0.6, 0.0];
-        // Corps.
+        // Rotation d'un décalage autour de l'axe vertical (yaw).
+        let rot = |offset: Vec3| -> Vec3 {
+            let (s, c) = yaw.sin_cos();
+            Vec3::new(
+                offset.x * c + offset.z * s,
+                offset.y,
+                -offset.x * s + offset.z * c,
+            )
+        };
+        // Palette : ardoise sombre + accents dorés/cyan + rappel vert discret.
+        let ardoise = [0.24, 0.26, 0.30];
+        let ardoise_fonce = [0.14, 0.16, 0.19];
+        let or = [0.82, 0.68, 0.22];
+        let cyan = [0.20, 0.78, 0.88];
+        let vert_discret = [0.22, 0.52, 0.32];
+
+        // Torse.
         self.dessiner_cube(
             encoder,
             view,
             vp,
-            Vec3::new(pos.x, pos.y, pos.z),
-            Vec3::new(0.5, 0.8, 0.3),
-            vert,
+            pos + rot(Vec3::new(0.0, 0.225, 0.0)),
+            Vec3::new(0.55, 0.65, 0.32),
+            ardoise,
         );
-        // Tête.
+        // Rappel vert discret (plaque de poitrine).
         self.dessiner_cube(
             encoder,
             view,
             vp,
-            Vec3::new(pos.x, pos.y + 0.55, pos.z),
-            Vec3::new(0.35, 0.35, 0.35),
-            vert,
+            pos + rot(Vec3::new(0.0, 0.20, 0.18)),
+            Vec3::new(0.12, 0.40, 0.06),
+            vert_discret,
         );
-        // Jambes.
+        // Casque.
         self.dessiner_cube(
             encoder,
             view,
             vp,
-            Vec3::new(pos.x - 0.13, pos.y - 0.35, pos.z),
-            Vec3::new(0.18, 0.3, 0.18),
-            vert_fonce,
+            pos + rot(Vec3::new(0.0, 0.75, 0.0)),
+            Vec3::new(0.40, 0.40, 0.40),
+            ardoise,
+        );
+        // Visière.
+        self.dessiner_cube(
+            encoder,
+            view,
+            vp,
+            pos + rot(Vec3::new(0.0, 0.70, 0.22)),
+            Vec3::new(0.26, 0.12, 0.06),
+            cyan,
+        );
+        // Épaulières.
+        self.dessiner_cube(
+            encoder,
+            view,
+            vp,
+            pos + rot(Vec3::new(-0.30, 0.45, 0.0)),
+            Vec3::new(0.20, 0.16, 0.26),
+            or,
         );
         self.dessiner_cube(
             encoder,
             view,
             vp,
-            Vec3::new(pos.x + 0.13, pos.y - 0.35, pos.z),
-            Vec3::new(0.18, 0.3, 0.18),
-            vert_fonce,
+            pos + rot(Vec3::new(0.30, 0.45, 0.0)),
+            Vec3::new(0.20, 0.16, 0.26),
+            or,
+        );
+        // Ceinture.
+        self.dessiner_cube(
+            encoder,
+            view,
+            vp,
+            pos + rot(Vec3::new(0.0, -0.12, 0.0)),
+            Vec3::new(0.60, 0.10, 0.34),
+            or,
         );
         // Bras.
         self.dessiner_cube(
             encoder,
             view,
             vp,
-            Vec3::new(pos.x - 0.32, pos.y, pos.z),
-            Vec3::new(0.15, 0.6, 0.15),
-            vert_fonce,
+            pos + rot(Vec3::new(-0.34, 0.15, 0.0)),
+            Vec3::new(0.16, 0.58, 0.16),
+            ardoise_fonce,
         );
         self.dessiner_cube(
             encoder,
             view,
             vp,
-            Vec3::new(pos.x + 0.32, pos.y, pos.z),
-            Vec3::new(0.15, 0.6, 0.15),
-            vert_fonce,
+            pos + rot(Vec3::new(0.34, 0.15, 0.0)),
+            Vec3::new(0.16, 0.58, 0.16),
+            ardoise_fonce,
+        );
+        // Jambes.
+        self.dessiner_cube(
+            encoder,
+            view,
+            vp,
+            pos + rot(Vec3::new(-0.13, -0.25, 0.0)),
+            Vec3::new(0.18, 0.30, 0.18),
+            ardoise_fonce,
+        );
+        self.dessiner_cube(
+            encoder,
+            view,
+            vp,
+            pos + rot(Vec3::new(0.13, -0.25, 0.0)),
+            Vec3::new(0.18, 0.30, 0.18),
+            ardoise_fonce,
+        );
+        // Bottes.
+        self.dessiner_cube(
+            encoder,
+            view,
+            vp,
+            pos + rot(Vec3::new(-0.13, -0.45, 0.04)),
+            Vec3::new(0.20, 0.10, 0.24),
+            ardoise_fonce,
+        );
+        self.dessiner_cube(
+            encoder,
+            view,
+            vp,
+            pos + rot(Vec3::new(0.13, -0.45, 0.04)),
+            Vec3::new(0.20, 0.10, 0.24),
+            ardoise_fonce,
         );
     }
 
@@ -1270,6 +1348,7 @@ impl Moteur3D {
             &texture_view,
             vp,
             Vec3::new(joueur.0, 0.5, joueur.1),
+            0.0,
         );
         if let Some((mx, mz)) = monstre {
             self.dessiner_cube(
