@@ -96,6 +96,9 @@ impl App {
         if self.ctrl_down || self.shift_down || self.alt_down {
             return;
         }
+        if !self.zoom_molette_actif {
+            return;
+        }
         self.zoomer_camera(dy);
         if let Some(m) = self.moteur.as_mut() {
             let px = self.hero_visuel.0;
@@ -107,6 +110,9 @@ impl App {
     }
 
     pub fn traiter_clic_souris_relache(&mut self, button: winit::event::MouseButton) {
+        if matches!(button, winit::event::MouseButton::Right) {
+            self.souris_droite_maintenue = false;
+        }
         if matches!(button, winit::event::MouseButton::Left) {
             self.chat_scroll_dragging = false;
             self.options_scroll_dragging = false;
@@ -237,7 +243,22 @@ impl App {
     }
 
     pub fn traiter_mouvement_souris(&mut self, position: winit::dpi::PhysicalPosition<f64>) {
+        let prev_x = self.mouse_pos.0;
         self.mouse_pos = (position.x as f32, position.y as f32);
+        if self.rotation_camera_active
+            && self.rotation_camera_clic_droit
+            && self.souris_droite_maintenue
+            && !self.options_ouvert
+            && !self.menu_principal_ouvert
+        {
+            let delta = self.mouse_pos.0 - prev_x;
+            let sign = if self.rotation_camera_inversee {
+                -1.0
+            } else {
+                1.0
+            };
+            self.camera_yaw += delta * self.rotation_camera_sensibilite * 0.005 * sign;
+        }
         // Mise à jour du glisser-déposer de sort.
         if let Some(d) = self.drag_sort.as_mut() {
             let (mx, my) = self.mouse_pos;
@@ -485,6 +506,12 @@ impl App {
         button: winit::event::MouseButton,
         event_loop: &ActiveEventLoop,
     ) {
+        if matches!(button, winit::event::MouseButton::Right)
+            && self.rotation_camera_active
+            && self.rotation_camera_clic_droit
+        {
+            self.souris_droite_maintenue = true;
+        }
         let (mx, my) = self.mouse_pos;
         if matches!(button, winit::event::MouseButton::Left) {
             self.chat_saisie_active = false;
@@ -742,6 +769,117 @@ impl App {
                     } else {
                         self.options_cat_raccourcis[idx]
                     };
+                    if ouvert && self.options_onglet == 0 && *c == "Jeu" {
+                        // Zoom molette : activation (clic sur la valeur).
+                        {
+                            let fy = cy;
+                            let fx = px + 200.0;
+                            let fw = pw - 232.0;
+                            if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + 24.0 {
+                                self.zoom_molette_actif = !self.zoom_molette_actif;
+                                self.sauvegarder_options_generales();
+                                return true;
+                            }
+                        }
+                        // Zoom molette : sensibilité (cycle).
+                        {
+                            let fy = cy + 28.0;
+                            let fx = px + 200.0;
+                            let fw = pw - 232.0;
+                            if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + 24.0 {
+                                let vals = [0.5, 1.0, 1.5, 2.0];
+                                let cur = self.zoom_molette_sensibilite;
+                                let mut next = vals[0];
+                                for v in vals {
+                                    if v > cur + 0.01 {
+                                        next = v;
+                                        break;
+                                    }
+                                }
+                                if next <= cur + 0.01 {
+                                    next = vals[0];
+                                }
+                                self.zoom_molette_sensibilite = next;
+                                self.sauvegarder_options_generales();
+                                return true;
+                            }
+                        }
+                        // Rotation caméra : activation.
+                        {
+                            let fy = cy + 56.0;
+                            let fx = px + 200.0;
+                            let fw = pw - 232.0;
+                            if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + 24.0 {
+                                self.rotation_camera_active = !self.rotation_camera_active;
+                                self.sauvegarder_options_generales();
+                                return true;
+                            }
+                        }
+                        // Rotation : clic droit.
+                        {
+                            let fy = cy + 84.0;
+                            let fx = px + 200.0;
+                            let fw = pw - 232.0;
+                            if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + 24.0 {
+                                self.rotation_camera_clic_droit = !self.rotation_camera_clic_droit;
+                                self.sauvegarder_options_generales();
+                                return true;
+                            }
+                        }
+                        // Rotation : sensibilité (cycle).
+                        {
+                            let fy = cy + 112.0;
+                            let fx = px + 200.0;
+                            let fw = pw - 232.0;
+                            if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + 24.0 {
+                                let vals = [0.5, 1.0, 1.5, 2.0];
+                                let cur = self.rotation_camera_sensibilite;
+                                let mut next = vals[0];
+                                for v in vals {
+                                    if v > cur + 0.01 {
+                                        next = v;
+                                        break;
+                                    }
+                                }
+                                if next <= cur + 0.01 {
+                                    next = vals[0];
+                                }
+                                self.rotation_camera_sensibilite = next;
+                                self.sauvegarder_options_generales();
+                                return true;
+                            }
+                        }
+                        // Rotation : inversion.
+                        {
+                            let fy = cy + 140.0;
+                            let fx = px + 200.0;
+                            let fw = pw - 232.0;
+                            if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + 24.0 {
+                                self.rotation_camera_inversee = !self.rotation_camera_inversee;
+                                self.sauvegarder_options_generales();
+                                return true;
+                            }
+                        }
+                        // Réinitialisation.
+                        {
+                            let fy = cy + 168.0;
+                            let fx = px + 24.0;
+                            let fw = pw - 48.0;
+                            if mx >= fx && mx <= fx + fw && my >= fy && my <= fy + 24.0 {
+                                self.zoom_molette_actif = true;
+                                self.zoom_molette_sensibilite = 1.0;
+                                self.rotation_camera_active = false;
+                                self.rotation_camera_clic_droit = true;
+                                self.rotation_camera_sensibilite = 1.0;
+                                self.rotation_camera_inversee = false;
+                                self.camera_yaw = 0.0;
+                                self.sauvegarder_options_generales();
+                                return true;
+                            }
+                        }
+                        cy += 7.0 * 28.0 + 6.0;
+                        continue;
+                    }
                     if ouvert && self.options_onglet == 1 && *c == "Menus" {
                         // Champ Ouvrir Inventaire.
                         {

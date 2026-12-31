@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-31
+
+### Added
+
+- Options générales : champs pour le zoom à la molette (activation, sensibilité) et la rotation de caméra (activation, clic droit maintenu, sensibilité, inversion), avec persistance dans `options.json` et section dans la fenêtre Options (catégorie Jeu).
+- Rotation de caméra basique par glisser du clic droit maintenu, contrôlée par les options.
+- Bouton de réinitialisation des options caméra/zoom.
+
 ## [0.23.0] - 2026-12-31
 
 ### Added

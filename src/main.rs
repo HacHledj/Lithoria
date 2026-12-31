@@ -18,6 +18,7 @@ use mon_jeu_dragon::reseau::Action;
 use mon_jeu_dragon::sort::cases_dans_zone;
 
 use mon_jeu_dragon::{Contexte, Grille, Position, TypeCase};
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::time::Duration;
 use std::time::Instant;
@@ -106,6 +107,45 @@ struct DragSort {
     my: f32,
     grab_x: f32,
     grab_y: f32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OptionsGenerales {
+    #[serde(default = "og_zoom_actif_defaut")]
+    pub zoom_molette_actif: bool,
+    #[serde(default = "og_un")]
+    pub zoom_molette_sensibilite: f32,
+    #[serde(default)]
+    pub rotation_camera_active: bool,
+    #[serde(default = "og_vrai")]
+    pub rotation_camera_clic_droit: bool,
+    #[serde(default = "og_un")]
+    pub rotation_camera_sensibilite: f32,
+    #[serde(default)]
+    pub rotation_camera_inversee: bool,
+}
+
+fn og_zoom_actif_defaut() -> bool {
+    true
+}
+fn og_vrai() -> bool {
+    true
+}
+fn og_un() -> f32 {
+    1.0
+}
+
+impl Default for OptionsGenerales {
+    fn default() -> Self {
+        Self {
+            zoom_molette_actif: true,
+            zoom_molette_sensibilite: 1.0,
+            rotation_camera_active: false,
+            rotation_camera_clic_droit: true,
+            rotation_camera_sensibilite: 1.0,
+            rotation_camera_inversee: false,
+        }
+    }
 }
 
 struct App {
@@ -198,6 +238,15 @@ struct App {
     mouse_pos: (f32, f32),
     // Zoom de la camera (molette de la souris) : 1.0 par defaut.
     zoom_camera: f32,
+    camera_yaw: f32,
+    souris_droite_maintenue: bool,
+    // Options générales.
+    zoom_molette_actif: bool,
+    zoom_molette_sensibilite: f32,
+    rotation_camera_active: bool,
+    rotation_camera_clic_droit: bool,
+    rotation_camera_sensibilite: f32,
+    rotation_camera_inversee: bool,
     // Index du sort survolé dans la barre de sorts (infobulle).
     sort_survole: Option<usize>,
     // Index du sort survolé dans le panneau Sorts (infobulle).
@@ -763,13 +812,29 @@ impl App {
             let pz = (self.carte.hauteur as f32 - 1.0) - self.hero_visuel.1;
             m.camera.target = Vec3::new(px, 0.0, pz);
             let d = 8.0 * self.zoom_camera;
-            m.camera.position = Vec3::new(px, d, pz + d);
+            let yaw = self.camera_yaw;
+            m.camera.position = Vec3::new(px + d * yaw.sin(), d, pz + d * yaw.cos());
         }
     }
 
     /// Avance ou recule la camera sur le personnage (molette de la souris).
     fn zoomer_camera(&mut self, delta: f32) {
-        self.zoom_camera = (self.zoom_camera - delta * 0.001).clamp(0.4, 2.5);
+        let sens = self.zoom_molette_sensibilite;
+        self.zoom_camera = (self.zoom_camera - delta * 0.001 * sens).clamp(0.4, 2.5);
+    }
+
+    fn sauvegarder_options_generales(&self) {
+        let og = OptionsGenerales {
+            zoom_molette_actif: self.zoom_molette_actif,
+            zoom_molette_sensibilite: self.zoom_molette_sensibilite,
+            rotation_camera_active: self.rotation_camera_active,
+            rotation_camera_clic_droit: self.rotation_camera_clic_droit,
+            rotation_camera_sensibilite: self.rotation_camera_sensibilite,
+            rotation_camera_inversee: self.rotation_camera_inversee,
+        };
+        if let Ok(contenu) = serde_json::to_string_pretty(&og) {
+            let _ = std::fs::write("options.json", contenu);
+        }
     }
 }
 
@@ -986,6 +1051,13 @@ fn main() {
     {
         modules.appliquer_preferences(&prefs);
     }
+    // Chargement des options générales.
+    let mut options_gen = OptionsGenerales::default();
+    if let Ok(contenu) = std::fs::read_to_string("options.json")
+        && let Ok(og) = serde_json::from_str::<OptionsGenerales>(&contenu)
+    {
+        options_gen = og;
+    }
     if modules.get(Module::BarreSortsObjets).barre_sorts_seconde {
         modules.afficher(Module::BarreSortsObjets2, true);
     }
@@ -1055,6 +1127,14 @@ fn main() {
         dernier_instant: None,
         mouse_pos: (0.0, 0.0),
         zoom_camera: 1.0,
+        camera_yaw: 0.0,
+        souris_droite_maintenue: false,
+        zoom_molette_actif: options_gen.zoom_molette_actif,
+        zoom_molette_sensibilite: options_gen.zoom_molette_sensibilite,
+        rotation_camera_active: options_gen.rotation_camera_active,
+        rotation_camera_clic_droit: options_gen.rotation_camera_clic_droit,
+        rotation_camera_sensibilite: options_gen.rotation_camera_sensibilite,
+        rotation_camera_inversee: options_gen.rotation_camera_inversee,
         dernier_clic_titre: None,
         sort_survole: None,
         sort_survole_panneau: None,

@@ -812,6 +812,9 @@ impl App {
                         } else {
                             self.options_cat_raccourcis[idx]
                         };
+                        if ouvert && self.options_onglet == 0 && *c == "Jeu" {
+                            cy += 7.0 * 28.0 + 6.0;
+                        }
                         if ouvert && self.options_onglet == 1 && *c == "Menus" {
                             cy += 2.0 * 28.0 + 6.0;
                         }
@@ -888,6 +891,199 @@ impl App {
                     } else {
                         self.options_cat_raccourcis[idx]
                     };
+                    if ouvert && self.options_onglet == 0 && *c == "Jeu" {
+                        // Zoom molette : activation.
+                        {
+                            let row_y = cy;
+                            if row_y + 24.0 > content_top && row_y < content_bottom {
+                                m.ui_text(
+                                    px + 24.0,
+                                    row_y + 4.0,
+                                    "Zoom molette activé",
+                                    13.0,
+                                    [0.9, 0.9, 0.95, 1.0],
+                                );
+                                let val = if self.zoom_molette_actif {
+                                    "Oui"
+                                } else {
+                                    "Non"
+                                };
+                                m.ui_rect(
+                                    px + 200.0,
+                                    row_y,
+                                    pw - 232.0,
+                                    24.0,
+                                    [0.22, 0.22, 0.32, 0.95],
+                                );
+                                m.ui_text(px + 208.0, row_y + 4.0, val, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                            }
+                            cy += 28.0;
+                        }
+                        // Zoom molette : sensibilité.
+                        {
+                            let row_y = cy;
+                            if row_y + 24.0 > content_top && row_y < content_bottom {
+                                m.ui_text(
+                                    px + 24.0,
+                                    row_y + 4.0,
+                                    "Sensibilité zoom",
+                                    13.0,
+                                    [0.9, 0.9, 0.95, 1.0],
+                                );
+                                let val = format!("{:.1}x", self.zoom_molette_sensibilite);
+                                m.ui_rect(
+                                    px + 200.0,
+                                    row_y,
+                                    pw - 232.0,
+                                    24.0,
+                                    [0.22, 0.22, 0.32, 0.95],
+                                );
+                                m.ui_text(
+                                    px + 208.0,
+                                    row_y + 4.0,
+                                    &val,
+                                    13.0,
+                                    [1.0, 1.0, 1.0, 1.0],
+                                );
+                            }
+                            cy += 28.0;
+                        }
+                        // Rotation caméra : activation.
+                        {
+                            let row_y = cy;
+                            if row_y + 24.0 > content_top && row_y < content_bottom {
+                                m.ui_text(
+                                    px + 24.0,
+                                    row_y + 4.0,
+                                    "Rotation caméra activée",
+                                    13.0,
+                                    [0.9, 0.9, 0.95, 1.0],
+                                );
+                                let val = if self.rotation_camera_active {
+                                    "Oui"
+                                } else {
+                                    "Non"
+                                };
+                                m.ui_rect(
+                                    px + 200.0,
+                                    row_y,
+                                    pw - 232.0,
+                                    24.0,
+                                    [0.22, 0.22, 0.32, 0.95],
+                                );
+                                m.ui_text(px + 208.0, row_y + 4.0, val, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                            }
+                            cy += 28.0;
+                        }
+                        // Rotation : clic droit maintenu.
+                        {
+                            let row_y = cy;
+                            if row_y + 24.0 > content_top && row_y < content_bottom {
+                                m.ui_text(
+                                    px + 24.0,
+                                    row_y + 4.0,
+                                    "Rotation par clic droit",
+                                    13.0,
+                                    [0.9, 0.9, 0.95, 1.0],
+                                );
+                                let val = if self.rotation_camera_clic_droit {
+                                    "Oui"
+                                } else {
+                                    "Non"
+                                };
+                                m.ui_rect(
+                                    px + 200.0,
+                                    row_y,
+                                    pw - 232.0,
+                                    24.0,
+                                    [0.22, 0.22, 0.32, 0.95],
+                                );
+                                m.ui_text(px + 208.0, row_y + 4.0, val, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                            }
+                            cy += 28.0;
+                        }
+                        // Rotation : sensibilité.
+                        {
+                            let row_y = cy;
+                            if row_y + 24.0 > content_top && row_y < content_bottom {
+                                m.ui_text(
+                                    px + 24.0,
+                                    row_y + 4.0,
+                                    "Sensibilité rotation",
+                                    13.0,
+                                    [0.9, 0.9, 0.95, 1.0],
+                                );
+                                let val = format!("{:.1}x", self.rotation_camera_sensibilite);
+                                m.ui_rect(
+                                    px + 200.0,
+                                    row_y,
+                                    pw - 232.0,
+                                    24.0,
+                                    [0.22, 0.22, 0.32, 0.95],
+                                );
+                                m.ui_text(
+                                    px + 208.0,
+                                    row_y + 4.0,
+                                    &val,
+                                    13.0,
+                                    [1.0, 1.0, 1.0, 1.0],
+                                );
+                            }
+                            cy += 28.0;
+                        }
+                        // Rotation : inversion.
+                        {
+                            let row_y = cy;
+                            if row_y + 24.0 > content_top && row_y < content_bottom {
+                                m.ui_text(
+                                    px + 24.0,
+                                    row_y + 4.0,
+                                    "Inverser rotation",
+                                    13.0,
+                                    [0.9, 0.9, 0.95, 1.0],
+                                );
+                                let val = if self.rotation_camera_inversee {
+                                    "Oui"
+                                } else {
+                                    "Non"
+                                };
+                                m.ui_rect(
+                                    px + 200.0,
+                                    row_y,
+                                    pw - 232.0,
+                                    24.0,
+                                    [0.22, 0.22, 0.32, 0.95],
+                                );
+                                m.ui_text(px + 208.0, row_y + 4.0, val, 13.0, [1.0, 1.0, 1.0, 1.0]);
+                            }
+                            cy += 28.0;
+                        }
+                        // Réinitialisation.
+                        {
+                            let row_y = cy;
+                            if row_y + 24.0 > content_top && row_y < content_bottom {
+                                let (mmx, mmy) = self.mouse_pos;
+                                let survol = mmx >= px + 24.0
+                                    && mmx <= px + pw - 24.0
+                                    && mmy >= row_y
+                                    && mmy <= row_y + 24.0;
+                                let bg = if survol {
+                                    [0.35, 0.35, 0.52, 1.0]
+                                } else {
+                                    [0.22, 0.22, 0.32, 0.95]
+                                };
+                                m.ui_rect(px + 24.0, row_y, pw - 48.0, 24.0, bg);
+                                m.ui_text(
+                                    px + 32.0,
+                                    row_y + 4.0,
+                                    "Réinitialiser les options caméra/zoom",
+                                    13.0,
+                                    [1.0, 1.0, 1.0, 1.0],
+                                );
+                            }
+                            cy += 28.0;
+                        }
+                    }
                     if ouvert && self.options_onglet == 1 && *c == "Menus" {
                         // Champ Ouvrir Inventaire.
                         {
