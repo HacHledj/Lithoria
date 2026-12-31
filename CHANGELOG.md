@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-31
+
+### Added
+
+- Rendu 3D : méthode `Moteur3D::dessiner_modele_dev_anime` avec animation procédurale (bob vertical, balancier des jambes et oscillation des bras), yaw piloté par le déplacement.
+
+### Changed
+
+- Rendu 3D : `dessiner_modele_dev` (statique) conservé ; `dessiner_modele_dev_anime` utilisé dans `rendre_frame`.
+
 ## [0.22.0] - 2026-12-31
 
 ### Added

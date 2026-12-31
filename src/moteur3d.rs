@@ -212,6 +212,12 @@ pub struct Moteur3D {
     mesure_plancher_haut: f32,
     // Dessins différés (infobulles) pour qu'ils passent au-dessus de tout.
     pub ui_post_draws: Vec<PostDraw>,
+    // Animation du modèle Dev.
+    dev_yaw: f32,
+    dev_phase: f32,
+    dev_intensite: f32,
+    dev_derniere_pos: Option<(f32, f32)>,
+    dev_dernier_temps: Option<std::time::Instant>,
 }
 
 impl Moteur3D {
@@ -635,6 +641,11 @@ impl Moteur3D {
             mesure_max: (f32::NEG_INFINITY, f32::NEG_INFINITY),
             mesure_plancher_haut: f32::NEG_INFINITY,
             ui_post_draws: Vec::new(),
+            dev_yaw: 0.0,
+            dev_phase: 0.0,
+            dev_intensite: 0.0,
+            dev_derniere_pos: None,
+            dev_dernier_temps: None,
         }
     }
 
@@ -929,6 +940,129 @@ impl Moteur3D {
             ),
             ardoise_fonce,
         );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn dessiner_modele_dev_anime(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        vp: Mat4,
+        pos: Vec3,
+        yaw: f32,
+        phase_marche: f32,
+        intensite: f32,
+    ) {
+        let k = intensite.clamp(0.0, 1.0);
+        let osc = phase_marche.sin() * k;
+        let bob_y = phase_marche.sin().abs() * 0.035 * k;
+
+        let base = Mat4::from_translation(pos) * Mat4::from_rotation_y(yaw);
+
+        let ardoise = [0.23, 0.25, 0.30];
+        let ardoise_fonce = [0.13, 0.15, 0.19];
+        let or = [0.85, 0.72, 0.28];
+        let cyan = [0.22, 0.80, 0.90];
+        let vert_discret = [0.22, 0.56, 0.34];
+
+        let mut draw_part = move |m: &mut Self, local: Mat4, color: [f32; 3]| {
+            m.dessiner_boite_matrice(encoder, view, vp, base * local, color);
+        };
+
+        let buste = Mat4::from_translation(Vec3::new(0.0, bob_y, 0.0));
+        draw_part(
+            self,
+            buste
+                * Mat4::from_translation(Vec3::new(0.0, 0.22, 0.0))
+                * Mat4::from_scale(Vec3::new(0.50, 0.62, 0.30)),
+            ardoise,
+        );
+        draw_part(
+            self,
+            buste
+                * Mat4::from_translation(Vec3::new(0.0, 0.24, 0.16))
+                * Mat4::from_scale(Vec3::new(0.14, 0.22, 0.10)),
+            vert_discret,
+        );
+        draw_part(
+            self,
+            buste
+                * Mat4::from_translation(Vec3::new(0.0, 0.24, -0.18))
+                * Mat4::from_scale(Vec3::new(0.26, 0.30, 0.14)),
+            ardoise_fonce,
+        );
+        draw_part(
+            self,
+            buste
+                * Mat4::from_translation(Vec3::new(0.0, -0.11, 0.0))
+                * Mat4::from_scale(Vec3::new(0.54, 0.09, 0.32)),
+            or,
+        );
+
+        draw_part(
+            self,
+            buste
+                * Mat4::from_translation(Vec3::new(0.0, 0.74, 0.0))
+                * Mat4::from_scale(Vec3::new(0.38, 0.38, 0.36)),
+            ardoise,
+        );
+        for x in [-0.09_f32, 0.0_f32, 0.09_f32] {
+            let z = if x == 0.0 { 0.19 } else { 0.18 };
+            let w = if x == 0.0 { 0.11 } else { 0.10 };
+            draw_part(
+                self,
+                buste
+                    * Mat4::from_translation(Vec3::new(x, 0.74, z))
+                    * Mat4::from_scale(Vec3::new(w, 0.11, 0.10)),
+                cyan,
+            );
+        }
+        draw_part(
+            self,
+            buste
+                * Mat4::from_translation(Vec3::new(0.0, 0.99, -0.02))
+                * Mat4::from_scale(Vec3::new(0.09, 0.13, 0.09)),
+            or,
+        );
+
+        let angle_bras = osc * 0.55;
+        for (cote, signe) in [(-1.0_f32, 1.0_f32), (1.0_f32, -1.0_f32)] {
+            let pivot_epaule = buste
+                * Mat4::from_translation(Vec3::new(cote * 0.34, 0.45, 0.0))
+                * Mat4::from_rotation_x(signe * angle_bras);
+            draw_part(
+                self,
+                pivot_epaule * Mat4::from_scale(Vec3::new(0.18, 0.16, 0.20)),
+                or,
+            );
+            draw_part(
+                self,
+                pivot_epaule
+                    * Mat4::from_translation(Vec3::new(cote * 0.02, -0.31, 0.0))
+                    * Mat4::from_scale(Vec3::new(0.15, 0.54, 0.16)),
+                ardoise_fonce,
+            );
+        }
+
+        let angle_jambe = osc * 0.50;
+        for (cote, signe) in [(-1.0_f32, -1.0_f32), (1.0_f32, 1.0_f32)] {
+            let pivot_hanche = Mat4::from_translation(Vec3::new(cote * 0.13, -0.14, 0.0))
+                * Mat4::from_rotation_x(signe * angle_jambe);
+            draw_part(
+                self,
+                pivot_hanche
+                    * Mat4::from_translation(Vec3::new(0.0, -0.11, 0.0))
+                    * Mat4::from_scale(Vec3::new(0.18, 0.28, 0.18)),
+                ardoise_fonce,
+            );
+            draw_part(
+                self,
+                pivot_hanche
+                    * Mat4::from_translation(Vec3::new(0.0, -0.31, 0.04))
+                    * Mat4::from_scale(Vec3::new(0.20, 0.12, 0.22)),
+                ardoise_fonce,
+            );
+        }
     }
 
     // --- UI helpers ---
@@ -1410,12 +1544,38 @@ impl Moteur3D {
                 [0.0, 0.8, 0.8],
             );
         }
-        self.dessiner_modele_dev(
+        // Animation du modèle Dev : yaw depuis le déplacement, bob/balancier.
+        let now = std::time::Instant::now();
+        let dt = self
+            .dev_dernier_temps
+            .map(|t| (now - t).as_secs_f32())
+            .unwrap_or(0.0)
+            .min(0.1);
+        self.dev_dernier_temps = Some(now);
+        let (jx, jz) = (joueur.0, joueur.1);
+        let mut intensite = self.dev_intensite;
+        if let Some((px, pz)) = self.dev_derniere_pos {
+            let dx = jx - px;
+            let dz = jz - pz;
+            let dist = (dx * dx + dz * dz).sqrt();
+            if dist > 0.001 {
+                self.dev_yaw = dx.atan2(dz);
+                self.dev_phase += dist * 6.0;
+                intensite = (intensite + dt * 8.0).min(1.0);
+            } else {
+                intensite = (intensite - dt * 6.0).max(0.0);
+            }
+        }
+        self.dev_intensite = intensite;
+        self.dev_derniere_pos = Some((jx, jz));
+        self.dessiner_modele_dev_anime(
             &mut encoder,
             &texture_view,
             vp,
             Vec3::new(joueur.0, 0.5, joueur.1),
-            0.0,
+            self.dev_yaw,
+            self.dev_phase,
+            intensite,
         );
         if let Some((mx, mz)) = monstre {
             self.dessiner_cube(
