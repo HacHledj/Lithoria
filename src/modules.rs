@@ -932,7 +932,7 @@ impl ModulesHud {
             return Vec::new();
         }
         let hauteur = 26.0;
-        let y = 8.0;
+        let y = 10.0;
         let marge = 10.0;
         let espace = 4.0;
         // Décalage pour laisser la place au bouton Menu Principal et au bouton
@@ -1680,7 +1680,7 @@ mod tests {
             assert!(Module::TOUS.contains(m));
             assert!(!m.est_panneau());
             let (x, y, w, h) = b.rect;
-            assert!(x >= 0.0 && y == 8.0 && x + w <= 1000.0 - 10.0 + 0.01 && h > 0.0);
+            assert!(x >= 0.0 && y == 10.0 && x + w <= 1000.0 - 10.0 + 0.01 && h > 0.0);
         }
         // Le dernier bouton touche le bord droit et les boutons ne se chevauchent pas.
         let dernier = &boutons[boutons.len() - 1].1.rect;

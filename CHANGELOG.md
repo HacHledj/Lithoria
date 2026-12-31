@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-31
+
+### Fixed
+
+- Alignement du haut des boutons fixes des modules avec le nouveau bouton carré (passage de y = 8 a y = 10), pour que tous les boutons du haut a droite partagent la meme ligne.
+
 ## [0.19.0] - 2026-12-31
 
 ### Added
