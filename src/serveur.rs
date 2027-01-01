@@ -395,6 +395,9 @@ mod tests {
                 && e.carte == attendue
             {
                 assert_eq!(e.pos_joueur, Position::nouveau(2, 3));
+                assert_eq!(e.carte_chemin, "data/map_2.json");
+                assert_eq!(e.monstre_pos, Some(attendue.position_spawn_monstre()));
+                assert_eq!(e.hero_visuel, (2.0, 3.0));
                 assert_eq!(e.mode, crate::Mode::Exploration);
                 assert_eq!(e.message_jeu, "Nouvelle zone : data/map_2.json.");
                 break;

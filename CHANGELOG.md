@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.33.0] - 2027-01-01
+
+### Added
+
+- `EtatSim` transporte désormais `carte_chemin`, `hero_visuel`, `monstre_pos` et `monstre_visuel` : le client connecté affiche le monstre (case en exploration, position interpolée en combat), les sorties de la carte reçue et le suivi fluide du héros sans téléportation case par case.
+- `EtatSim::appliquer_sur(&mut SimState)` : report de l'état autoritaire (carte, chemin de carte, position, position visuelle interpolée, monstre exploration/combat) dans le `SimState` local du client connecté.
+- Déconnexion serveur explicite en `Mode::Multijoueur` : panneau « CONNEXION AU SERVEUR PERDUE » avec la raison, `R` pour se reconnecter au serveur local, `Échap` pour revenir en mode local (plus de repli solo silencieux).
+- `PLAN.md` restructuré : une seule section « Étape 5 », formulations macroquad obsolètes retirées (moteur `wgpu` + `winit`), section « Liste d'attente (UI d'entrée & visibilité) » avec l'écran-titre et la liste des serveurs.
+
+### Changed
+
+- `main.rs` : la synchronisation multijoueur passe par `EtatSim::appliquer_sur` ; le rendu du monstre en `Mode::Multijoueur` utilise l'état reçu du serveur (plus de monstre invisible).
+- `rendu_frame.rs` : la déconnexion n'efface plus la connexion au profit du mode exploration local ; elle affiche un état explicite et attend `R` ou `Échap`.
+- `reseau` : `MessageServeur` et `EtatSim` n'exigent plus `Eq` (présence de coordonnées visuelles `f32`).
+
 ## [0.32.0] - 2027-01-01
 
 ### Added

@@ -33,7 +33,7 @@ pub enum MessageClient {
 }
 
 /// Message envoyé par le serveur à un client.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum MessageServeur {
     /// Confirmation d'entrée, avec l'identifiant du joueur.
     Bienvenue { id: u32 },
@@ -73,11 +73,19 @@ pub struct EtatCombatReseau {
 }
 
 /// Instantané autoritaire du `SimState` du serveur.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EtatSim {
     pub mode: Mode,
     pub carte: Grille,
+    /// Chemin de la carte courante (mis à jour sur une sortie).
+    pub carte_chemin: String,
     pub pos_joueur: Position,
+    /// Position visuelle interpolée du héros (suivi fluide côté client).
+    pub hero_visuel: (f32, f32),
+    /// Monstre en exploration (case où il se trouve).
+    pub monstre_pos: Option<Position>,
+    /// Position visuelle interpolée du monstre.
+    pub monstre_visuel: (f32, f32),
     pub message_jeu: String,
     pub heros: Heros,
     pub combat: Option<EtatCombatReseau>,
@@ -114,10 +122,36 @@ impl EtatSim {
         EtatSim {
             mode: sim.mode,
             carte: sim.carte.clone(),
+            carte_chemin: sim.carte_chemin.clone(),
             pos_joueur: sim.pos_joueur,
+            hero_visuel: sim.hero_visuel,
+            monstre_pos: sim.monstre_pos,
+            monstre_visuel: sim.monstre_visuel,
             message_jeu: sim.message_jeu.clone(),
             heros: sim.heros.clone(),
             combat,
+        }
+    }
+
+    /// Reporte l'état autoritaire reçu dans le `SimState` local (rendu du
+    /// client connecté). L'état serveur reste la seule source de vérité :
+    /// carte, chemin de carte, position, position visuelle interpolée et
+    /// monstre (exploration ou combat) sont recopiés tels quels.
+    pub fn appliquer_sur(&self, sim: &mut SimState) {
+        if sim.carte != self.carte {
+            sim.carte = self.carte.clone();
+        }
+        sim.carte_chemin = self.carte_chemin.clone();
+        sim.pos_joueur = self.pos_joueur;
+        sim.hero_visuel = self.hero_visuel;
+        sim.message_jeu = self.message_jeu.clone();
+        sim.heros = self.heros.clone();
+        if let Some(combat) = self.combat.as_ref() {
+            sim.monstre_pos = Some(combat.pos_monstre);
+            sim.monstre_visuel = (combat.pos_monstre.x as f32, combat.pos_monstre.y as f32);
+        } else {
+            sim.monstre_pos = self.monstre_pos;
+            sim.monstre_visuel = self.monstre_visuel;
         }
     }
 }
@@ -177,7 +211,11 @@ mod tests {
         let etat = EtatSim::depuis(&sim);
         assert_eq!(etat.mode, Mode::Exploration);
         assert_eq!(etat.carte, carte);
+        assert_eq!(etat.carte_chemin, "");
         assert_eq!(etat.pos_joueur, Position::nouveau(0, 0));
+        assert_eq!(etat.hero_visuel, (0.0, 0.0));
+        assert!(etat.monstre_pos.is_some());
+        assert_eq!(etat.monstre_pos, sim.monstre_pos);
         assert_eq!(etat.heros, sim.heros);
         assert!(etat.combat.is_none());
 
@@ -185,5 +223,49 @@ mod tests {
         let texte = serde_json::to_string(&MessageServeur::Etat(Box::new(etat.clone()))).unwrap();
         let relu: MessageServeur = serde_json::from_str(&texte).unwrap();
         assert_eq!(relu, MessageServeur::Etat(Box::new(etat)));
+    }
+
+    #[test]
+    fn etat_sim_applique_monstre_carte_et_interpolation_au_sim_local() {
+        let mut carte = Grille::nouvelle(6, 6, TypeCase::Herbe);
+        carte.sorties.push(crate::Sortie {
+            x: 5,
+            y: 5,
+            destination: "data/map_2.json".to_string(),
+            spawn_x: 0,
+            spawn_y: 0,
+        });
+        let mut serveur = SimState::nouveau(
+            Heros::par_defaut(),
+            carte.clone(),
+            Box::new(PersistanceMemoire::nouvelle()),
+        );
+        serveur.monstre_pos = None;
+        serveur
+            .appliquer(Commande::Deplacer(Position::nouveau(2, 0)))
+            .unwrap();
+        serveur.tick(0.05);
+        assert!(serveur.hero_visuel.0 > 0.0 && serveur.hero_visuel.0 < 2.0);
+        serveur.monstre_pos = Some(Position::nouveau(4, 2));
+        serveur.monstre_visuel = (4.0, 2.0);
+        let etat = EtatSim::depuis(&serveur);
+        assert_eq!(etat.hero_visuel, serveur.hero_visuel);
+        assert_eq!(etat.monstre_pos, Some(Position::nouveau(4, 2)));
+
+        // Le SimState local du client reçoit la carte, le chemin, la position
+        // visuelle interpolée et le monstre sans autorité locale.
+        let mut local = SimState::nouveau(
+            Heros::par_defaut(),
+            Grille::nouvelle(2, 2, TypeCase::Herbe),
+            Box::new(PersistanceMemoire::nouvelle()),
+        );
+        local.mode = Mode::Multijoueur;
+        etat.appliquer_sur(&mut local);
+        assert_eq!(local.carte, carte);
+        assert_eq!(local.pos_joueur, serveur.pos_joueur);
+        assert_eq!(local.hero_visuel, serveur.hero_visuel);
+        assert_eq!(local.monstre_pos, Some(Position::nouveau(4, 2)));
+        assert_eq!(local.monstre_visuel, (4.0, 2.0));
+        assert_eq!(local.mode, Mode::Multijoueur);
     }
 }

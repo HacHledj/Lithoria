@@ -143,8 +143,10 @@ impl ClientReseau {
 #[cfg(all(test, feature = "server"))]
 mod tests {
     use super::*;
+    use crate::personnage::Heros;
     use crate::serveur;
-    use crate::{Mode, Position};
+    use crate::sim::{PersistanceMemoire, SimState};
+    use crate::{Grille, Mode, Position, TypeCase};
     use std::net::TcpListener;
     use std::time::{Duration, Instant};
 
@@ -176,6 +178,8 @@ mod tests {
         let etat = client.etat.as_ref().unwrap();
         assert_eq!(etat.heros, crate::personnage::Heros::par_defaut());
         assert_eq!(etat.pos_joueur, Position::nouveau(0, 0));
+        assert_eq!(etat.carte_chemin, "data/map_depart.json");
+        assert!(etat.monstre_pos.is_some());
 
         // Déplacement : le serveur l'applique et renvoie la nouvelle position.
         client
@@ -225,5 +229,34 @@ mod tests {
             alice.etat.as_ref().map(|e| e.pos_joueur),
             bob.etat.as_ref().map(|e| e.pos_joueur)
         );
+    }
+
+    #[test]
+    fn client_detecte_la_deconnexion_du_serveur() {
+        // Serveur minimal : envoie Bienvenue et un Etat, puis ferme la connexion.
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let adresse = listener.local_addr().unwrap().to_string();
+        thread::spawn(move || {
+            let (mut flux, _) = listener.accept().unwrap();
+            let mut lecture = BufReader::new(flux.try_clone().unwrap());
+            let _: Option<MessageClient> = lire_message(&mut lecture).unwrap();
+            let sim = SimState::nouveau(
+                Heros::par_defaut(),
+                Grille::nouvelle(4, 4, TypeCase::Herbe),
+                Box::new(PersistanceMemoire::nouvelle()),
+            );
+            let etat = EtatSim::depuis(&sim);
+            ecrire_message(&mut flux, &MessageServeur::Bienvenue { id: 1 }).unwrap();
+            ecrire_message(&mut flux, &MessageServeur::Etat(Box::new(etat))).unwrap();
+        });
+
+        let mut client = ClientReseau::connecter(&adresse, "Joueur").unwrap();
+        attendre(&mut client, |c| c.etat.is_some());
+        // Le serveur ferme le flux : le client passe en état déconnecté sans
+        // effacer le dernier état autoritaire reçu.
+        attendre(&mut client, |c| !c.connecte);
+        let etat = client.etat.as_ref().unwrap();
+        assert!(etat.monstre_pos.is_some());
+        assert!(client.envoyer_commande(Commande::FinDeTour).is_err());
     }
 }

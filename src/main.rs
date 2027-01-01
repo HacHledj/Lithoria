@@ -144,6 +144,8 @@ struct App {
     chat_track_h: f32,
     // Multijoueur.
     client: Option<ClientReseau>,
+    // Raison explicite de la déconnexion serveur (R = reconnecter, Échap = local).
+    deconnexion_serveur: Option<String>,
     // Temps.
     dernier_instant: Option<Instant>,
     mouse_pos: (f32, f32),
@@ -388,18 +390,13 @@ impl App {
                 self.index_carte = i;
             }
         }
-        // En mode connecté, le client se contente d'afficher la carte et la
-        // position reçues du serveur dans EtatSim (aucune autorité locale).
+        // En mode connecté, le client se contente d'afficher la carte, les
+        // sorties, le monstre et la position visuelle reçus du serveur dans
+        // EtatSim (aucune autorité locale).
         if self.sim.mode == Mode::Multijoueur
             && let Some(etat) = self.client.as_ref().and_then(|c| c.etat.as_ref())
         {
-            if self.sim.carte != etat.carte {
-                self.sim.carte = etat.carte.clone();
-            }
-            self.sim.pos_joueur = etat.pos_joueur;
-            self.sim.hero_visuel = (etat.pos_joueur.x as f32, etat.pos_joueur.y as f32);
-            self.sim.message_jeu = etat.message_jeu.clone();
-            self.sim.heros = etat.heros.clone();
+            etat.appliquer_sur(&mut self.sim);
         }
         if let Some(m) = self.moteur.as_mut() {
             let px = self.sim.hero_visuel.0;
@@ -408,6 +405,20 @@ impl App {
             let d = 8.0 * self.zoom_camera;
             let yaw = self.camera_yaw;
             m.camera.position = Vec3::new(px + d * yaw.sin(), d, pz + d * yaw.cos());
+        }
+    }
+
+    /// Tente de rétablir la connexion au serveur local après une déconnexion.
+    fn tenter_reconnexion(&mut self) {
+        match ClientReseau::connecter(mon_jeu_dragon::reseau::ADRESSE_LOCALE, &self.sim.heros.nom) {
+            Ok(client) => {
+                self.client = Some(client);
+                self.deconnexion_serveur = None;
+                self.sim.message_jeu = "Reconnecté au serveur local.".to_string();
+            }
+            Err(e) => {
+                self.deconnexion_serveur = Some(format!("Reconnexion impossible : {}", e));
+            }
         }
     }
 
@@ -724,6 +735,7 @@ fn main() {
         chat_track_h: 0.0,
         sort_selectionne: false,
         client: None,
+        deconnexion_serveur: None,
         dernier_instant: None,
         mouse_pos: (0.0, 0.0),
         zoom_camera: 1.0,

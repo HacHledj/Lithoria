@@ -42,9 +42,14 @@ impl App {
                 }
             }
             if let Some(raison) = perte {
+                // Pas de repli solo silencieux : on affiche un état explicite
+                // de déconnexion (R = reconnecter, Échap = revenir en local).
                 self.client = None;
-                self.sim.mode = Mode::Exploration;
-                self.sim.message_jeu = format!("Connexion fermée : {}", raison);
+                self.deconnexion_serveur = Some(raison.clone());
+                self.sim.message_jeu = format!(
+                    "Connexion au serveur perdue : {}. R : se reconnecter | Échap : revenir en local.",
+                    raison
+                );
             }
         }
 
@@ -122,7 +127,38 @@ impl App {
             if self.sim.mode == Mode::Multijoueur {
                 m.ui_text(20.0, 40.0, "MULTIJOUEUR", 24.0, [1.0, 0.65, 0.0, 1.0]);
                 let mut y = 66.0;
-                if let Some(c) = self.client.as_ref() {
+                if let Some(raison) = self.deconnexion_serveur.as_ref() {
+                    let sw = m.size.width as f32;
+                    let sh = m.size.height as f32;
+                    let pw = 620.0_f32;
+                    let ph = 190.0_f32;
+                    let px = ((sw - pw) / 2.0).max(0.0);
+                    let py = ((sh - ph) / 2.0).max(0.0);
+                    m.ui_rect(px, py, pw, ph, [0.08, 0.06, 0.1, 0.95]);
+                    m.ui_rect(px, py, pw, 2.0, [1.0, 0.4, 0.4, 1.0]);
+                    m.ui_text(
+                        px + 20.0,
+                        py + 18.0,
+                        "CONNEXION AU SERVEUR PERDUE",
+                        24.0,
+                        [1.0, 0.4, 0.4, 1.0],
+                    );
+                    m.ui_text(px + 20.0, py + 58.0, raison, 18.0, [1.0, 1.0, 1.0, 1.0]);
+                    m.ui_text(
+                        px + 20.0,
+                        py + 100.0,
+                        "R : se reconnecter au serveur local",
+                        18.0,
+                        [0.83, 0.88, 1.0, 1.0],
+                    );
+                    m.ui_text(
+                        px + 20.0,
+                        py + 130.0,
+                        "Échap : revenir en mode local",
+                        18.0,
+                        [0.83, 0.88, 1.0, 1.0],
+                    );
+                } else if let Some(c) = self.client.as_ref() {
                     match c.etat.as_ref() {
                         Some(etat) => {
                             let mode = match etat.mode {
@@ -2360,7 +2396,25 @@ impl App {
                     self.sim.monstre_visuel.0,
                     (h - 1) as f32 - self.sim.monstre_visuel.1,
                 )),
-                Mode::Multijoueur => None,
+                Mode::Multijoueur => {
+                    // En mode connecté, le monstre vient de l'état autoritaire
+                    // reçu : position interpolée en combat, case en exploration.
+                    let en_combat = self
+                        .client
+                        .as_ref()
+                        .and_then(|c| c.etat.as_ref())
+                        .is_some_and(|e| e.combat.is_some());
+                    if en_combat {
+                        Some((
+                            self.sim.monstre_visuel.0,
+                            (h - 1) as f32 - self.sim.monstre_visuel.1,
+                        ))
+                    } else {
+                        self.sim
+                            .monstre_pos
+                            .map(|p| (p.x as f32, (h - 1) as f32 - p.y as f32))
+                    }
+                }
             };
             // extra cubes: editor cursor
             let mut extra: Vec<(f32, f32, [f32; 3])> = Vec::new();

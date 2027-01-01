@@ -2342,6 +2342,7 @@ impl App {
                     c.quitter();
                 }
                 self.client = None;
+                self.deconnexion_serveur = None;
                 self.sim.mode = Mode::Exploration;
                 self.sim.message_jeu = "Multijoueur quitté.".to_string();
                 self.mettre_a_jour_titre();
@@ -2807,6 +2808,15 @@ impl App {
 
             // Multijoueur
             if self.sim.mode == Mode::Multijoueur {
+                if self.deconnexion_serveur.is_some() {
+                    // État explicite de déconnexion : R tente la reconnexion,
+                    // Échap (traité plus haut) revient en mode local.
+                    if code == KeyCode::KeyR {
+                        self.tenter_reconnexion();
+                    }
+                    self.mettre_a_jour_titre();
+                    return;
+                }
                 let mut perte: Option<String> = None;
                 if let Some(c) = self.client.as_mut() {
                     c.mettre_a_jour();
@@ -2824,8 +2834,11 @@ impl App {
                 }
                 if let Some(raison) = perte {
                     self.client = None;
-                    self.sim.mode = Mode::Exploration;
-                    self.sim.message_jeu = format!("Connexion fermée : {}", raison);
+                    self.deconnexion_serveur = Some(raison.clone());
+                    self.sim.message_jeu = format!(
+                        "Connexion au serveur perdue : {}. R : se reconnecter | Échap : revenir en local.",
+                        raison
+                    );
                 }
                 self.mettre_a_jour_titre();
                 return;
