@@ -25,6 +25,26 @@ RPG tactique tour par tour en Rust (**Lithoria**), avec moteur 3D maison (`wgpu`
 - [x] **0.36.9** : vrai tirage aléatoire des cases de placement au lancement du combat (8 bleues + 8 rouges dans un rayon de 10 PO, disjointes, stockées dans `Partie` et propagées via `EtatCombatReseau`).
 - [x] **0.40.0** : comptes avec mot de passe ; un `SimState` / héros chargé et sauvegardé par joueur côté serveur ; suppression du mode hors ligne.
 - [x] **0.41.0** : voir les autres joueurs présents sur la même carte.
+- [x] **0.42.0** : connexion au compte sur l'écran titre, puis choix du serveur.
+
+## Limites à connaître
+
+- [ ] Le mot de passe circule sans chiffrement : le jeu n'accepte donc qu'un serveur sur la même machine. À chiffrer avant toute mise en ligne.
+- [ ] Se déconnecter en plein combat permet d'y échapper.
+- [ ] La position et la carte ne sont pas conservées entre deux connexions.
+- [ ] Un échec de sauvegarde est signalé dans la console du serveur, pas au joueur.
+
+## Encore vides (pas encore développés, ce ne sont pas des bugs)
+
+- [ ] Les petits boutons sous « Fin de tour ».
+- [ ] Les options Interface, Affichage et Son.
+- [ ] Les textes des quêtes, du groupe et des altérations.
+
+## Reste à faire (gros chantiers)
+
+- [ ] **Combat à plusieurs** : chaque joueur combat encore seul.
+- [ ] **Avant une mise en ligne** : chiffrement, limitation des messages et des connexions abusives, journaux, tests de charge, mesure des performances.
+- [ ] **Contenu** : classes, sorts, monstres et cartes sont au stade du prototype.
 
 ## Contenu & monde (étapes 5–6)
 
@@ -35,5 +55,5 @@ RPG tactique tour par tour en Rust (**Lithoria**), avec moteur 3D maison (`wgpu`
 
 ## Liste d'attente (UI d'entrée & visibilité)
 
-- [ ] **Écran-titre & sélection serveur** : logo + titre **Lithoria**, bouton **Jouer** → liste des serveurs → connexion sur la position sauvegardée côté serveur (à lancer une fois la boucle multijoueur stable).
+- [ ] **Reprise de position** : « Jouer » doit reprendre à la position sauvegardée côté serveur.
 - [ ] **Communication (étape 7)** : GIF/vidéo `wgpu` dans le `README.md`, lien Discord, devlogs courts (`r/rust_gamedev`, `r/indiegames`, `r/tacticalrpg`), releases GitHub / itch.io.
