@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.1] - 2027-01-01
+
+### Fixed
+
+- `saisie.rs` : la touche Espace ne permettait pas de passer son tour en combat (exécution locale prématurée `self.sim.appliquer(Commande::FinDeTour)` avec `return` avant le bloc réseau). Suppression de ce bloc ; en présence du client, Espace envoie uniquement `Commande::FinDeTour` via `self.client.as_mut().envoyer_commande(...)` avec les gardes `Mode::Combat`, `!combat_termine` et `!chat_saisie_active`. Le raccourci « Fin de tour » est désactivé en mode réseau pour laisser le bloc réseau gérer l'envoi.
+- `saisie.rs` : le `return;` du bloc de déconnexion et la mise à jour réseau restent propres et sans doublon.
+
+### Added
+
+- Test de non-régression serveur : `Commande::FinDeTour` fait passer le tour en combat (`camp_actif` passe de Joueur à Monstre).
+
 ## [0.36.0] - 2027-01-01
 
 ### Added

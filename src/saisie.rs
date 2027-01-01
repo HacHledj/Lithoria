@@ -2561,6 +2561,8 @@ impl App {
         if self.sim.mode == Mode::Combat
             && !self.sim.partie.combat_termine
             && self.est_raccourci_fin_de_tour(code, text.as_deref())
+            && self.client.is_none()
+            && self.deconnexion_serveur.is_none()
         {
             match self.sim.appliquer(Commande::FinDeTour) {
                 Ok(()) => {
@@ -2870,13 +2872,6 @@ impl App {
                     self.mettre_a_jour_titre();
                     return;
                 }
-                if code == KeyCode::Space && self.sim.partie.etat.est_tour_joueur() {
-                    if let Err(refus) = self.sim.appliquer(Commande::FinDeTour) {
-                        eprintln!("Commande refusée : {}", refus);
-                    }
-                    self.mettre_a_jour_titre();
-                    return;
-                }
             }
 
             // Réseau
@@ -2900,6 +2895,9 @@ impl App {
                                 .unwrap_or_else(|| "Connexion perdue.".to_string()),
                         );
                     } else if code == KeyCode::Space
+                        && self.sim.mode == Mode::Combat
+                        && !self.sim.partie.combat_termine
+                        && !self.sim.chat_saisie_active
                         && let Err(e) = c.envoyer_commande(Commande::FinDeTour)
                     {
                         eprintln!("Envoi de commande impossible : {}", e);

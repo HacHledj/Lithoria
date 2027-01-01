@@ -521,4 +521,54 @@ mod tests {
             autre => panic!("refus attendu, reçu {:?}", autre),
         }
     }
+
+    #[test]
+    fn serveur_applique_fin_de_tour_en_combat() {
+        use crate::combat::Camp;
+        use crate::TypeCase;
+        let mut sim = SimState::nouveau(
+            Heros::par_defaut(),
+            Grille::nouvelle(6, 6, TypeCase::Herbe),
+            Box::new(crate::sim::PersistanceMemoire::nouvelle()),
+        );
+        sim.mode = crate::Mode::Combat;
+        sim.partie.placement_termine = true;
+        sim.partie.pos_heros = Position::nouveau(1, 0);
+        sim.partie.pos_monstre = Position::nouveau(3, 0);
+        sim.partie.etat.camp_actif = Camp::Joueur;
+        sim.partie.etat_joueur = sim.partie.etat.clone();
+        let adresse = demarrer_serveur_avec(sim);
+        let (mut flux, mut lecture) = connecter(&adresse);
+        ecrire_message(
+            &mut flux,
+            &MessageClient::Rejoindre {
+                nom: "Alice".to_string(),
+            },
+        )
+        .unwrap();
+        assert_eq!(lire(&mut lecture), MessageServeur::Bienvenue { id: 1 });
+        let _ = lire(&mut lecture); // état initial
+
+        ecrire_message(
+            &mut flux,
+            &MessageClient::Commande(Commande::FinDeTour),
+        )
+        .unwrap();
+        let debut = Instant::now();
+        let mut ok = false;
+        while debut.elapsed() < Duration::from_secs(5) && !ok {
+            match lire(&mut lecture) {
+                MessageServeur::Refus { raison } => panic!("refus inattendu : {}", raison),
+                MessageServeur::Etat(e) => {
+                    if let Some(c) = e.combat.as_ref()
+                        && c.camp_actif == Camp::Monstre
+                    {
+                        ok = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+        assert!(ok, "le tour n'est pas passé au monstre");
+    }
 }
