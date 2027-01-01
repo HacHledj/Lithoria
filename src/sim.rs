@@ -312,20 +312,41 @@ impl SimState {
     }
 
     pub fn equiper(&mut self, index: usize) -> Result<String, String> {
+        self.verifier_heros_modifiable()?;
         let message = self.heros.equiper(index)?;
-        self.sauvegarder_heros();
+        self.heros_modifie();
         Ok(message)
     }
 
     pub fn retirer(&mut self, emplacement: Emplacement) -> Result<String, String> {
+        self.verifier_heros_modifiable()?;
         let message = self.heros.retirer(emplacement)?;
-        self.sauvegarder_heros();
+        self.heros_modifie();
         Ok(message)
+    }
+
+    /// Équipement et caractéristiques ne changent qu'en exploration ou pendant
+    /// la phase de placement.
+    fn verifier_heros_modifiable(&self) -> Result<(), String> {
+        if self.mode == Mode::Combat
+            && (self.partie.placement_termine || self.partie.combat_termine)
+        {
+            return Err("Impossible pendant le combat.".to_string());
+        }
+        Ok(())
+    }
+
+    fn heros_modifie(&mut self) {
+        if self.mode == Mode::Combat {
+            self.partie.actualiser_heros(&self.heros);
+        }
+        self.sauvegarder_heros();
     }
 
     /// Remplace la répartition des points de caractéristiques, dans la limite
     /// des points acquis.
     pub fn repartir_points(&mut self, points: Caracteristiques) -> Result<(), String> {
+        self.verifier_heros_modifiable()?;
         let total = |c: &Caracteristiques| {
             [
                 c.force,
@@ -345,7 +366,7 @@ impl SimState {
         };
         self.heros.points_carac = restants as u32;
         self.heros.points_repartis = points;
-        self.sauvegarder_heros();
+        self.heros_modifie();
         Ok(())
     }
 
@@ -647,6 +668,26 @@ impl SimState {
         }
     }
 
+    /// Ajoute un message à l'historique du chat (borné) et signale le canal
+    /// s'il est masqué.
+    pub fn ajouter_message_chat(&mut self, canal: CanalChat, expediteur: String, texte: String) {
+        self.chat_seq_counter += 1;
+        self.chat_messages.push(MessageChat {
+            canal,
+            expediteur,
+            texte,
+            seq: self.chat_seq_counter,
+        });
+        let i = CANAUX_CHAT.iter().position(|x| *x == canal).unwrap_or(0);
+        if !self.chat_canaux_actifs[i] {
+            self.chat_notif[i] += 1;
+        }
+        if self.chat_messages.len() > 200 {
+            let excess = self.chat_messages.len() - 200;
+            self.chat_messages.drain(0..excess);
+        }
+    }
+
     /// Synchronise le dernier message de combat vers l'historique du chat.
     /// N'empile que lorsque la séquence avance (pas de doublon sur les
     /// broadcasts identiques), mais ne déduplique pas par tour/texte : deux
@@ -654,21 +695,8 @@ impl SimState {
     pub fn synchroniser_chat_combat(&mut self) {
         if self.partie.message_seq != self.chat_dernier_seq {
             if !self.partie.message.is_empty() && self.partie.message != MESSAGE_JEU {
-                self.chat_seq_counter += 1;
-                self.chat_messages.push(MessageChat {
-                    canal: CanalChat::Combat,
-                    expediteur: String::new(),
-                    texte: self.partie.message.clone(),
-                    seq: self.chat_seq_counter,
-                });
-                let ci = 2; // index Combat
-                if !self.chat_canaux_actifs[ci] {
-                    self.chat_notif[ci] += 1;
-                }
-                if self.chat_messages.len() > 200 {
-                    let excess = self.chat_messages.len() - 200;
-                    self.chat_messages.drain(0..excess);
-                }
+                let texte = self.partie.message.clone();
+                self.ajouter_message_chat(CanalChat::Combat, String::new(), texte);
             }
             self.chat_dernier_seq = self.partie.message_seq;
         }
@@ -919,10 +947,12 @@ impl SimState {
     /// Gère le retour automatique après la fin d'un combat (butin, XP, sauvegarde).
     pub fn mettre_a_jour_fin_combat(&mut self) {
         // Un client connecté ne distribue ni XP ni butin : le serveur le fait.
+        // La défaite n'est traitée qu'une fois le monstre arrivé à l'écran.
         if self.autorite_locale
             && self.mode == Mode::Combat
             && self.partie.combat_termine
             && self.combat_retourne
+            && !self.monstre_anim_en_cours
         {
             if self.partie.pv_monstre <= 0 {
                 self.pos_joueur = self.partie.pos_heros;
@@ -1059,6 +1089,27 @@ mod tests {
         assert!(sim.repartir_points(ok).is_ok());
         assert_eq!(sim.heros.points_carac, 3);
         assert_eq!(persistance.nombre_sauvegardes(), 1);
+    }
+
+    #[test]
+    fn heros_modifiable_au_placement_mais_plus_apres_pret() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.heros.points_carac = 10;
+        sim.partie.placement_termine = false;
+        let vitalite = |valeur| Caracteristiques {
+            vitalite: valeur,
+            ..Default::default()
+        };
+
+        sim.repartir_points(vitalite(5)).unwrap();
+        assert_eq!(sim.partie.pv_heros_max, sim.heros.stats().pv_max);
+        assert_eq!(sim.partie.pv_heros, sim.partie.pv_heros_max);
+
+        sim.partie.placement_termine = true;
+        assert!(sim.repartir_points(vitalite(0)).is_err());
+        assert!(sim.equiper(0).is_err());
+        assert!(sim.retirer(Emplacement::Torse).is_err());
+        assert_eq!(sim.heros.points_repartis, vitalite(5));
     }
 
     #[test]

@@ -13,7 +13,7 @@ use crate::sim::{Commande, SimState};
 use crate::{Grille, Mode, Position};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use std::io::{BufRead, Write};
+use std::io::{BufRead, Read, Write};
 
 /// Adresse locale par défaut du serveur.
 pub const ADRESSE_LOCALE: &str = "127.0.0.1:7878";
@@ -256,13 +256,48 @@ pub fn ecrire_message<W: Write, T: Serialize>(sortie: &mut W, message: &T) -> st
     sortie.flush()
 }
 
+/// Longueur maximale d'un message de chat (caractères).
+pub const LONGUEUR_MAX_CHAT: usize = 200;
+/// Longueur maximale d'un nom de joueur (caractères).
+pub const LONGUEUR_MAX_NOM: usize = 20;
+/// Taille maximale d'une ligne envoyée par un client au serveur.
+pub const TAILLE_MAX_MESSAGE_CLIENT: u64 = 4 * 1024;
+/// Taille maximale d'une ligne envoyée par le serveur (la carte en fait partie).
+const TAILLE_MAX_MESSAGE_SERVEUR: u64 = 16 * 1024 * 1024;
+
+/// Retire les caractères de contrôle et tronque à `max` caractères.
+pub fn assainir_texte(texte: &str, max: usize) -> String {
+    texte
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(max)
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+
 /// Lit un message JSON (une ligne). `Ok(None)` si la connexion est fermée.
 pub fn lire_message<R: BufRead, T: DeserializeOwned>(entree: &mut R) -> std::io::Result<Option<T>> {
+    lire_message_borne(entree, TAILLE_MAX_MESSAGE_SERVEUR)
+}
+
+/// Comme `lire_message`, avec une taille de ligne limitée à `taille_max`
+/// octets (protège le serveur contre un client qui saturerait sa mémoire).
+pub fn lire_message_borne<R: BufRead, T: DeserializeOwned>(
+    entree: &mut R,
+    taille_max: u64,
+) -> std::io::Result<Option<T>> {
     loop {
         let mut ligne = String::new();
-        let lus = entree.read_line(&mut ligne)?;
+        let lus = (&mut *entree).take(taille_max).read_line(&mut ligne)?;
         if lus == 0 {
             return Ok(None);
+        }
+        if lus as u64 == taille_max && !ligne.ends_with('\n') {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "Message trop long.",
+            ));
         }
         let ligne = ligne.trim();
         if ligne.is_empty() {
@@ -282,6 +317,18 @@ mod tests {
     use super::*;
     use crate::TypeCase;
     use crate::sim::PersistanceMemoire;
+
+    #[test]
+    fn message_trop_long_refuse_et_texte_assaini() {
+        let mut entree = std::io::Cursor::new(b"\"abcdefghij\"\n".to_vec());
+        assert!(lire_message_borne::<_, String>(&mut entree, 8).is_err());
+        let mut entree = std::io::Cursor::new(b"\"abc\"\n".to_vec());
+        assert_eq!(
+            lire_message_borne::<_, String>(&mut entree, 8).unwrap(),
+            Some("abc".to_string())
+        );
+        assert_eq!(assainir_texte(" a\r\nbcdef ", 4), "abc");
+    }
 
     #[test]
     fn protocole_aller_retour_json() {

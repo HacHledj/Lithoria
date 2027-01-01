@@ -52,7 +52,7 @@ impl App {
                 .map(|m| (m.size.width as f32, m.size.height as f32))
                 .unwrap_or((1280.0, 720.0));
             let pw = 520.0f32;
-            let ph = 760.0f32;
+            let ph = Self::hauteur_options(sh);
             let px = (sw - pw) / 2.0;
             let py = (sh - ph) / 2.0;
             let (mx, my) = self.mouse_pos;
@@ -644,7 +644,7 @@ impl App {
                     .map(|m| (m.size.width as f32, m.size.height as f32))
                     .unwrap_or((1280.0, 720.0));
                 let pw = 520.0f32;
-                let ph = 760.0f32;
+                let ph = Self::hauteur_options(sh);
                 let px = (sw - pw) / 2.0;
                 let py = (sh - ph) / 2.0;
                 if mx >= px && mx <= px + pw && my >= py && my <= py + ph {
@@ -747,7 +747,7 @@ impl App {
                 .map(|m| (m.size.width as f32, m.size.height as f32))
                 .unwrap_or((1280.0, 720.0));
             let pw = 520.0f32;
-            let ph = 760.0f32;
+            let ph = Self::hauteur_options(sh);
             let px = (sw - pw) / 2.0;
             let py = (sh - ph) / 2.0;
             // Onglets.
@@ -942,7 +942,7 @@ impl App {
                                 return true;
                             }
                         }
-                        cy += 7.0 * 28.0 + 6.0;
+                        cy += 7.0 * 28.0;
                         continue;
                     }
                     if ouvert && self.options_onglet == 1 && *c == "Menus" {
@@ -1801,7 +1801,15 @@ impl App {
                         && my >= valider_y
                         && my <= valider_y + 32.0
                     {
-                        self.modif_carac = [0; 6];
+                        let pr = &self.sim.heros.points_repartis;
+                        self.modif_carac = [
+                            pr.vitalite as i32,
+                            pr.force as i32,
+                            pr.intelligence as i32,
+                            pr.chance as i32,
+                            pr.agilite as i32,
+                            pr.sagesse as i32,
+                        ];
                         self.champ_carac = None;
                         self.texte_champ.clear();
                         self.champ_nouveau = false;
@@ -2244,17 +2252,8 @@ impl App {
                         }
                     } else {
                         // Message local.
-                        self.sim.chat_seq_counter += 1;
-                        self.sim.chat_messages.push(MessageChat {
-                            canal,
-                            expediteur: self.sim.heros.nom.clone(),
-                            texte: texte.clone(),
-                            seq: self.sim.chat_seq_counter,
-                        });
-                        let i = canal_idx;
-                        if !self.sim.chat_canaux_actifs[i] {
-                            self.sim.chat_notif[i] += 1;
-                        }
+                        let expediteur = self.sim.heros.nom.clone();
+                        self.sim.ajouter_message_chat(canal, expediteur, texte);
                     }
                     self.sim.chat_texte_saisi.clear();
                 }
@@ -2264,7 +2263,10 @@ impl App {
             }
             if let Some(t) = text {
                 for ch in t.chars() {
-                    if !ch.is_control() {
+                    if !ch.is_control()
+                        && self.sim.chat_texte_saisi.chars().count()
+                            < mon_jeu_dragon::reseau::LONGUEUR_MAX_CHAT
+                    {
                         self.sim.chat_texte_saisi.push(ch);
                     }
                 }
@@ -2486,9 +2488,28 @@ impl App {
         code: winit::keyboard::KeyCode,
         text: Option<winit::keyboard::SmolStr>,
     ) {
-        // Raccourcis de zoom (clavier).
         let modif = self.ctrl_down || self.shift_down || self.alt_down;
-        if !modif {
+        let combat_en_cours = self.sim.mode == Mode::Combat
+            && !self.sim.partie.combat_termine
+            && self.sim.partie.placement_termine;
+        // Les chiffres restent prioritaires en combat : sur AZERTY, la touche
+        // « 6 » produit « - », qui est aussi le raccourci de dézoom.
+        let chiffre = match code {
+            KeyCode::Digit1 => Some(0usize),
+            KeyCode::Digit2 => Some(1),
+            KeyCode::Digit3 => Some(2),
+            KeyCode::Digit4 => Some(3),
+            KeyCode::Digit5 => Some(4),
+            KeyCode::Digit6 => Some(5),
+            KeyCode::Digit7 => Some(6),
+            KeyCode::Digit8 => Some(7),
+            KeyCode::Digit9 => Some(8),
+            KeyCode::Digit0 => Some(9),
+            _ => None,
+        }
+        .filter(|&i| combat_en_cours && self.options_raccourcis[i] == ((i + 1) % 10).to_string());
+        // Raccourcis de zoom (clavier).
+        if !modif && chiffre.is_none() {
             if self.est_raccourci_cfg(code, text.as_deref(), &self.options_raccourci_zoom_avant) {
                 self.zoomer_camera(-120.0);
                 if let Some(m) = self.moteur.as_mut() {
@@ -2520,10 +2541,15 @@ impl App {
         if self.sim.mode == Mode::Combat
             && !self.sim.partie.combat_termine
             && self.est_raccourci_fin_de_tour(code, text.as_deref())
-            && self.client.is_none()
             && self.deconnexion_serveur.is_none()
         {
-            match self.sim.appliquer(Commande::FinDeTour) {
+            let resultat = match self.client.as_mut() {
+                Some(c) => c
+                    .envoyer_commande(Commande::FinDeTour)
+                    .map_err(|e| e.to_string()),
+                None => self.sim.appliquer(Commande::FinDeTour),
+            };
+            match resultat {
                 Ok(()) => {
                     self.mettre_a_jour_titre();
                     return;
@@ -2535,235 +2561,37 @@ impl App {
         // En combat, les raccourcis restent actifs même si un panneau est ouvert.
         if !panneau_ouvert || self.sim.mode == Mode::Combat {
             // Combat
-            if self.sim.mode == Mode::Combat
-                && !self.sim.partie.combat_termine
-                && self.sim.partie.placement_termine
-            {
-                // Raccourcis configurés des emplacements de la barre rapide.
-                let touche = if let Some(t) = text {
-                    t.chars().next().map(|c| c.to_string().to_uppercase())
+            if combat_en_cours && !modif {
+                let texte = text.as_deref();
+                let touche = |cfg: &str| self.est_raccourci_cfg(code, texte, cfg);
+                let nom_sort = if chiffre.is_none() && touche(&self.options_raccourci_corps_a_corps)
+                {
+                    Some(Some("Coup de Poing".to_string()))
                 } else {
-                    None
+                    let lignes = [
+                        (&self.options_raccourcis, &self.barre_sorts),
+                        (&self.options_raccourcis2, &self.barre_sorts2),
+                        (&self.options_raccourcis3, &self.barre_sorts3),
+                        (&self.options_raccourcis4, &self.barre_sorts4),
+                        (&self.options_raccourcis5, &self.barre_sorts5),
+                        (&self.options_raccourcis6, &self.barre_sorts6),
+                    ];
+                    chiffre.map(|i| self.barre_sorts[i].clone()).or_else(|| {
+                        lignes.iter().find_map(|(raccourcis, barre)| {
+                            raccourcis
+                                .iter()
+                                .position(|cfg| touche(cfg))
+                                .map(|i| barre[i].clone())
+                        })
+                    })
                 };
-                let touche = touche.or_else(|| match code {
-                    KeyCode::F1 => Some("F1".to_string()),
-                    KeyCode::F2 => Some("F2".to_string()),
-                    KeyCode::F3 => Some("F3".to_string()),
-                    KeyCode::F4 => Some("F4".to_string()),
-                    KeyCode::F5 => Some("F5".to_string()),
-                    KeyCode::F6 => Some("F6".to_string()),
-                    KeyCode::F7 => Some("F7".to_string()),
-                    KeyCode::F8 => Some("F8".to_string()),
-                    KeyCode::F9 => Some("F9".to_string()),
-                    KeyCode::F10 => Some("F10".to_string()),
-                    KeyCode::F11 => Some("F11".to_string()),
-                    KeyCode::F12 => Some("F12".to_string()),
-                    KeyCode::Space => Some("SPACE".to_string()),
-                    _ => None,
-                });
-                let mut slot_raccourci: Option<usize> = None; // 0..11 ligne 1, 100..111 ligne 2, 200..211 ligne 3
-                if let Some(ref t) = touche {
-                    let canon_t = match t.as_str() {
-                        "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
-                        s => s.to_string(),
-                    };
-                    for (i, r) in self.options_raccourcis.iter().enumerate() {
-                        let rc = r.trim();
-                        if !rc.is_empty() {
-                            let canon_r = match rc.to_uppercase().as_str() {
-                                "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
-                                s => s.to_string(),
-                            };
-                            if canon_r == canon_t {
-                                slot_raccourci = Some(i);
-                                break;
-                            }
-                        }
-                    }
-                    if slot_raccourci.is_none() {
-                        for (i, r) in self.options_raccourcis2.iter().enumerate() {
-                            let rc = r.trim();
-                            if !rc.is_empty() {
-                                let canon_r = match rc.to_uppercase().as_str() {
-                                    "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
-                                    s => s.to_string(),
-                                };
-                                if canon_r == canon_t {
-                                    slot_raccourci = Some(100 + i);
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                    if slot_raccourci.is_none() {
-                        for (i, r) in self.options_raccourcis3.iter().enumerate() {
-                            let rc = r.trim();
-                            if !rc.is_empty() {
-                                let canon_r = match rc.to_uppercase().as_str() {
-                                    "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
-                                    s => s.to_string(),
-                                };
-                                if canon_r == canon_t {
-                                    slot_raccourci = Some(200 + i);
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                    if slot_raccourci.is_none() {
-                        for (i, r) in self.options_raccourcis4.iter().enumerate() {
-                            let rc = r.trim();
-                            if !rc.is_empty() {
-                                let canon_r = match rc.to_uppercase().as_str() {
-                                    "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
-                                    s => s.to_string(),
-                                };
-                                if canon_r == canon_t {
-                                    slot_raccourci = Some(300 + i);
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                    if slot_raccourci.is_none() {
-                        for (i, r) in self.options_raccourcis5.iter().enumerate() {
-                            let rc = r.trim();
-                            if !rc.is_empty() {
-                                let canon_r = match rc.to_uppercase().as_str() {
-                                    "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
-                                    s => s.to_string(),
-                                };
-                                if canon_r == canon_t {
-                                    slot_raccourci = Some(400 + i);
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                    if slot_raccourci.is_none() {
-                        for (i, r) in self.options_raccourcis6.iter().enumerate() {
-                            let rc = r.trim();
-                            if !rc.is_empty() {
-                                let canon_r = match rc.to_uppercase().as_str() {
-                                    "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
-                                    s => s.to_string(),
-                                };
-                                if canon_r == canon_t {
-                                    slot_raccourci = Some(500 + i);
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                }
-                // Coup de poing : sélectionne le sort comme les autres sorts.
-                let modificateur = self.ctrl_down || self.shift_down || self.alt_down;
-                if !modificateur && let Some(ref t) = touche {
-                    let canon_t = match t.as_str() {
-                        "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
-                        s => s.to_string(),
-                    };
-                    let rc = self.options_raccourci_corps_a_corps.trim();
-                    let canon_r = if rc.is_empty() {
-                        String::new()
-                    } else {
-                        match rc.to_uppercase().as_str() {
-                            "ESPACE" | "SPACE" | "SPACEBAR" | " " => "SPACE".to_string(),
-                            s => s.to_string(),
-                        }
-                    };
-                    if !rc.is_empty() && canon_r == canon_t {
-                        let so = self
-                            .sim
-                            .partie
-                            .sorts
-                            .iter()
-                            .find(|x| x.nom == "Coup de Poing")
-                            .cloned()
-                            .or_else(|| {
-                                mon_jeu_dragon::donnees::charger_sorts()
-                                    .into_iter()
-                                    .find(|x| x.nom == "Coup de Poing")
-                            });
-                        if let Some(so) = so
-                            && self.sim.partie.sort_lancable(&so)
-                        {
-                            self.sim.partie.sort = so.clone();
-                            self.sim.partie.carac_lanceur = self
-                                .sim
-                                .heros
-                                .stats()
-                                .caracteristiques
-                                .get(self.sim.partie.sort.caracteristique);
-                            self.sort_selectionne = true;
-                        }
-                        self.mettre_a_jour_titre();
-                        return;
-                    }
-                }
-
-                if !modificateur && let Some(i) = slot_raccourci {
-                    // i < 12 : ligne 1 ; i < 200 : ligne 2 ; sinon ligne 3.
-                    let nom_sort = if i < 12 {
-                        self.barre_sorts[i].clone()
-                    } else if i < 200 {
-                        self.barre_sorts2[i - 100].clone()
-                    } else if i < 300 {
-                        self.barre_sorts3[i - 200].clone()
-                    } else if i < 400 {
-                        self.barre_sorts4[i - 300].clone()
-                    } else if i < 500 {
-                        self.barre_sorts5[i - 400].clone()
-                    } else {
-                        self.barre_sorts6[i - 500].clone()
-                    };
+                // `Some` : la touche désigne un emplacement, même vide.
+                if let Some(nom_sort) = nom_sort {
                     if let Some(nom) = nom_sort
                         && let Some(so) = self.sim.partie.sorts.iter().find(|x| x.nom == nom)
                         && self.sim.partie.sort_lancable(so)
                     {
-                        self.sim.partie.sort = so.clone();
-                        self.sim.partie.carac_lanceur = self
-                            .sim
-                            .heros
-                            .stats()
-                            .caracteristiques
-                            .get(self.sim.partie.sort.caracteristique);
-                        self.sort_selectionne = true;
-                    }
-                    self.mettre_a_jour_titre();
-                    return;
-                }
-
-                let i_sort = match code {
-                    KeyCode::Digit1 => Some(0usize),
-                    KeyCode::Digit2 => Some(1),
-                    KeyCode::Digit3 => Some(2),
-                    KeyCode::Digit4 => Some(3),
-                    KeyCode::Digit5 => Some(4),
-                    KeyCode::Digit6 => Some(5),
-                    KeyCode::Digit7 => Some(6),
-                    KeyCode::Digit8 => Some(7),
-                    KeyCode::Digit9 => Some(8),
-                    _ => None,
-                };
-                if !modificateur && let Some(i) = i_sort {
-                    let nom_sort = self
-                        .barre_sorts
-                        .get(i)
-                        .and_then(|x| x.clone())
-                        .or_else(|| self.sim.partie.sorts.get(i).map(|s| s.nom.clone()));
-                    if let Some(nom) = nom_sort
-                        && let Some(so) = self.sim.partie.sorts.iter().find(|x| x.nom == nom)
-                        && self.sim.partie.sort_lancable(so)
-                    {
-                        self.sim.partie.sort = so.clone();
-                        self.sim.partie.carac_lanceur = self
-                            .sim
-                            .heros
-                            .stats()
-                            .caracteristiques
-                            .get(self.sim.partie.sort.caracteristique);
-                        self.sort_selectionne = true;
+                        self.choisir_sort(&nom);
                     }
                     self.mettre_a_jour_titre();
                     return;
@@ -2790,13 +2618,6 @@ impl App {
                                 .clone()
                                 .unwrap_or_else(|| "Connexion perdue.".to_string()),
                         );
-                    } else if code == KeyCode::Space
-                        && self.sim.mode == Mode::Combat
-                        && !self.sim.partie.combat_termine
-                        && !self.sim.chat_saisie_active
-                        && let Err(e) = c.envoyer_commande(Commande::FinDeTour)
-                    {
-                        eprintln!("Envoi de commande impossible : {}", e);
                     }
                 }
                 if let Some(raison) = perte {

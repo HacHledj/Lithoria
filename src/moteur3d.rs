@@ -132,6 +132,8 @@ const CUBE_INDICES: &[u16] = &[
 
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const ATLAS_SIZE: u32 = 1024;
+/// Nombre maximal de boîtes 3D dessinées par image.
+const MAX_BOITES: u32 = 8192;
 
 #[derive(Clone, Copy)]
 struct Glyph {
@@ -297,7 +299,7 @@ impl Moteur3D {
         });
         let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Uniform"),
-            size: 256 * 8192,
+            size: 256 * u64::from(MAX_BOITES),
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -723,6 +725,11 @@ impl Moteur3D {
             _pad: 0.0,
         };
         let align = 256u32;
+        // Au-delà de la capacité du tampon, la boîte n'est pas dessinée
+        // (plutôt qu'une erreur GPU sur une très grande carte).
+        if self.cube_uniform_cursor >= MAX_BOITES {
+            return;
+        }
         let offset = self.cube_uniform_cursor * align;
         self.cube_uniform_cursor += 1;
         self.queue.write_buffer(
@@ -1172,6 +1179,9 @@ impl Moteur3D {
     }
 
     fn get_glyph(&mut self, ch: char, size: f32) -> Glyph {
+        // Tailles entières : des tailles fractionnaires (badges mis à l'échelle)
+        // rempliraient l'atlas jusqu'à faire disparaître le texte.
+        let size = size.round().max(1.0);
         let key = (ch, size.to_bits());
         if let Some(g) = self.glyphs.get(&key).copied() {
             return g;

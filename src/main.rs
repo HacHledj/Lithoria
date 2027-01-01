@@ -2,7 +2,7 @@
 //! Règles de combat dans `partie.rs`, données dans `donnees.rs`.
 
 use glam::Vec3;
-use mon_jeu_dragon::cartes::{charger_map, lister_cartes};
+use mon_jeu_dragon::cartes::{CARTE_DEPART, charger_map};
 use mon_jeu_dragon::client::{ClientReseau, Ecran, EtatEntree};
 use mon_jeu_dragon::donnees::{Emplacement, charger_objets};
 use mon_jeu_dragon::formes;
@@ -16,7 +16,6 @@ use mon_jeu_dragon::sort::cases_dans_zone;
 use mon_jeu_dragon::{
     CANAUX_CHAT, CanalChat, Commande, MessageChat, Mode, PersistanceFichier, SimState,
 };
-
 use mon_jeu_dragon::{Grille, Position, TypeCase};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -96,23 +95,13 @@ struct App {
     window: Option<Arc<Window>>,
     etat_fenetre: fenetre::EtatFenetre,
     sim: SimState,
-    // Carte et exploration.
-    carte_chemin: String,
-    cartes_dispo: Vec<String>,
-    index_carte: usize,
-    // Cible de déplacement demandée pendant un déplacement en cours :
-    // on attend d'arriver à la prochaine case avant de recalculer le chemin.
-    // Case d'apparition du joueur sur la carte (retour après une défaite).
-    // Animation du monstre (déplacement case par case).
     ctrl_down: bool,
     shift_down: bool,
     alt_down: bool,
-    // Combat.
     // Vrai si un sort est sélectionné (mode lancement de sort).
     sort_selectionne: bool,
     /// Héros solo, conservé pendant la connexion à un serveur.
     heros_local: Option<Heros>,
-    // Héros et objets.
     // Modules du HUD (micro menu et panneaux fiche / sorts / inventaire).
     modules: ModulesHud,
     // Modifications en attente dans la fiche (points a ajouter par caracteristique).
@@ -121,14 +110,8 @@ struct App {
     texte_champ: String,
     champ_nouveau: bool,
     message_panneau: String,
-    // Historique du chat (messages par canal, ordre chronologique).
-    // Compteur global de messages de chat (ordre chronologique).
-    // Canaux actifs (cochés) dans le chat.
-    // Texte en cours de saisie dans le chat.
-    // Vrai si le champ de saisie du chat a le focus.
     // Temps écoulé pour l'animation du curseur de saisie (clignotement).
     temps_ui: f32,
-    // Compteur de nouveaux messages par canal masqué (notification).
     // Défilement vertical du module Chat (pixels depuis le haut du contenu).
     chat_scroll: f32,
     // Vrai si le chat suit automatiquement les nouveaux messages (bas).
@@ -242,7 +225,6 @@ struct App {
     options_raccourci_nouveau: bool,
     // Glissement en cours du curseur « Taille badges » du module Vie.
     curseur_taille_badges_actif: bool,
-    // Compte à rebours de la phase de placement (en secondes).
 }
 
 impl App {
@@ -394,19 +376,6 @@ impl App {
             self.sort_selectionne = false;
             self.mettre_a_jour_titre();
         }
-        // Les animations, rencontres, fins de tour reportées et changements
-        // de carte sur sortie sont décidés par SimState::tick (appelé plus
-        // haut). On synchronise seulement le suivi de carte de l'interface.
-        if self.carte_chemin != self.sim.carte_chemin {
-            self.carte_chemin = self.sim.carte_chemin.clone();
-            if let Some(i) = self
-                .cartes_dispo
-                .iter()
-                .position(|c| c == &self.carte_chemin)
-            {
-                self.index_carte = i;
-            }
-        }
         // En mode connecté, le client se contente d'afficher la carte, les
         // sorties, le monstre et la position visuelle reçus du serveur dans
         // EtatSim (aucune autorité locale).
@@ -553,18 +522,18 @@ impl ApplicationHandler for App {
 }
 
 fn main() {
-    let cartes_dispo = lister_cartes();
-    let index_carte: usize = 0;
-    let carte = App::nouvelle_carte(&cartes_dispo, index_carte);
-    let carte_chemin = if cartes_dispo.is_empty() {
-        String::new()
-    } else {
-        cartes_dispo[0].clone()
-    };
-    let monstre_pos = Some(carte.position_spawn_monstre());
+    let carte = charger_map(CARTE_DEPART).unwrap_or_else(|e| {
+        eprintln!("{CARTE_DEPART} : {e}");
+        Grille::nouvelle(8, 8, TypeCase::Herbe)
+    });
     let heros = Heros::charger(CHEMIN_SAUVEGARDE).unwrap_or_else(|_| Heros::nouveau_joueur());
-    let objets = charger_objets();
-    let partie = Partie::nouvelle();
+    let mut sim = SimState::nouveau(
+        heros.clone(),
+        carte,
+        Box::new(PersistanceFichier::default()),
+    );
+    sim.carte_chemin = CARTE_DEPART.to_string();
+    sim.objets = charger_objets();
     let mut modules = ModulesHud::nouveau();
     modules.ajouter_module(Module::BarreSortsObjets2);
     modules.afficher(Module::MicroMenu, true);
@@ -693,48 +662,7 @@ fn main() {
         moteur: None,
         window: None,
         etat_fenetre: fenetre::EtatFenetre::charger(),
-        sim: SimState {
-            carte,
-            carte_chemin: carte_chemin.clone(),
-            pos_joueur: Position::nouveau(0, 0),
-            hero_visuel: (0.0, 0.0),
-            chemin_anim: Vec::new(),
-            etape_anim: 0,
-            progression_anim: 0.0,
-            anim_en_cours: false,
-            cible_en_attente: None,
-            monstre_pos,
-            pos_spawn: Position::nouveau(0, 0),
-            absence_monstre: 0.0,
-            monstre_visuel: (0.0, 0.0),
-            monstre_chemin_anim: Vec::new(),
-            fin_tour_demandee: false,
-            monstre_etape_anim: 0,
-            monstre_progression_anim: 0.0,
-            monstre_anim_en_cours: false,
-            monstre_nouvelle_pos: None,
-            partie,
-            heros,
-            objets,
-            chat_messages: Vec::new(),
-            chat_dernier_seq: 0,
-            chat_seq_counter: 0,
-            chat_canaux_actifs: [true; 4],
-            chat_texte_saisi: String::new(),
-            chat_saisie_active: false,
-            chat_notif: [0; 4],
-            mode: Mode::Exploration,
-            autorite_locale: true,
-            monstre_attente: 0.0,
-            combat_retourne: false,
-            message_jeu: "Explore la carte. Approche le monstre pour combattre !".to_string(),
-            placement_timer: 30.0,
-            placement_timer_actif: true,
-            persistance: Box::new(PersistanceFichier::default()),
-        },
-        carte_chemin,
-        cartes_dispo,
-        index_carte,
+        sim,
         ctrl_down: false,
         shift_down: false,
         alt_down: false,

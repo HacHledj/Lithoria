@@ -66,26 +66,6 @@ impl EtatCombat {
     pub fn peut_lancer(&self, sort: &Sort) -> bool {
         sort.cout_pa <= self.pa_restants
     }
-
-    /// Termine le tour courant et passe au camp adverse.
-    /// Le budget PM/PA se régénère à chaque passage. Le compteur de tour
-    /// s'incrémente uniquement quand on REVIENT au joueur (un "tour" = un
-    /// cycle complet joueur + monstre).
-    pub fn fin_de_tour(&mut self) {
-        match self.camp_actif {
-            Camp::Joueur => {
-                self.camp_actif = Camp::Monstre;
-                self.pa_restants = self.pa_max;
-                self.pm_restants = self.pm_max;
-            }
-            Camp::Monstre => {
-                self.camp_actif = Camp::Joueur;
-                self.num_tour += 1;
-                self.pa_restants = self.pa_max;
-                self.pm_restants = self.pm_max;
-            }
-        }
-    }
 }
 
 // ============================================================
@@ -148,22 +128,5 @@ mod tests {
         assert!(e.peut_lancer(&s)); // 3 <= 6
         e.pa_restants = 2;
         assert!(!e.peut_lancer(&s)); // 3 > 2
-    }
-
-    #[test]
-    fn fin_de_tour_alternance_et_regeneration() {
-        let mut e = EtatCombat::nouveau();
-        e.consommer_pm(2); // pm = 1
-        e.consommer_pa(3); // pa = 3
-        e.fin_de_tour();
-        assert_eq!(e.camp_actif, Camp::Monstre);
-        assert_eq!(e.pm_restants, 3); // régénéré (nouvelle valeur)
-        assert_eq!(e.pa_restants, 6);
-        assert_eq!(e.num_tour, 1);
-        e.fin_de_tour();
-        assert_eq!(e.camp_actif, Camp::Joueur);
-        assert_eq!(e.num_tour, 2);
-        assert_eq!(e.pm_restants, 3);
-        assert_eq!(e.pa_restants, 6);
     }
 }

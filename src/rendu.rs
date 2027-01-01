@@ -1538,7 +1538,7 @@ impl App {
                     1 => &barre_sorts2,
                     _ => &barre_sorts3,
                 };
-                let cx = x0 + 6.0 + i as f32 * (cell + gap);
+                let cx = x0 + 8.0 + i as f32 * (cell + gap);
                 let cy = y0 + etat.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
                 let nom = arr[i].clone();
                 let _idx_cell = row * 12 + i;

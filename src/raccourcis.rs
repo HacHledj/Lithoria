@@ -1,6 +1,11 @@
 use super::*;
 
 impl App {
+    /// Hauteur de la fenêtre Options, réduite sur les petits écrans.
+    pub(crate) fn hauteur_options(sh: f32) -> f32 {
+        (sh - 20.0).clamp(300.0, 760.0)
+    }
+
     /// Indique si la touche pressée correspond au raccourci « Fin de tour ».
     pub fn est_raccourci_fin_de_tour(&self, code: KeyCode, text: Option<&str>) -> bool {
         let t = text

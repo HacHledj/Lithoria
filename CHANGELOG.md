@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.39.1] - 2027-01-01
+
+### Fixed
+
+- Équipement et caractéristiques ne se modifient plus qu'en exploration ou pendant le placement (verrouillés après « Prêt ») ; pendant le placement, le changement s'applique au combat en cours.
+- Le client démarrait sur une autre carte que la carte de départ.
+- La défaite n'est traitée qu'une fois le monstre arrivé à l'écran.
+- En multijoueur, le sort choisi au clavier (barre rapide, Coup de Poing) est transmis au serveur, et le raccourci « Fin de tour » configuré fonctionne.
+- La touche « 6 » d'un clavier AZERTY dézoomait au lieu de choisir le sort ; la touche « 0 » sélectionne l'emplacement 10.
+- « Annuler » dans la fiche de caractéristiques remettait les points déjà validés à zéro.
+- Fenêtre Options réduite sur les petits écrans ; surbrillance des lignes de raccourcis 4 à 6 et zones cliquables décalées (options, barre de sorts).
+- Le texte ne peut plus disparaître par saturation de l'atlas de polices, ni le jeu planter sur une très grande carte.
+- L'historique du chat reste limité à 200 messages en multijoueur.
+- Serveur : limite sur la taille des messages reçus, des noms (20 caractères) et du chat (200), et délai d'envoi pour qu'un client figé ne bloque pas les autres.
+- Tirage des cases de placement mieux réparti.
+
+### Removed
+
+- Restes du prototype : sélection de carte, carte de secours dessinée en dur et fonctions inutilisées.
+
+### Changed
+
+- Les fichiers de données sont lus une seule fois au lancement.
+
 ## [0.39.0] - 2027-01-01
 
 ### Added

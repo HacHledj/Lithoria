@@ -18,10 +18,6 @@ pub mod modules;
 #[cfg(feature = "client")]
 pub mod moteur3d;
 pub mod partie;
-/// Représente la position d'une case sur la grille.
-/// On utilise `i32` (entiers signés) pour pouvoir calculer des distances
-/// avec `abs()` sans risque, et autoriser des coordonnées négatives si
-/// un jour une map dépasse le coin (0,0).
 pub mod pathfinding;
 pub mod personnage;
 pub mod reseau;
@@ -32,6 +28,10 @@ pub mod sort;
 
 pub use sim::*;
 
+/// Représente la position d'une case sur la grille.
+/// On utilise `i32` (entiers signés) pour pouvoir calculer des distances
+/// avec `abs()` sans risque, et autoriser des coordonnées négatives si
+/// un jour une map dépasse le coin (0,0).
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
 )]

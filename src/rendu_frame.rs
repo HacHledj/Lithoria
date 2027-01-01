@@ -20,17 +20,7 @@ impl App {
                 let recus = std::mem::take(&mut c.chat_recus);
                 for (canal_nom, expediteur, texte, _seq) in recus {
                     if let Some(canal) = CanalChat::depuis_nom(&canal_nom) {
-                        let i = CANAUX_CHAT.iter().position(|x| *x == canal).unwrap_or(0);
-                        self.sim.chat_seq_counter += 1;
-                        self.sim.chat_messages.push(MessageChat {
-                            canal,
-                            expediteur,
-                            texte,
-                            seq: self.sim.chat_seq_counter,
-                        });
-                        if !self.sim.chat_canaux_actifs[i] {
-                            self.sim.chat_notif[i] += 1;
-                        }
+                        self.sim.ajouter_message_chat(canal, expediteur, texte);
                     }
                 }
                 if !c.connecte {
@@ -906,7 +896,7 @@ impl App {
             if self.options_ouvert {
                 m.ui_rect(0.0, 0.0, sw, sh, [0.0, 0.0, 0.0, 0.55]);
                 let pw = 520.0f32;
-                let ph = 760.0f32;
+                let ph = Self::hauteur_options(sh);
                 let px = (sw - pw) / 2.0;
                 let py = (sh - ph) / 2.0;
                 m.ui_rect(px, py, pw, ph, [0.12, 0.12, 0.18, 0.98]);
@@ -2131,7 +2121,7 @@ impl App {
                                     && self.mouse_pos.0 <= px + 200.0 + (pw - 272.0)
                                     && self.mouse_pos.1 >= row_y
                                     && self.mouse_pos.1 <= row_y + 24.0;
-                                let champ_actif = self.options_raccourci_actif == Some(28 + i);
+                                let champ_actif = self.options_raccourci_actif == Some(48 + i);
                                 let field_color = Self::couleur_champ(champ_actif, survole_champ);
                                 if champ_actif {
                                     m.ui_rect(
@@ -2225,7 +2215,7 @@ impl App {
                                     && self.mouse_pos.0 <= px + 200.0 + (pw - 272.0)
                                     && self.mouse_pos.1 >= row_y
                                     && self.mouse_pos.1 <= row_y + 24.0;
-                                let champ_actif = self.options_raccourci_actif == Some(28 + i);
+                                let champ_actif = self.options_raccourci_actif == Some(60 + i);
                                 let field_color = Self::couleur_champ(champ_actif, survole_champ);
                                 if champ_actif {
                                     m.ui_rect(
@@ -2319,7 +2309,7 @@ impl App {
                                     && self.mouse_pos.0 <= px + 200.0 + (pw - 272.0)
                                     && self.mouse_pos.1 >= row_y
                                     && self.mouse_pos.1 <= row_y + 24.0;
-                                let champ_actif = self.options_raccourci_actif == Some(28 + i);
+                                let champ_actif = self.options_raccourci_actif == Some(72 + i);
                                 let field_color = Self::couleur_champ(champ_actif, survole_champ);
                                 if champ_actif {
                                     m.ui_rect(

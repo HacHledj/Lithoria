@@ -5,9 +5,12 @@
 //! `SimState::appliquer` et diffuse l'instantané de l'état (`EtatSim`) à tous
 //! les clients connectés. Les refus sont renvoyés au seul demandeur.
 
-use crate::cartes::charger_map;
+use crate::cartes::{CARTE_DEPART, charger_map};
 use crate::personnage::Heros;
-use crate::reseau::{EtatSim, MessageClient, MessageServeur, ecrire_message, lire_message};
+use crate::reseau::{
+    EtatSim, LONGUEUR_MAX_CHAT, LONGUEUR_MAX_NOM, MessageClient, MessageServeur,
+    TAILLE_MAX_MESSAGE_CLIENT, assainir_texte, ecrire_message, lire_message_borne,
+};
 use crate::sim::{PersistanceFichier, PersistanceHeros, SimState};
 use crate::{Grille, TypeCase};
 use std::io::BufReader;
@@ -74,10 +77,10 @@ pub fn sim_serveur_avec_persistance(persistance: Box<dyn PersistanceHeros>) -> S
 }
 
 fn construire_sim(heros: Heros, persistance: Box<dyn PersistanceHeros>) -> SimState {
-    let carte = charger_map("data/map_depart.json")
-        .unwrap_or_else(|_| Grille::nouvelle(8, 8, TypeCase::Herbe));
+    let carte =
+        charger_map(CARTE_DEPART).unwrap_or_else(|_| Grille::nouvelle(8, 8, TypeCase::Herbe));
     let mut sim = SimState::nouveau(heros, carte, persistance);
-    sim.carte_chemin = "data/map_depart.json".to_string();
+    sim.carte_chemin = CARTE_DEPART.to_string();
     sim.objets = crate::donnees::charger_objets();
     sim
 }
@@ -174,6 +177,13 @@ fn diffuser_chat(partage: &Partage, canal: &str, expediteur: &str, texte: &str) 
 }
 
 fn gerer_client(flux: TcpStream, partage: Arc<Partage>) {
+    // Un client qui ne lit plus ne doit pas bloquer la diffusion aux autres.
+    if flux
+        .set_write_timeout(Some(Duration::from_secs(2)))
+        .is_err()
+    {
+        return;
+    }
     let Ok(mut ecriture) = flux.try_clone() else {
         return;
     };
@@ -181,14 +191,15 @@ fn gerer_client(flux: TcpStream, partage: Arc<Partage>) {
     let mut mon_id: Option<u32> = None;
 
     loop {
-        let message = match lire_message::<_, MessageClient>(&mut lecture) {
-            Ok(Some(m)) => m,
-            Ok(None) => break,
-            Err(e) => {
-                eprintln!("Message invalide : {}", e);
-                break;
-            }
-        };
+        let message =
+            match lire_message_borne::<_, MessageClient>(&mut lecture, TAILLE_MAX_MESSAGE_CLIENT) {
+                Ok(Some(m)) => m,
+                Ok(None) => break,
+                Err(e) => {
+                    eprintln!("Message invalide : {}", e);
+                    break;
+                }
+            };
         match message {
             MessageClient::Rejoindre { nom } => {
                 if let Some(id) = mon_id {
@@ -199,9 +210,9 @@ fn gerer_client(flux: TcpStream, partage: Arc<Partage>) {
                     continue;
                 }
                 let id = partage.prochain_id.fetch_add(1, Ordering::SeqCst);
-                let nom = match nom.trim() {
-                    "" => format!("Joueur {}", id),
-                    nom => nom.to_string(),
+                let nom = match assainir_texte(&nom, LONGUEUR_MAX_NOM) {
+                    nom if nom.is_empty() => format!("Joueur {}", id),
+                    nom => nom,
                 };
                 let Ok(clone) = ecriture.try_clone() else {
                     break;
@@ -248,7 +259,8 @@ fn gerer_client(flux: TcpStream, partage: Arc<Partage>) {
                     let _ = ecrire_message(&mut ecriture, &refus);
                     continue;
                 };
-                if texte.trim().is_empty() {
+                let texte = assainir_texte(&texte, LONGUEUR_MAX_CHAT);
+                if texte.is_empty() {
                     continue;
                 }
                 // Seuls les canaux Global et Map sont diffusés en multijoueur.
@@ -281,6 +293,7 @@ fn gerer_client(flux: TcpStream, partage: Arc<Partage>) {
 mod tests {
     use super::*;
     use crate::Position;
+    use crate::reseau::lire_message;
     use crate::sim::Commande;
     use std::time::{Duration, Instant};
 

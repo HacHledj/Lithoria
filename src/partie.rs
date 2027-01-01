@@ -1,18 +1,16 @@
 //! Lithoria — règles d'une partie de combat (héros contre un monstre).
 //!
-//! Ce module ne fait AUCUN rendu : il ne connaît ni macroquad, ni la souris,
+//! Ce module ne fait AUCUN rendu : il ne connaît ni la fenêtre, ni la souris,
 //! ni le temps de frame. Il répond à des questions de règles :
 //! - « ce sort est-il lançable ici ? »,
-//! - « quels PV restent après ce coup ? »,
-//! - « que fait le monstre à son tour ? ».
-//!
-//! `main.rs` se contente de lui transmettre les clics et d'afficher l'état.
+//! - « quels PV restent après ce coup ? ».
 
 use crate::combat::{Camp, EtatCombat};
 use crate::pathfinding::{cases_atteignables_avec_obstacles, pathfinding_a_star_avec_obstacles};
 use crate::personnage::Heros;
 use crate::sort::{Sort, calculer_degats, cases_dans_zone};
 use crate::{Contexte, Grille, Position};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Temps d'attente de l'affichage pendant le tour du monstre (en secondes).
 pub const DELAI_TOUR_MONSTRE: f32 = 1.5;
@@ -89,6 +87,7 @@ impl Partie {
     }
 
     /// Un combat neuf avec le héros de départ (fiche par défaut).
+    #[cfg(test)]
     pub fn nouvelle() -> Self {
         Self::avec_heros(&Heros::par_defaut())
     }
@@ -158,6 +157,23 @@ impl Partie {
         }
     }
 
+    /// Reporte une modification du héros (équipement, points) pendant la phase
+    /// de placement : PV, PA, PM, PO et caractéristique du sort courant.
+    pub fn actualiser_heros(&mut self, heros: &Heros) {
+        let stats = heros.stats();
+        for etat in [&mut self.etat, &mut self.etat_joueur] {
+            etat.pa_max = stats.pa;
+            etat.pa_restants = stats.pa;
+            etat.pm_max = stats.pm;
+            etat.pm_restants = stats.pm;
+        }
+        self.pv_heros_max = stats.pv_max;
+        self.pv_heros = stats.pv_max;
+        self.po_bonus = stats.po;
+        self.niveau_lanceur = heros.niveau;
+        self.carac_lanceur = stats.caracteristiques.get(self.sort.caracteristique);
+    }
+
     /// Portée maximale effective du sort courant : portée du sort + bonus PO.
     pub fn portee_max_effective(&self) -> u32 {
         self.sort.portee_max + self.po_bonus
@@ -222,10 +238,8 @@ impl Partie {
         true
     }
 
-    /// Place le héros sur une case aléatoire de sa zone de placement au début
-    /// de la phase de placement. Sans effet si la phase est terminée.
-    /// Génère (si nécessaire) les listes de placement aléatoires et place le
-    /// héros sur une case alliée. Sans effet si la phase est terminée.
+    /// Génère les listes de placement aléatoires et place le héros et le
+    /// monstre sur une case de leur zone. Sans effet si la phase est terminée.
     pub fn generer_cases_placement(&mut self, carte: &Grille) {
         if self.placement_termine {
             return;
@@ -257,6 +271,8 @@ impl Partie {
         }
     }
 
+    /// Place le héros sur une case aléatoire de sa zone de placement au début
+    /// de la phase. Sans effet si la phase est terminée.
     pub fn placer_heros_aleatoire(&mut self, carte: &Grille) {
         if self.placement_termine {
             return;
@@ -317,27 +333,16 @@ impl Partie {
         rouges
     }
 
-    /// Cases valides pour lancer le sort courant (portée + cases praticables).
-    /// La portée (PO) suit la règle de coût diagonal (diagonal = 2 PO) et
-    /// contourne les obstacles qui bloquent la ligne de vue (murs, menhirs),
-    /// mais passe à travers les obstacles non bloquants (eau).
+    /// Cases valides pour lancer le sort courant depuis la position du héros.
     pub fn cases_de_sort(&self, carte: &Grille) -> Vec<Position> {
-        self.cases_a_portee(carte, &self.pos_heros)
+        self.cases_de_sort_depuis(carte, &self.pos_heros)
     }
 
-    /// Cases valides pour lancer le sort courant, comme si le héros était à
-    /// `origine` (utilisé pour la prévisualisation pendant un déplacement).
+    /// Cases à portée (PO) et praticables depuis `origine` (sert aussi à la
+    /// prévisualisation pendant un déplacement). La diagonale coûte 2 PO ; la
+    /// portée contourne les obstacles qui bloquent la ligne de vue (murs,
+    /// menhirs) mais passe à travers l'eau.
     pub fn cases_de_sort_depuis(&self, carte: &Grille, origine: &Position) -> Vec<Position> {
-        self.cases_a_portee_depuis(carte, origine)
-    }
-
-    /// Calcule les cases à portée (PO) depuis la position du héros.
-    fn cases_a_portee(&self, carte: &Grille, origine: &Position) -> Vec<Position> {
-        self.cases_a_portee_depuis(carte, origine)
-    }
-
-    /// Calcule les cases à portée (PO) depuis `origine`.
-    fn cases_a_portee_depuis(&self, carte: &Grille, origine: &Position) -> Vec<Position> {
         use std::cmp::Reverse;
         use std::collections::{BinaryHeap, HashMap};
 
@@ -624,19 +629,10 @@ fn candidats_placement(
     cases
 }
 
-/// Mélange une liste de positions (Fisher-Yates) avec un RNG local.
+/// Mélange une liste de positions (Fisher-Yates).
 fn melanger_positions(liste: &mut [Position]) {
-    if liste.len() <= 1 {
-        return;
-    }
-    let mut seed = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos() as u64)
-        .unwrap_or(0);
     for i in (1..liste.len()).rev() {
-        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
-        let j = (seed as usize) % (i + 1);
-        liste.swap(i, j);
+        liste.swap(i, indice_aleatoire(i + 1));
     }
 }
 
@@ -659,20 +655,25 @@ fn selectionner_placement(candidats: &[Position]) -> (Vec<Position>, Vec<Positio
     (bleues, rouges)
 }
 
-/// Tire un indice pseudo-aléatoire dans [0, n) à partir de l'horloge système.
+/// Tire un indice pseudo-aléatoire dans [0, n) (SplitMix64 amorcé par
+/// l'horloge).
 fn indice_aleatoire(n: usize) -> usize {
+    static ETAT: AtomicU64 = AtomicU64::new(0);
     if n == 0 {
         return 0;
     }
-    let seed = std::time::SystemTime::now()
+    let horloge = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos() as usize)
+        .map(|d| d.as_nanos() as u64)
         .unwrap_or(0);
-    let mut x = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
-    x ^= x >> 33;
-    x = x.wrapping_mul(0xff51afd7ed558ccd);
-    x ^= x >> 33;
-    x % n
+    // Le compteur évite deux tirages identiques quand l'horloge n'a pas avancé.
+    let mut x = ETAT
+        .fetch_add(0x9e3779b97f4a7c15, Ordering::Relaxed)
+        .wrapping_add(horloge);
+    x = (x ^ (x >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94d049bb133111eb);
+    x ^= x >> 31;
+    (x % n as u64) as usize
 }
 
 // ============================================================

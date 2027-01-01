@@ -7,6 +7,7 @@
 use crate::sort::Sort;
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::sync::OnceLock;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Monstre {
@@ -227,27 +228,49 @@ fn lire_ou_defaut(chemin: &str, defaut: &str) -> String {
     fs::read_to_string(chemin).unwrap_or_else(|_| defaut.to_string())
 }
 
+// Les données sont lues une seule fois : le HUD les consulte à chaque image.
+
 pub fn charger_sorts() -> Vec<Sort> {
-    let json = lire_ou_defaut("data/sorts.json", include_str!("../data/sorts.json"));
-    serde_json::from_str(&json).unwrap_or_else(|_| vec![Sort::boule_de_feu()])
+    static SORTS: OnceLock<Vec<Sort>> = OnceLock::new();
+    SORTS
+        .get_or_init(|| {
+            let json = lire_ou_defaut("data/sorts.json", include_str!("../data/sorts.json"));
+            serde_json::from_str(&json).unwrap_or_else(|_| vec![Sort::boule_de_feu()])
+        })
+        .clone()
 }
 
 pub fn charger_monstres() -> Vec<Monstre> {
-    let json = lire_ou_defaut("data/monstres.json", include_str!("../data/monstres.json"));
-    serde_json::from_str(&json).unwrap_or_default()
+    static MONSTRES: OnceLock<Vec<Monstre>> = OnceLock::new();
+    MONSTRES
+        .get_or_init(|| {
+            let json = lire_ou_defaut("data/monstres.json", include_str!("../data/monstres.json"));
+            serde_json::from_str(&json).unwrap_or_default()
+        })
+        .clone()
 }
 
 /// Charge les objets de `data/objets.json` (repli : liste embarquée).
 pub fn charger_objets() -> Vec<Objet> {
-    let json = lire_ou_defaut("data/objets.json", include_str!("../data/objets.json"));
-    serde_json::from_str(&json).unwrap_or_default()
+    static OBJETS: OnceLock<Vec<Objet>> = OnceLock::new();
+    OBJETS
+        .get_or_init(|| {
+            let json = lire_ou_defaut("data/objets.json", include_str!("../data/objets.json"));
+            serde_json::from_str(&json).unwrap_or_default()
+        })
+        .clone()
 }
 
 pub fn charger_classes() -> Vec<Classe> {
-    let json = lire_ou_defaut("data/classes.json", include_str!("../data/classes.json"));
-    let mut classes: Vec<Classe> = serde_json::from_str(&json).unwrap_or_default();
-    classes.retain(|c| cfg!(feature = "dev") || c.nom != CLASSE_DEV);
-    classes
+    static CLASSES: OnceLock<Vec<Classe>> = OnceLock::new();
+    CLASSES
+        .get_or_init(|| {
+            let json = lire_ou_defaut("data/classes.json", include_str!("../data/classes.json"));
+            let mut classes: Vec<Classe> = serde_json::from_str(&json).unwrap_or_default();
+            classes.retain(|c| cfg!(feature = "dev") || c.nom != CLASSE_DEV);
+            classes
+        })
+        .clone()
 }
 
 /// Classe réservée au développeur (feature Cargo `dev`).

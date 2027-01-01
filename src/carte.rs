@@ -1,19 +1,6 @@
 use super::*;
 
 impl App {
-    pub fn nouvelle_carte(cartes: &[String], index: usize) -> Grille {
-        if cartes.is_empty() {
-            let mut c = Grille::nouvelle(6, 6, TypeCase::Herbe);
-            for y in 0..5i32 {
-                c.set_case(&Position::nouveau(2, y), TypeCase::Mur);
-            }
-            c.set_case(&Position::nouveau(5, 5), TypeCase::Menhir);
-            c
-        } else {
-            charger_map(&cartes[index]).unwrap_or_else(|_| Grille::nouvelle(6, 6, TypeCase::Herbe))
-        }
-    }
-
     pub fn case_sous_souris(moteur: &Moteur3D, mx: f32, my: f32) -> Option<Position> {
         let cam = &moteur.camera;
         let vp = cam.view_proj();

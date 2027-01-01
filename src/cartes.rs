@@ -3,30 +3,15 @@
 use crate::Grille;
 use std::fs;
 
+/// Carte où commence un joueur.
+pub const CARTE_DEPART: &str = "data/map_depart.json";
+
 /// Charge une grille depuis un fichier JSON.
 pub fn charger_map(chemin: &str) -> Result<Grille, String> {
     let json = fs::read_to_string(chemin).map_err(|e| format!("Erreur de lecture : {}", e))?;
     let grille: Grille =
         serde_json::from_str(&json).map_err(|e| format!("Erreur de désérialisation : {}", e))?;
     Ok(grille)
-}
-
-/// Liste les fichiers de cartes disponibles dans le dossier `data/`.
-pub fn lister_cartes() -> Vec<String> {
-    let mut cartes = Vec::new();
-    if let Ok(entries) = fs::read_dir("data") {
-        for entry in entries.flatten() {
-            let chemin = entry.path();
-            if chemin.extension().and_then(|e| e.to_str()) == Some("json")
-                && chemin.file_name().and_then(|n| n.to_str()).is_some()
-                && charger_map(&chemin.to_string_lossy()).is_ok()
-            {
-                cartes.push(chemin.to_string_lossy().to_string());
-            }
-        }
-    }
-    cartes.sort();
-    cartes
 }
 
 #[cfg(test)]
