@@ -38,11 +38,9 @@ les données et le réseau ne dépendent pas du rendu : seule la partie dessin
   - [x] Butin des combats : chaque monstre donne de l'expérience et parfois des objets.
   - [x] Touches **C** (fiche, répartir les points) et **I** (inventaire, équiper/retirer) en exploration.
 
-## Reste à faire pour l'étape 3
+## Ancien prototype PvP (étape 3)
 
-- [ ] Plusieurs sorts utilisables en multijoueur (seul le premier sort de la classe est joué).
-- [ ] Choix du nom du joueur et plusieurs salons ou plus de 2 joueurs.
-- [ ] Accueillir un nouvel adversaire dans le salon quand un joueur s'est déconnecté.
+Le salon PvP à 2 joueurs était un prototype de test. Il est abandonné et supprimé en 0.31.0 : il n'y a plus deux moteurs de règles concurrents. Le multijoueur suit désormais l'axe MMORPG (serveur autoritaire piloté par `SimState`).
 
 ## Étape 5 : monde en 3D
 
@@ -76,8 +74,9 @@ Puis points restants de l'étape 3 et contenu de l'étape 5 (PNJ, dialogues, qu�
 - [x] Pathfinding plus droit (tie-break par distance perpendiculaire).
 - [x] Police DejaVu embarquée (open source).
 - [x] Architecture : `carac_lanceur` suit `sort.caracteristique`, base de stats à 6 valeurs, `Heros::avec_classe`, sans fallback « tous les sorts ».
-- [x] Étape (c) : `Commande` (`Deplacer`, `LancerSort`, `FinDeTour`) et `SimState::appliquer` ; `saisie.rs` et `main.rs` passent par ces commandes ; le serveur traite les actions entrantes via `Commande` (`reseau.rs` / `serveur.rs`).
-- [ ] Reste : PNJ, dialogues, quêtes ; économie ; plusieurs sorts en multijoueur ; choix du nom ; plusieurs salons.
+- [x] Étape (c) : `Commande` (`Deplacer`, `LancerSort`, `FinDeTour`) et `SimState::appliquer` ; `saisie.rs` et `main.rs` passent par ces commandes.
+- [x] 0.31.0 : le serveur pilote `SimState` (source de vérité, `PersistanceMemoire`) ; salon PvP supprimé ; le client local se connecte à `127.0.0.1:7878`, envoie des `Commande` et affiche l'état autoritaire (`EtatSim`).
+- [ ] Reste : PNJ, dialogues, quêtes ; économie ; un `SimState` par joueur côté serveur ; persistance serveur sur disque.
 
 ## Étape 7 : communication et visibilité
 

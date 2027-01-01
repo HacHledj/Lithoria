@@ -11,15 +11,13 @@ use mon_jeu_dragon::modules::{
 };
 use mon_jeu_dragon::moteur3d::Moteur3D;
 use mon_jeu_dragon::partie::Partie;
-use mon_jeu_dragon::pathfinding::pathfinding_a_star;
 use mon_jeu_dragon::personnage::{CHEMIN_SAUVEGARDE, Heros};
-use mon_jeu_dragon::reseau::Action;
 use mon_jeu_dragon::sort::cases_dans_zone;
 use mon_jeu_dragon::{
     CANAUX_CHAT, CanalChat, Commande, MessageChat, Mode, PersistanceFichier, SimState,
 };
 
-use mon_jeu_dragon::{Contexte, Grille, Position, TypeCase};
+use mon_jeu_dragon::{Grille, Position, TypeCase};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::time::Duration;
@@ -377,270 +375,25 @@ impl App {
             self.sort_selectionne = false;
             self.mettre_a_jour_titre();
         }
-        const VITESSE: f32 = 4.0;
-        match self.sim.mode {
-            Mode::Exploration => {
-                if self.sim.anim_en_cours {
-                    self.sim.progression_anim += VITESSE * dt;
-                    'anim: while self.sim.anim_en_cours && self.sim.progression_anim >= 1.0 {
-                        if self.sim.etape_anim + 1 >= self.sim.chemin_anim.len() {
-                            self.sim.anim_en_cours = false;
-                            self.sim.progression_anim = 0.0;
-                            // Arrivé au bout : traiter une cible en attente.
-                            if let Some(cible) = self.sim.cible_en_attente.take() {
-                                let chemin = pathfinding_a_star(
-                                    &self.sim.carte,
-                                    &self.sim.pos_joueur,
-                                    &cible,
-                                    &Contexte::Exploration,
-                                )
-                                .unwrap_or_default();
-                                if chemin.is_empty() {
-                                    self.sim.message_jeu =
-                                        "Case inaccessible (mur/eau).".to_string();
-                                } else if chemin.len() >= 2 {
-                                    self.sim.chemin_anim = chemin;
-                                    self.sim.etape_anim = 0;
-                                    self.sim.progression_anim = 0.0;
-                                    self.sim.anim_en_cours = true;
-                                    self.sim.message_jeu =
-                                        format!("Déplacement vers ({}, {}).", cible.x, cible.y);
-                                }
-                            }
-                            break 'anim;
-                        }
-                        let suivant = self.sim.chemin_anim[self.sim.etape_anim + 1];
-                        self.sim.pos_joueur = suivant;
-                        self.sim.etape_anim += 1;
-                        self.sim.progression_anim -= 1.0;
-                        if let Some(mp) = self.sim.monstre_pos
-                            && self.sim.pos_joueur.distance_chebyshev(&mp) <= 1
-                        {
-                            self.sim.partie.demarrer_combat(
-                                &self.sim.heros,
-                                self.sim.pos_joueur,
-                                mp,
-                            );
-                            self.sim.partie.placer_heros_aleatoire(&self.sim.carte);
-                            self.sim.partie.placer_monstre_placement(&self.sim.carte);
-                            self.sim.pos_joueur = self.sim.partie.pos_heros;
-                            self.sim.monstre_pos = Some(self.sim.partie.pos_monstre);
-                            self.sim.placement_timer = 30.0;
-                            self.sim.mode = Mode::Combat;
-                            self.sim.anim_en_cours = false;
-                            self.sim.progression_anim = 0.0;
-                            self.sim.cible_en_attente = None;
-                            self.sim.hero_visuel = (
-                                self.sim.partie.pos_heros.x as f32,
-                                self.sim.partie.pos_heros.y as f32,
-                            );
-                            break 'anim;
-                        }
-                        if self.sim.mode == Mode::Exploration && self.verifier_sortie() {
-                            self.sim.anim_en_cours = false;
-                            self.sim.progression_anim = 0.0;
-                            self.sim.cible_en_attente = None;
-                            self.sim.hero_visuel =
-                                (self.sim.pos_joueur.x as f32, self.sim.pos_joueur.y as f32);
-                            break 'anim;
-                        }
-                        // Arrivé à la prochaine case : traiter une cible en attente.
-                        if self.sim.mode == Mode::Exploration
-                            && let Some(cible) = self.sim.cible_en_attente.take()
-                        {
-                            let chemin = pathfinding_a_star(
-                                &self.sim.carte,
-                                &self.sim.pos_joueur,
-                                &cible,
-                                &Contexte::Exploration,
-                            )
-                            .unwrap_or_default();
-                            if chemin.is_empty() {
-                                self.sim.message_jeu = "Case inaccessible (mur/eau).".to_string();
-                            } else if chemin.len() >= 2 {
-                                self.sim.chemin_anim = chemin;
-                                self.sim.etape_anim = 0;
-                                self.sim.progression_anim = 0.0;
-                                self.sim.anim_en_cours = true;
-                                self.sim.message_jeu =
-                                    format!("Déplacement vers ({}, {}).", cible.x, cible.y);
-                            }
-                        }
-                        if self.sim.etape_anim + 1 >= self.sim.chemin_anim.len() {
-                            self.sim.anim_en_cours = false;
-                            self.sim.progression_anim = 0.0;
-                        }
-                    }
-                    if self.sim.mode == Mode::Exploration
-                        && self.sim.anim_en_cours
-                        && self.sim.etape_anim + 1 < self.sim.chemin_anim.len()
-                    {
-                        let a = self.sim.chemin_anim[self.sim.etape_anim];
-                        let b = self.sim.chemin_anim[self.sim.etape_anim + 1];
-                        let t = self.sim.progression_anim.clamp(0.0, 1.0);
-                        self.sim.hero_visuel = (
-                            a.x as f32 + (b.x as f32 - a.x as f32) * t,
-                            a.y as f32 + (b.y as f32 - a.y as f32) * t,
-                        );
-                    } else if self.sim.mode == Mode::Exploration {
-                        self.sim.hero_visuel =
-                            (self.sim.pos_joueur.x as f32, self.sim.pos_joueur.y as f32);
-                    }
-                } else {
-                    self.sim.hero_visuel =
-                        (self.sim.pos_joueur.x as f32, self.sim.pos_joueur.y as f32);
-                }
+        // Les animations, rencontres et fins de tour reportées sont avancées
+        // par SimState::tick (appelé plus haut). Le client ne garde que le
+        // changement de carte sur une sortie et l'affichage de l'état serveur.
+        if self.sim.mode == Mode::Exploration
+            && !self.sim.anim_en_cours
+            && self.sim.carte.sortie_a(&self.sim.pos_joueur).is_some()
+        {
+            self.verifier_sortie();
+        }
+        if self.sim.mode == Mode::Multijoueur
+            && let Some(etat) = self.client.as_ref().and_then(|c| c.etat.as_ref())
+        {
+            if self.sim.carte != etat.carte {
+                self.sim.carte = etat.carte.clone();
             }
-            Mode::Combat => {
-                if self.sim.anim_en_cours {
-                    self.sim.progression_anim += VITESSE * dt;
-                    'anim: while self.sim.anim_en_cours && self.sim.progression_anim >= 1.0 {
-                        if self.sim.etape_anim + 1 >= self.sim.chemin_anim.len() {
-                            self.sim.anim_en_cours = false;
-                            self.sim.progression_anim = 0.0;
-                            // Traiter une cible en attente.
-                            if let Some(cible) = self.sim.cible_en_attente.take() {
-                                let chemin_ok = self
-                                    .sim
-                                    .partie
-                                    .demander_deplacement(&self.sim.carte, &cible);
-                                let path = self.sim.partie.chemin.clone();
-                                if path.len() >= 2 {
-                                    self.sim.chemin_anim = path;
-                                    self.sim.etape_anim = 0;
-                                    self.sim.progression_anim = 0.0;
-                                    self.sim.anim_en_cours = true;
-                                    self.sim.partie.set_message(format!(
-                                        "Déplacement vers ({}, {}).",
-                                        cible.x, cible.y
-                                    ));
-                                } else if !chemin_ok && cible != self.sim.partie.pos_heros {
-                                    self.sim
-                                        .partie
-                                        .set_message("Case inaccessible.".to_string());
-                                }
-                            }
-                            break 'anim;
-                        }
-                        let depuis = self.sim.chemin_anim[self.sim.etape_anim];
-                        let vers = self.sim.chemin_anim[self.sim.etape_anim + 1];
-                        if !self.sim.partie.avancer_sur(&self.sim.carte, &depuis, &vers) {
-                            self.sim.anim_en_cours = false;
-                            self.sim.progression_anim = 0.0;
-                            self.sim.chemin_anim.clear();
-                            self.sim.cible_en_attente = None;
-                            break 'anim;
-                        }
-                        self.sim.etape_anim += 1;
-                        self.sim.progression_anim -= 1.0;
-                        // Arrivé à la prochaine case : traiter une cible en attente.
-                        if let Some(cible) = self.sim.cible_en_attente.take() {
-                            let chemin_ok = self
-                                .sim
-                                .partie
-                                .demander_deplacement(&self.sim.carte, &cible);
-                            let path = self.sim.partie.chemin.clone();
-                            if path.len() >= 2 {
-                                self.sim.chemin_anim = path;
-                                self.sim.etape_anim = 0;
-                                self.sim.progression_anim = 0.0;
-                                self.sim.anim_en_cours = true;
-                                self.sim.partie.set_message(format!(
-                                    "Déplacement vers ({}, {}).",
-                                    cible.x, cible.y
-                                ));
-                            } else if !chemin_ok && cible != self.sim.partie.pos_heros {
-                                self.sim
-                                    .partie
-                                    .set_message("Case inaccessible.".to_string());
-                            }
-                        }
-                        if self.sim.etape_anim + 1 >= self.sim.chemin_anim.len() {
-                            self.sim.anim_en_cours = false;
-                            self.sim.progression_anim = 0.0;
-                        }
-                    }
-                    if self.sim.anim_en_cours
-                        && self.sim.etape_anim + 1 < self.sim.chemin_anim.len()
-                    {
-                        let a = self.sim.chemin_anim[self.sim.etape_anim];
-                        let b = self.sim.chemin_anim[self.sim.etape_anim + 1];
-                        let t = self.sim.progression_anim.clamp(0.0, 1.0);
-                        self.sim.hero_visuel = (
-                            a.x as f32 + (b.x as f32 - a.x as f32) * t,
-                            a.y as f32 + (b.y as f32 - a.y as f32) * t,
-                        );
-                    } else {
-                        self.sim.hero_visuel = (
-                            self.sim.partie.pos_heros.x as f32,
-                            self.sim.partie.pos_heros.y as f32,
-                        );
-                    }
-                } else {
-                    let cible = (
-                        self.sim.partie.pos_heros.x as f32,
-                        self.sim.partie.pos_heros.y as f32,
-                    );
-                    let dx = cible.0 - self.sim.hero_visuel.0;
-                    let dz = cible.1 - self.sim.hero_visuel.1;
-                    let t = (10.0 * dt).min(1.0);
-                    self.sim.hero_visuel.0 += dx * t;
-                    self.sim.hero_visuel.1 += dz * t;
-                    // Animation du monstre (déplacement case par case).
-                    if self.sim.monstre_anim_en_cours {
-                        self.sim.monstre_progression_anim += VITESSE * dt;
-                        'manim: while self.sim.monstre_anim_en_cours
-                            && self.sim.monstre_progression_anim >= 1.0
-                        {
-                            if self.sim.monstre_etape_anim + 1 >= self.sim.monstre_chemin_anim.len()
-                            {
-                                self.sim.monstre_anim_en_cours = false;
-                                self.sim.monstre_progression_anim = 0.0;
-                                if let Some(pos) = self.sim.monstre_nouvelle_pos.take() {
-                                    self.sim.partie.pos_monstre = pos;
-                                }
-                                self.sim.monstre_chemin_anim.clear();
-                                break 'manim;
-                            }
-                            self.sim.monstre_etape_anim += 1;
-                            self.sim.monstre_progression_anim -= 1.0;
-                        }
-                        if self.sim.monstre_anim_en_cours
-                            && self.sim.monstre_etape_anim + 1 < self.sim.monstre_chemin_anim.len()
-                        {
-                            let a = self.sim.monstre_chemin_anim[self.sim.monstre_etape_anim];
-                            let b = self.sim.monstre_chemin_anim[self.sim.monstre_etape_anim + 1];
-                            let tt = self.sim.monstre_progression_anim.clamp(0.0, 1.0);
-                            self.sim.monstre_visuel = (
-                                a.x as f32 + (b.x as f32 - a.x as f32) * tt,
-                                a.y as f32 + (b.y as f32 - a.y as f32) * tt,
-                            );
-                        } else if !self.sim.monstre_anim_en_cours {
-                            self.sim.monstre_visuel = (
-                                self.sim.partie.pos_monstre.x as f32,
-                                self.sim.partie.pos_monstre.y as f32,
-                            );
-                        }
-                    } else {
-                        self.sim.monstre_visuel = (
-                            self.sim.partie.pos_monstre.x as f32,
-                            self.sim.partie.pos_monstre.y as f32,
-                        );
-                    }
-                }
-                // Fin de tour demandée pendant l'animation : appliquée une
-                // seule fois, quand le déplacement est terminé.
-                if !self.sim.anim_en_cours && self.sim.fin_tour_demandee {
-                    self.sim.fin_tour_demandee = false;
-                    self.sim.cible_en_attente = None;
-                    if let Err(refus) = self.sim.appliquer(Commande::FinDeTour) {
-                        eprintln!("Commande refusée : {}", refus);
-                    }
-                }
-            }
-            Mode::Multijoueur => {
-                self.sim.hero_visuel = (0.0, 0.0);
-            }
+            self.sim.pos_joueur = etat.pos_joueur;
+            self.sim.hero_visuel = (etat.pos_joueur.x as f32, etat.pos_joueur.y as f32);
+            self.sim.message_jeu = etat.message_jeu.clone();
+            self.sim.heros = etat.heros.clone();
         }
         if let Some(m) = self.moteur.as_mut() {
             let px = self.sim.hero_visuel.0;
@@ -1021,6 +774,14 @@ fn main() {
         options_raccourci_nouveau: false,
         curseur_taille_badges_actif: false,
     };
+    // Connexion au serveur local s'il tourne (127.0.0.1:7878).
+    if let Ok(client) =
+        ClientReseau::connecter(mon_jeu_dragon::reseau::ADRESSE_LOCALE, &app.sim.heros.nom)
+    {
+        app.client = Some(client);
+        app.sim.mode = Mode::Multijoueur;
+        app.sim.message_jeu = "Connecté au serveur local.".to_string();
+    }
     if let Err(err) = event_loop.run_app(&mut app) {
         eprintln!(
             "Erreur lors de l'exécution de la boucle d'événements : {}",

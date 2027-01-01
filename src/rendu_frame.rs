@@ -121,10 +121,72 @@ impl App {
             }
             if self.sim.mode == Mode::Multijoueur {
                 m.ui_text(20.0, 40.0, "MULTIJOUEUR", 24.0, [1.0, 0.65, 0.0, 1.0]);
-                if let Some(c) = self.client.as_ref()
-                    && let Some(etat) = c.etat.as_ref()
-                {
-                    m.ui_text(20.0, 66.0, &etat.message, 18.0, [0.83, 0.83, 0.83, 1.0]);
+                let mut y = 66.0;
+                if let Some(c) = self.client.as_ref() {
+                    match c.etat.as_ref() {
+                        Some(etat) => {
+                            let mode = match etat.mode {
+                                Mode::Exploration => "Exploration",
+                                Mode::Combat => "Combat",
+                                Mode::Multijoueur => "Multijoueur",
+                            };
+                            let lignes = [
+                                format!(
+                                    "{} | position ({}, {})",
+                                    mode, etat.pos_joueur.x, etat.pos_joueur.y
+                                ),
+                                format!(
+                                    "Héros : {} niveau {} | {} XP",
+                                    etat.heros.nom, etat.heros.niveau, etat.heros.experience
+                                ),
+                                etat.message_jeu.clone(),
+                            ];
+                            for ligne in &lignes {
+                                m.ui_text(20.0, y, ligne, 18.0, [0.83, 0.83, 0.83, 1.0]);
+                                y += 20.0;
+                            }
+                            if let Some(combat) = etat.combat.as_ref() {
+                                let infos = [
+                                    format!(
+                                        "Combat tour {} | PA {}/{} PM {}/{}",
+                                        combat.tour,
+                                        combat.pa,
+                                        combat.pa_max,
+                                        combat.pm,
+                                        combat.pm_max
+                                    ),
+                                    format!(
+                                        "Héros {} PV | {} {} PV",
+                                        combat.pv_heros, combat.nom_monstre, combat.pv_monstre
+                                    ),
+                                    combat.message.clone(),
+                                ];
+                                for ligne in &infos {
+                                    m.ui_text(20.0, y, ligne, 18.0, [1.0, 0.8, 0.6, 1.0]);
+                                    y += 20.0;
+                                }
+                            }
+                        }
+                        None => {
+                            m.ui_text(
+                                20.0,
+                                y,
+                                "Connexion au serveur...",
+                                18.0,
+                                [0.83, 0.83, 0.83, 1.0],
+                            );
+                            y += 20.0;
+                        }
+                    }
+                    if let Some(refus) = c.refus.as_ref() {
+                        m.ui_text(
+                            20.0,
+                            y,
+                            &format!("Refus : {}", refus),
+                            18.0,
+                            [1.0, 0.4, 0.4, 1.0],
+                        );
+                    }
                 }
             }
             // Modules de combat : visibles uniquement pendant un combat.

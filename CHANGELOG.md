@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.0] - 2027-01-01
+
+### Added
+
+- `SimState::nouveau(heros, carte, persistance)` : état de jeu neuf en exploration (héros, carte, monstre sur sa case de spawn), utilisé par le serveur et les tests.
+- `EtatSim` et `EtatCombatReseau` dans `reseau` : instantané autoritaire et sérialisable de `SimState` (mode, carte, position, héros, message, état de combat) renvoyé par le serveur.
+- `SimState::tick` avance désormais les animations de déplacement (exploration et combat), les rencontres de monstre et la fin de tour reportée : le client et le serveur partagent la même logique headless.
+- `MessageClient::Commande(Commande)` et `MessageServeur::Etat(Box<EtatSim>)` : le client envoie directement des `Commande` au serveur, qui renvoie l'état autoritaire.
+- `ClientReseau::envoyer_commande` remplace `envoyer(Action)` ; le client se connecte automatiquement au serveur local `127.0.0.1:7878` au démarrage s'il est disponible.
+- `ADRESSE_LOCALE` dans `reseau` (adresse par défaut partagée avec `serveur::ADRESSE_DEFAUT`).
+
+### Changed
+
+- `serveur` : le serveur instancie et pilote un `SimState` (carte de départ, héros par défaut, `PersistanceMemoire`) ; un fil de simulation appelle `tick` et `mettre_a_jour_fin_combat` puis diffuse `EtatSim` à tous les clients ; les `Commande` sont appliquées via `SimState::appliquer` et les refus renvoyés au seul demandeur.
+- `client` : affiche l'état autoritaire reçu (mode, position, héros, combat, refus) et transmet les commandes de déplacement, de sort et de fin de tour.
+- `main.rs` : la boucle d'animation est retirée du client au profit de `SimState::tick` ; le client ne garde que le changement de carte sur une sortie et la synchronisation de l'affichage avec l'état serveur.
+- `Grille`, `Sortie`, `Mode`, `Camp` : derives `PartialEq`/`Eq` et/ou `Serialize`/`Deserialize` nécessaires à l'instantané réseau.
+- `PersistanceHeros` exige `Send` pour être détenu dans le `SimState` partagé du serveur.
+
+### Removed
+
+- Ancien prototype PvP à 2 joueurs : `reseau::Salon`, `Regles`, `Action` (dont `Action::Revanche`), `Combattant`, `EtatPartie` et leurs règles dupliquées ; il n'y a plus qu'un seul moteur de règles (`SimState`).
+
 ## [0.30.0] - 2027-01-01
 
 ### Added

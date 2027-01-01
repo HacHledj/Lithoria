@@ -127,7 +127,7 @@ pub enum Contexte {
 }
 
 /// Une sortie de carte : case qui mène à une autre carte.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Sortie {
     pub x: i32,
     pub y: i32,
@@ -137,7 +137,7 @@ pub struct Sortie {
 }
 
 /// Une carte rectangulaire composée de cases.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Grille {
     pub largeur: usize,
     pub hauteur: usize,

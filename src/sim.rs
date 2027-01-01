@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex};
 /// `SimState` ne connaît plus le chemin disque : il appelle ce trait.
 /// Le client utilise l'adaptateur fichier ; les tests et le serveur
 /// peuvent utiliser l'adaptateur mémoire.
-pub trait PersistanceHeros {
+pub trait PersistanceHeros: Send {
     fn sauvegarder(&self, heros: &Heros) -> Result<(), String>;
 }
 
@@ -69,7 +69,7 @@ impl PersistanceHeros for PersistanceMemoire {
 //  Types de jeu partagés (extrait de main.rs)
 // ============================================================
 
-#[derive(Debug, PartialEq, Clone, Copy)]
+#[derive(Debug, PartialEq, Eq, Clone, Copy, Serialize, Deserialize)]
 pub enum Mode {
     Exploration,
     Combat,
@@ -187,7 +187,58 @@ pub struct SimState {
     pub persistance: Box<dyn PersistanceHeros>,
 }
 
+/// Vitesse des animations de déplacement (cases par seconde).
+pub const VITESSE_ANIMATION: f32 = 4.0;
+
 impl SimState {
+    /// État de jeu neuf en exploration : héros et carte donnés, monstre sur la
+    /// case de spawn du monstre. Sert au serveur et aux tests.
+    pub fn nouveau(
+        heros: Heros,
+        carte: Grille,
+        persistance: Box<dyn PersistanceHeros>,
+    ) -> SimState {
+        let partie = Partie::avec_heros(&heros);
+        let pos_spawn = Position::nouveau(0, 0);
+        let monstre_pos = Some(carte.position_spawn_monstre());
+        SimState {
+            carte,
+            pos_joueur: pos_spawn,
+            hero_visuel: (pos_spawn.x as f32, pos_spawn.y as f32),
+            chemin_anim: Vec::new(),
+            etape_anim: 0,
+            progression_anim: 0.0,
+            anim_en_cours: false,
+            cible_en_attente: None,
+            monstre_pos,
+            pos_spawn,
+            monstre_visuel: (0.0, 0.0),
+            monstre_chemin_anim: Vec::new(),
+            fin_tour_demandee: false,
+            monstre_etape_anim: 0,
+            monstre_progression_anim: 0.0,
+            monstre_anim_en_cours: false,
+            monstre_nouvelle_pos: None,
+            partie,
+            heros,
+            objets: Vec::new(),
+            chat_messages: Vec::new(),
+            chat_dernier_seq: 0,
+            chat_seq_counter: 0,
+            chat_canaux_actifs: [true; 4],
+            chat_texte_saisi: String::new(),
+            chat_saisie_active: false,
+            chat_notif: [0; 4],
+            mode: Mode::Exploration,
+            monstre_attente: 0.0,
+            combat_retourne: false,
+            message_jeu: "Explore la carte. Approche le monstre pour combattre !".to_string(),
+            placement_timer: 30.0,
+            placement_timer_actif: true,
+            persistance,
+        }
+    }
+
     /// Applique une commande de jeu et retourne une erreur si elle est refusée.
     pub fn appliquer(&mut self, commande: Commande) -> Result<(), String> {
         match commande {
@@ -440,6 +491,248 @@ impl SimState {
         }
         if self.mode == Mode::Combat && self.partie.combat_termine {
             self.combat_retourne = true;
+        }
+        self.avancer_animations(dt);
+    }
+
+    /// Avance les animations de déplacement, les rencontres et la fin de tour
+    /// reportée. Appelée par `tick` : le client et le serveur partagent la même
+    /// logique, sans rendu.
+    fn avancer_animations(&mut self, dt: f32) {
+        match self.mode {
+            Mode::Exploration => self.avancer_exploration(dt),
+            Mode::Combat => self.avancer_combat(dt),
+            Mode::Multijoueur => {}
+        }
+    }
+
+    fn avancer_exploration(&mut self, dt: f32) {
+        if !self.anim_en_cours {
+            self.hero_visuel = (self.pos_joueur.x as f32, self.pos_joueur.y as f32);
+            return;
+        }
+        self.progression_anim += VITESSE_ANIMATION * dt;
+        'anim: while self.anim_en_cours && self.progression_anim >= 1.0 {
+            if self.etape_anim + 1 >= self.chemin_anim.len() {
+                self.anim_en_cours = false;
+                self.progression_anim = 0.0;
+                if let Some(cible) = self.cible_en_attente.take() {
+                    let chemin = pathfinding_a_star(
+                        &self.carte,
+                        &self.pos_joueur,
+                        &cible,
+                        &Contexte::Exploration,
+                    )
+                    .unwrap_or_default();
+                    if chemin.is_empty() {
+                        self.message_jeu = "Case inaccessible (mur/eau).".to_string();
+                    } else if chemin.len() >= 2 {
+                        self.chemin_anim = chemin;
+                        self.etape_anim = 0;
+                        self.progression_anim = 0.0;
+                        self.anim_en_cours = true;
+                        self.message_jeu = format!("Déplacement vers ({}, {}).", cible.x, cible.y);
+                    }
+                }
+                break 'anim;
+            }
+            let suivant = self.chemin_anim[self.etape_anim + 1];
+            self.pos_joueur = suivant;
+            self.etape_anim += 1;
+            self.progression_anim -= 1.0;
+            if let Some(mp) = self.monstre_pos
+                && self.pos_joueur.distance_chebyshev(&mp) <= 1
+            {
+                self.partie
+                    .demarrer_combat(&self.heros, self.pos_joueur, mp);
+                self.partie.placer_heros_aleatoire(&self.carte);
+                self.partie.placer_monstre_placement(&self.carte);
+                self.pos_joueur = self.partie.pos_heros;
+                self.monstre_pos = Some(self.partie.pos_monstre);
+                self.placement_timer = 30.0;
+                self.mode = Mode::Combat;
+                self.anim_en_cours = false;
+                self.progression_anim = 0.0;
+                self.cible_en_attente = None;
+                self.hero_visuel = (
+                    self.partie.pos_heros.x as f32,
+                    self.partie.pos_heros.y as f32,
+                );
+                break 'anim;
+            }
+            // Une sortie de carte arrête le déplacement : le client change de carte.
+            if self.carte.sortie_a(&self.pos_joueur).is_some() {
+                self.anim_en_cours = false;
+                self.progression_anim = 0.0;
+                self.cible_en_attente = None;
+                self.hero_visuel = (self.pos_joueur.x as f32, self.pos_joueur.y as f32);
+                break 'anim;
+            }
+            if let Some(cible) = self.cible_en_attente.take() {
+                let chemin = pathfinding_a_star(
+                    &self.carte,
+                    &self.pos_joueur,
+                    &cible,
+                    &Contexte::Exploration,
+                )
+                .unwrap_or_default();
+                if chemin.is_empty() {
+                    self.message_jeu = "Case inaccessible (mur/eau).".to_string();
+                } else if chemin.len() >= 2 {
+                    self.chemin_anim = chemin;
+                    self.etape_anim = 0;
+                    self.progression_anim = 0.0;
+                    self.anim_en_cours = true;
+                    self.message_jeu = format!("Déplacement vers ({}, {}).", cible.x, cible.y);
+                }
+            }
+            if self.etape_anim + 1 >= self.chemin_anim.len() {
+                self.anim_en_cours = false;
+                self.progression_anim = 0.0;
+            }
+        }
+        if self.mode == Mode::Exploration
+            && self.anim_en_cours
+            && self.etape_anim + 1 < self.chemin_anim.len()
+        {
+            let a = self.chemin_anim[self.etape_anim];
+            let b = self.chemin_anim[self.etape_anim + 1];
+            let t = self.progression_anim.clamp(0.0, 1.0);
+            self.hero_visuel = (
+                a.x as f32 + (b.x as f32 - a.x as f32) * t,
+                a.y as f32 + (b.y as f32 - a.y as f32) * t,
+            );
+        } else if self.mode == Mode::Exploration {
+            self.hero_visuel = (self.pos_joueur.x as f32, self.pos_joueur.y as f32);
+        }
+    }
+
+    fn avancer_combat(&mut self, dt: f32) {
+        if self.anim_en_cours {
+            self.progression_anim += VITESSE_ANIMATION * dt;
+            'anim: while self.anim_en_cours && self.progression_anim >= 1.0 {
+                if self.etape_anim + 1 >= self.chemin_anim.len() {
+                    self.anim_en_cours = false;
+                    self.progression_anim = 0.0;
+                    if let Some(cible) = self.cible_en_attente.take() {
+                        let chemin_ok = self.partie.demander_deplacement(&self.carte, &cible);
+                        let path = self.partie.chemin.clone();
+                        if path.len() >= 2 {
+                            self.chemin_anim = path;
+                            self.etape_anim = 0;
+                            self.progression_anim = 0.0;
+                            self.anim_en_cours = true;
+                            self.partie.set_message(format!(
+                                "Déplacement vers ({}, {}).",
+                                cible.x, cible.y
+                            ));
+                        } else if !chemin_ok && cible != self.partie.pos_heros {
+                            self.partie.set_message("Case inaccessible.".to_string());
+                        }
+                    }
+                    break 'anim;
+                }
+                let depuis = self.chemin_anim[self.etape_anim];
+                let vers = self.chemin_anim[self.etape_anim + 1];
+                if !self.partie.avancer_sur(&self.carte, &depuis, &vers) {
+                    self.anim_en_cours = false;
+                    self.progression_anim = 0.0;
+                    self.chemin_anim.clear();
+                    self.cible_en_attente = None;
+                    break 'anim;
+                }
+                self.etape_anim += 1;
+                self.progression_anim -= 1.0;
+                if let Some(cible) = self.cible_en_attente.take() {
+                    let chemin_ok = self.partie.demander_deplacement(&self.carte, &cible);
+                    let path = self.partie.chemin.clone();
+                    if path.len() >= 2 {
+                        self.chemin_anim = path;
+                        self.etape_anim = 0;
+                        self.progression_anim = 0.0;
+                        self.anim_en_cours = true;
+                        self.partie
+                            .set_message(format!("Déplacement vers ({}, {}).", cible.x, cible.y));
+                    } else if !chemin_ok && cible != self.partie.pos_heros {
+                        self.partie.set_message("Case inaccessible.".to_string());
+                    }
+                }
+                if self.etape_anim + 1 >= self.chemin_anim.len() {
+                    self.anim_en_cours = false;
+                    self.progression_anim = 0.0;
+                }
+            }
+            if self.anim_en_cours && self.etape_anim + 1 < self.chemin_anim.len() {
+                let a = self.chemin_anim[self.etape_anim];
+                let b = self.chemin_anim[self.etape_anim + 1];
+                let t = self.progression_anim.clamp(0.0, 1.0);
+                self.hero_visuel = (
+                    a.x as f32 + (b.x as f32 - a.x as f32) * t,
+                    a.y as f32 + (b.y as f32 - a.y as f32) * t,
+                );
+            } else {
+                self.hero_visuel = (
+                    self.partie.pos_heros.x as f32,
+                    self.partie.pos_heros.y as f32,
+                );
+            }
+        } else {
+            let cible = (
+                self.partie.pos_heros.x as f32,
+                self.partie.pos_heros.y as f32,
+            );
+            let dx = cible.0 - self.hero_visuel.0;
+            let dz = cible.1 - self.hero_visuel.1;
+            let t = (10.0 * dt).min(1.0);
+            self.hero_visuel.0 += dx * t;
+            self.hero_visuel.1 += dz * t;
+            // Animation du monstre (déplacement case par case).
+            if self.monstre_anim_en_cours {
+                self.monstre_progression_anim += VITESSE_ANIMATION * dt;
+                'manim: while self.monstre_anim_en_cours && self.monstre_progression_anim >= 1.0 {
+                    if self.monstre_etape_anim + 1 >= self.monstre_chemin_anim.len() {
+                        self.monstre_anim_en_cours = false;
+                        self.monstre_progression_anim = 0.0;
+                        if let Some(pos) = self.monstre_nouvelle_pos.take() {
+                            self.partie.pos_monstre = pos;
+                        }
+                        self.monstre_chemin_anim.clear();
+                        break 'manim;
+                    }
+                    self.monstre_etape_anim += 1;
+                    self.monstre_progression_anim -= 1.0;
+                }
+                if self.monstre_anim_en_cours
+                    && self.monstre_etape_anim + 1 < self.monstre_chemin_anim.len()
+                {
+                    let a = self.monstre_chemin_anim[self.monstre_etape_anim];
+                    let b = self.monstre_chemin_anim[self.monstre_etape_anim + 1];
+                    let tt = self.monstre_progression_anim.clamp(0.0, 1.0);
+                    self.monstre_visuel = (
+                        a.x as f32 + (b.x as f32 - a.x as f32) * tt,
+                        a.y as f32 + (b.y as f32 - a.y as f32) * tt,
+                    );
+                } else if !self.monstre_anim_en_cours {
+                    self.monstre_visuel = (
+                        self.partie.pos_monstre.x as f32,
+                        self.partie.pos_monstre.y as f32,
+                    );
+                }
+            } else {
+                self.monstre_visuel = (
+                    self.partie.pos_monstre.x as f32,
+                    self.partie.pos_monstre.y as f32,
+                );
+            }
+        }
+        // Fin de tour demandée pendant l'animation : appliquée une seule fois,
+        // quand le déplacement est terminé.
+        if !self.anim_en_cours && self.fin_tour_demandee {
+            self.fin_tour_demandee = false;
+            self.cible_en_attente = None;
+            if let Err(refus) = self.appliquer(Commande::FinDeTour) {
+                eprintln!("Commande refusée : {}", refus);
+            }
         }
     }
 
@@ -744,5 +1037,51 @@ mod tests {
         let resultat = sim.appliquer(Commande::Deplacer(Position::nouveau(1, 0)));
         assert!(resultat.is_err());
         assert!(!sim.anim_en_cours);
+    }
+
+    #[test]
+    fn nouveau_place_le_heros_et_le_monstre_en_exploration() {
+        let carte = Grille::nouvelle(8, 8, TypeCase::Herbe);
+        let sim = SimState::nouveau(
+            Heros::par_defaut(),
+            carte,
+            Box::new(PersistanceMemoire::nouvelle()),
+        );
+        assert_eq!(sim.mode, Mode::Exploration);
+        assert_eq!(sim.pos_joueur, Position::nouveau(0, 0));
+        assert!(sim.monstre_pos.is_some());
+        assert_eq!(sim.heros, Heros::par_defaut());
+    }
+
+    #[test]
+    fn tick_termine_le_deplacement_exploration() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.mode = Mode::Exploration;
+        sim.monstre_pos = None;
+        assert!(
+            sim.appliquer(Commande::Deplacer(Position::nouveau(2, 0)))
+                .is_ok()
+        );
+        for _ in 0..200 {
+            sim.tick(0.016);
+            if !sim.anim_en_cours {
+                break;
+            }
+        }
+        assert!(!sim.anim_en_cours);
+        assert_eq!(sim.pos_joueur, Position::nouveau(2, 0));
+        assert_eq!(sim.hero_visuel, (2.0, 0.0));
+    }
+
+    #[test]
+    fn tick_applique_la_fin_de_tour_reportee() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.partie.placement_termine = true;
+        sim.anim_en_cours = false;
+        sim.fin_tour_demandee = true;
+
+        sim.tick(0.016);
+        assert!(!sim.fin_tour_demandee);
+        assert_eq!(sim.partie.etat.camp_actif, crate::combat::Camp::Monstre);
     }
 }

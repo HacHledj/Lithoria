@@ -1,29 +1,51 @@
-//! Lithoria — serveur autoritaire du multijoueur (TCP, messages JSON par ligne).
+//! Lithoria — serveur autoritaire (TCP, messages JSON par ligne).
 //!
-//! Un seul salon pour l'instant : les deux premiers joueurs qui rejoignent
-//! s'affrontent, les suivants sont refusés. Le serveur valide chaque action
-//! et diffuse le même état à tous les clients.
+//! Le serveur instancie et pilote un `SimState` (héros, carte, exploration,
+//! combats contre monstres, XP, butin). Il applique les `Commande` reçues avec
+//! `SimState::appliquer` et diffuse l'instantané de l'état (`EtatSim`) à tous
+//! les clients connectés. Les refus sont renvoyés au seul demandeur.
 
-use crate::reseau::{
-    EtatPartie, MessageClient, MessageServeur, Salon, ecrire_message, lire_message,
-};
+use crate::editeur::charger_map;
+use crate::personnage::Heros;
+use crate::reseau::{EtatSim, MessageClient, MessageServeur, ecrire_message, lire_message};
+use crate::sim::{PersistanceMemoire, SimState};
+use crate::{Grille, TypeCase};
 use std::io::BufReader;
 use std::net::{TcpListener, TcpStream};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
+use std::time::Duration;
 
 /// Adresse d'écoute par défaut (réseau local uniquement).
-pub const ADRESSE_DEFAUT: &str = "127.0.0.1:7878";
+pub const ADRESSE_DEFAUT: &str = crate::reseau::ADRESSE_LOCALE;
 
 /// Verrouille un mutex en récupérant le verrou empoisonné plutôt que de paniquer.
-fn deverrouiller<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+fn deverrouiller<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Un client connecté au serveur.
+struct ClientConnecte {
+    id: u32,
+    nom: String,
+    flux: TcpStream,
+}
+
 struct Partage {
-    salon: Mutex<Salon>,
-    clients: Mutex<Vec<(u32, TcpStream)>>,
+    sim: Mutex<SimState>,
+    clients: Mutex<Vec<ClientConnecte>>,
     chat_seq: Mutex<u64>,
+    prochain_id: AtomicU32,
+}
+
+/// Construit l'état de jeu du serveur : carte de départ, héros par défaut,
+/// sauvegarde en mémoire (`PersistanceMemoire`).
+pub fn sim_serveur() -> SimState {
+    let carte = charger_map("data/map_depart.json")
+        .unwrap_or_else(|_| Grille::nouvelle(8, 8, TypeCase::Herbe));
+    let heros = Heros::par_defaut();
+    SimState::nouveau(heros, carte, Box::new(PersistanceMemoire::nouvelle()))
 }
 
 /// Démarre le serveur sur `adresse` (ex. « 127.0.0.1:7878 ») et bloque.
@@ -33,13 +55,18 @@ pub fn lancer(adresse: &str) -> std::io::Result<()> {
     servir(listener)
 }
 
-/// Boucle d'acceptation des connexions (une partie = un salon).
+/// Boucle d'acceptation des connexions.
 pub fn servir(listener: TcpListener) -> std::io::Result<()> {
     let partage = Arc::new(Partage {
-        salon: Mutex::new(Salon::nouvelle()),
+        sim: Mutex::new(sim_serveur()),
         clients: Mutex::new(Vec::new()),
         chat_seq: Mutex::new(0),
+        prochain_id: AtomicU32::new(1),
     });
+
+    // Fil de simulation : avance SimState et diffuse chaque changement d'état.
+    let partage_sim = Arc::clone(&partage);
+    thread::spawn(move || boucle_simulation(partage_sim));
 
     for flux in listener.incoming() {
         match flux {
@@ -53,22 +80,41 @@ pub fn servir(listener: TcpListener) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Envoie un message à un seul client.
-fn envoyer_a(partage: &Partage, id: u32, message: &MessageServeur) {
-    let mut clients = deverrouiller(&partage.clients);
-    if let Some((_, flux)) = clients.iter_mut().find(|(cid, _)| *cid == id)
-        && ecrire_message(flux, message).is_err()
-    {
-        clients.retain(|(cid, _)| *cid != id);
+/// Avance la simulation en continu et diffuse l'état dès qu'il change.
+fn boucle_simulation(partage: Arc<Partage>) {
+    const PAS: Duration = Duration::from_millis(16);
+    const DT: f32 = 0.016;
+    let mut dernier: Option<EtatSim> = None;
+    loop {
+        thread::sleep(PAS);
+        let etat = {
+            let mut sim = deverrouiller(&partage.sim);
+            sim.tick(DT);
+            sim.mettre_a_jour_fin_combat();
+            EtatSim::depuis(&sim)
+        };
+        if dernier.as_ref() != Some(&etat) {
+            dernier = Some(etat.clone());
+            diffuser_etat(&partage, &etat);
+        }
     }
 }
 
-/// Envoie l'état courant du salon à tous les clients connectés.
-fn diffuser(partage: &Partage) {
-    let etat: EtatPartie = deverrouiller(&partage.salon).etat();
-    let message = MessageServeur::Etat(etat);
+/// Envoie un message à un seul client.
+fn envoyer_a(partage: &Partage, id: u32, message: &MessageServeur) {
     let mut clients = deverrouiller(&partage.clients);
-    clients.retain_mut(|(_, flux)| ecrire_message(flux, &message).is_ok());
+    if let Some(client) = clients.iter_mut().find(|c| c.id == id)
+        && ecrire_message(&mut client.flux, message).is_err()
+    {
+        clients.retain(|c| c.id != id);
+    }
+}
+
+/// Envoie un instantané de l'état à tous les clients connectés.
+fn diffuser_etat(partage: &Partage, etat: &EtatSim) {
+    let message = MessageServeur::Etat(Box::new(etat.clone()));
+    let mut clients = deverrouiller(&partage.clients);
+    clients.retain_mut(|c| ecrire_message(&mut c.flux, &message).is_ok());
 }
 
 /// Diffuse un message de chat à tous les clients connectés.
@@ -83,7 +129,7 @@ fn diffuser_chat(partage: &Partage, canal: &str, expediteur: &str, texte: &str) 
         seq,
     };
     let mut clients = deverrouiller(&partage.clients);
-    clients.retain_mut(|(_, flux)| ecrire_message(flux, &message).is_ok());
+    clients.retain_mut(|c| ecrire_message(&mut c.flux, &message).is_ok());
 }
 
 fn gerer_client(flux: TcpStream, partage: Arc<Partage>) {
@@ -104,55 +150,59 @@ fn gerer_client(flux: TcpStream, partage: Arc<Partage>) {
         };
         match message {
             MessageClient::Rejoindre { nom } => {
-                if mon_id.is_some() {
+                if let Some(id) = mon_id {
                     let refus = MessageServeur::Refus {
-                        raison: "Tu as déjà rejoint le salon.".to_string(),
+                        raison: "Tu as déjà rejoint le serveur.".to_string(),
                     };
-                    let _ = ecrire_message(&mut ecriture, &refus);
+                    envoyer_a(&partage, id, &refus);
                     continue;
                 }
-                let resultat = deverrouiller(&partage.salon).ajouter_joueur(nom);
-                match resultat {
-                    Ok(id) => {
-                        mon_id = Some(id);
-                        if let Ok(clone) = ecriture.try_clone() {
-                            deverrouiller(&partage.clients).push((id, clone));
-                        }
-                        envoyer_a(&partage, id, &MessageServeur::Bienvenue { id });
-                        diffuser(&partage);
-                    }
-                    Err(raison) => {
-                        let refus = MessageServeur::Refus { raison };
-                        let _ = ecrire_message(&mut ecriture, &refus);
-                        break;
-                    }
-                }
+                let id = partage.prochain_id.fetch_add(1, Ordering::SeqCst);
+                let nom = match nom.trim() {
+                    "" => format!("Joueur {}", id),
+                    nom => nom.to_string(),
+                };
+                let Ok(clone) = ecriture.try_clone() else {
+                    break;
+                };
+                deverrouiller(&partage.clients).push(ClientConnecte {
+                    id,
+                    nom,
+                    flux: clone,
+                });
+                mon_id = Some(id);
+                envoyer_a(&partage, id, &MessageServeur::Bienvenue { id });
+                let etat = EtatSim::depuis(&deverrouiller(&partage.sim));
+                envoyer_a(&partage, id, &MessageServeur::Etat(Box::new(etat)));
             }
-            MessageClient::Action(action) => {
+            MessageClient::Commande(commande) => {
                 let Some(id) = mon_id else {
                     let refus = MessageServeur::Refus {
-                        raison: "Rejoins le salon d'abord.".to_string(),
+                        raison: "Rejoins le serveur d'abord.".to_string(),
                     };
                     let _ = ecrire_message(&mut ecriture, &refus);
                     continue;
                 };
-                let resultat = match action.vers_commande() {
-                    Some(commande) => {
-                        deverrouiller(&partage.salon).appliquer_commande(id, commande)
-                    }
-                    None => deverrouiller(&partage.salon).appliquer(id, action),
+                let (resultat, etat) = {
+                    let mut sim = deverrouiller(&partage.sim);
+                    let resultat = sim.appliquer(commande);
+                    let etat = if resultat.is_ok() {
+                        Some(EtatSim::depuis(&sim))
+                    } else {
+                        None
+                    };
+                    (resultat, etat)
                 };
-                match resultat {
-                    Ok(()) => diffuser(&partage),
-                    Err(raison) => {
-                        envoyer_a(&partage, id, &MessageServeur::Refus { raison });
-                    }
+                if let Err(raison) = resultat {
+                    envoyer_a(&partage, id, &MessageServeur::Refus { raison });
+                } else if let Some(etat) = etat {
+                    diffuser_etat(&partage, &etat);
                 }
             }
             MessageClient::Chat { canal, texte } => {
                 let Some(id) = mon_id else {
                     let refus = MessageServeur::Refus {
-                        raison: "Rejoins le salon d'abord.".to_string(),
+                        raison: "Rejoins le serveur d'abord.".to_string(),
                     };
                     let _ = ecrire_message(&mut ecriture, &refus);
                     continue;
@@ -164,35 +214,34 @@ fn gerer_client(flux: TcpStream, partage: Arc<Partage>) {
                 if canal != "Global" && canal != "Map" {
                     continue;
                 }
-                let expediteur = deverrouiller(&partage.salon)
-                    .combattants
-                    .iter()
-                    .find(|c| c.id == id)
-                    .map(|c| c.nom.clone())
-                    .unwrap_or_else(|| format!("Joueur {}", id));
+                let expediteur = {
+                    let clients = deverrouiller(&partage.clients);
+                    clients
+                        .iter()
+                        .find(|c| c.id == id)
+                        .map(|c| c.nom.clone())
+                        .unwrap_or_else(|| format!("Joueur {}", id))
+                };
                 diffuser_chat(&partage, &canal, &expediteur, &texte);
             }
         }
     }
 
-    // Déconnexion : on retire le joueur et on prévient les autres.
+    // Déconnexion : on retire le joueur de la liste des clients.
     if let Some(id) = mon_id {
-        deverrouiller(&partage.clients).retain(|(cid, _)| *cid != id);
-        deverrouiller(&partage.salon).abandonner(id);
-        diffuser(&partage);
+        deverrouiller(&partage.clients).retain(|c| c.id != id);
     }
 }
 
 // ============================================================
-//  TEST DE BOUT EN BOUT (deux vrais clients TCP)
+//  TESTS DE BOUT EN BOUT (vrai client TCP contre le serveur)
 // ============================================================
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Position;
-    use crate::reseau::Action;
     use crate::sim::Commande;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     fn connecter(adresse: &str) -> (TcpStream, BufReader<TcpStream>) {
         let flux = TcpStream::connect(adresse).unwrap();
@@ -205,166 +254,80 @@ mod tests {
         lire_message(lecture).unwrap().expect("message du serveur")
     }
 
-    fn lire_etat(lecture: &mut BufReader<TcpStream>) -> EtatPartie {
-        match lire(lecture) {
-            MessageServeur::Etat(e) => e,
+    fn demarrer_serveur() -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let adresse = listener.local_addr().unwrap().to_string();
+        thread::spawn(move || {
+            let _ = servir(listener);
+        });
+        adresse
+    }
+
+    #[test]
+    fn serveur_pilote_simstate_et_renvoie_l_etat() {
+        let adresse = demarrer_serveur();
+        let (mut flux, mut lecture) = connecter(&adresse);
+        ecrire_message(
+            &mut flux,
+            &MessageClient::Rejoindre {
+                nom: "Alice".to_string(),
+            },
+        )
+        .unwrap();
+        assert_eq!(lire(&mut lecture), MessageServeur::Bienvenue { id: 1 });
+        let etat = match lire(&mut lecture) {
+            MessageServeur::Etat(e) => *e,
             autre => panic!("état attendu, reçu {:?}", autre),
+        };
+        assert_eq!(etat.mode, crate::Mode::Exploration);
+        assert_eq!(etat.pos_joueur, Position::nouveau(0, 0));
+        assert_eq!(etat.heros, Heros::par_defaut());
+        assert!(etat.combat.is_none());
+
+        // Le serveur applique la commande via SimState et renvoie la position.
+        ecrire_message(
+            &mut flux,
+            &MessageClient::Commande(Commande::Deplacer(Position::nouveau(1, 0))),
+        )
+        .unwrap();
+        let debut = Instant::now();
+        loop {
+            assert!(
+                debut.elapsed() < Duration::from_secs(5),
+                "déplacement trop long"
+            );
+            if let MessageServeur::Etat(e) = lire(&mut lecture)
+                && e.pos_joueur == Position::nouveau(1, 0)
+            {
+                break;
+            }
         }
+
+        // Commande invalide : refus clair, état inchangé.
+        ecrire_message(
+            &mut flux,
+            &MessageClient::Commande(Commande::LancerSort(Position::nouveau(3, 0))),
+        )
+        .unwrap();
+        let mut refus = None;
+        while refus.is_none() {
+            if let MessageServeur::Refus { raison } = lire(&mut lecture) {
+                refus = Some(raison);
+            }
+        }
+        assert_eq!(refus.as_deref(), Some("Aucun combat en cours."));
     }
 
     #[test]
-    fn deux_clients_jouent_et_restent_synchronises() {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let adresse = listener.local_addr().unwrap().to_string();
-        thread::spawn(move || {
-            let _ = servir(listener);
-        });
-
-        // Alice rejoint : le salon attend encore un adversaire.
-        let (mut c1, mut l1) = connecter(&adresse);
-        ecrire_message(
-            &mut c1,
-            &MessageClient::Rejoindre {
-                nom: "Alice".to_string(),
-            },
-        )
-        .unwrap();
-        assert_eq!(lire(&mut l1), MessageServeur::Bienvenue { id: 1 });
-        let etat = lire_etat(&mut l1);
-        assert!(etat.en_attente);
-        assert_eq!(etat.combattants.len(), 1);
-
-        // Bob rejoint : le combat démarre, les deux reçoivent le même état.
-        let (mut c2, mut l2) = connecter(&adresse);
-        ecrire_message(
-            &mut c2,
-            &MessageClient::Rejoindre {
-                nom: "Bob".to_string(),
-            },
-        )
-        .unwrap();
-        assert_eq!(lire(&mut l2), MessageServeur::Bienvenue { id: 2 });
-        let etat_alice = lire_etat(&mut l1);
-        let etat_bob = lire_etat(&mut l2);
-        assert_eq!(etat_alice, etat_bob);
-        assert!(!etat_alice.en_attente);
-        assert_eq!(etat_alice.id_actif, Some(1));
-        assert_eq!(etat_alice.tour, 1);
-
-        // Bob essaie de jouer hors de son tour : refus, rien ne change.
-        ecrire_message(&mut c2, &MessageClient::Action(Action::FinDeTour)).unwrap();
-        match lire(&mut l2) {
-            MessageServeur::Refus { raison } => assert_eq!(raison, "Ce n'est pas ton tour."),
+    fn serveur_refuse_une_commande_avant_rejoindre() {
+        let adresse = demarrer_serveur();
+        let (mut flux, mut lecture) = connecter(&adresse);
+        ecrire_message(&mut flux, &MessageClient::Commande(Commande::FinDeTour)).unwrap();
+        match lire(&mut lecture) {
+            MessageServeur::Refus { raison } => {
+                assert_eq!(raison, "Rejoins le serveur d'abord.")
+            }
             autre => panic!("refus attendu, reçu {:?}", autre),
         }
-
-        // Alice se déplace : les deux clients voient la même chose.
-        ecrire_message(
-            &mut c1,
-            &MessageClient::Action(Action::Deplacer { x: 1, y: 0 }),
-        )
-        .unwrap();
-        let etat_alice = lire_etat(&mut l1);
-        let etat_bob = lire_etat(&mut l2);
-        assert_eq!(etat_alice, etat_bob);
-        assert_eq!(
-            (etat_alice.combattants[0].x, etat_alice.combattants[0].y),
-            (1, 0)
-        );
-
-        // Alice lance son sort sur Bob en (4,0).
-        ecrire_message(&mut c1, &MessageClient::Action(Action::Sort { x: 4, y: 0 })).unwrap();
-        let etat_alice = lire_etat(&mut l1);
-        let etat_bob = lire_etat(&mut l2);
-        assert_eq!(etat_alice, etat_bob);
-        assert_eq!(
-            etat_bob.combattants[1].pv,
-            etat_bob.combattants[1].pv_max - 9
-        );
-
-        // Fin de tour : la main passe à Bob, puis revient à Alice au tour 2.
-        ecrire_message(&mut c1, &MessageClient::Action(Action::FinDeTour)).unwrap();
-        let etat_alice = lire_etat(&mut l1);
-        let etat_bob = lire_etat(&mut l2);
-        assert_eq!(etat_alice, etat_bob);
-        assert_eq!(etat_alice.id_actif, Some(2));
-
-        ecrire_message(&mut c2, &MessageClient::Action(Action::FinDeTour)).unwrap();
-        let etat_alice = lire_etat(&mut l1);
-        let etat_bob = lire_etat(&mut l2);
-        assert_eq!(etat_alice, etat_bob);
-        assert_eq!(etat_alice.id_actif, Some(1));
-        assert_eq!(etat_alice.tour, 2);
-
-        // Un troisième joueur est refusé.
-        let (mut c3, mut l3) = connecter(&adresse);
-        ecrire_message(
-            &mut c3,
-            &MessageClient::Rejoindre {
-                nom: "Carla".to_string(),
-            },
-        )
-        .unwrap();
-        match lire(&mut l3) {
-            MessageServeur::Refus { raison } => assert!(raison.starts_with("Salon complet")),
-            autre => panic!("refus attendu, reçu {:?}", autre),
-        }
-    }
-
-    #[test]
-    fn commande_aller_retour_serveur() {
-        // Aller-retour JSON d'une commande partagée (LancerSort).
-        let commande = Commande::LancerSort(Position::nouveau(4, 0));
-        let texte = serde_json::to_string(&commande).unwrap();
-        let relue: Commande = serde_json::from_str(&texte).unwrap();
-        assert_eq!(commande, relue);
-        // Le serveur convertit l'action réseau en commande partagée.
-        assert_eq!(
-            Action::Sort { x: 4, y: 0 }.vers_commande(),
-            Some(commande.clone())
-        );
-        assert_eq!(
-            Action::Deplacer { x: 1, y: 0 }.vers_commande(),
-            Some(Commande::Deplacer(Position::nouveau(1, 0)))
-        );
-        assert_eq!(Action::FinDeTour.vers_commande(), Some(Commande::FinDeTour));
-        assert_eq!(Action::Revanche.vers_commande(), None);
-
-        // Aller-retour complet par TCP : le client envoie une action, le
-        // serveur la traite via Commande et diffuse l'état à jour.
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let adresse = listener.local_addr().unwrap().to_string();
-        thread::spawn(move || {
-            let _ = servir(listener);
-        });
-        let (mut c1, mut l1) = connecter(&adresse);
-        ecrire_message(
-            &mut c1,
-            &MessageClient::Rejoindre {
-                nom: "Alice".to_string(),
-            },
-        )
-        .unwrap();
-        let _ = lire(&mut l1);
-        let _ = lire(&mut l1);
-        let (mut c2, mut l2) = connecter(&adresse);
-        ecrire_message(
-            &mut c2,
-            &MessageClient::Rejoindre {
-                nom: "Bob".to_string(),
-            },
-        )
-        .unwrap();
-        let _ = lire(&mut l2);
-        let _ = lire_etat(&mut l1);
-        let _ = lire_etat(&mut l2);
-        ecrire_message(&mut c1, &MessageClient::Action(Action::Sort { x: 4, y: 0 })).unwrap();
-        let etat_alice = lire_etat(&mut l1);
-        let etat_bob = lire_etat(&mut l2);
-        assert_eq!(etat_alice, etat_bob);
-        assert_eq!(
-            etat_bob.combattants[1].pv,
-            etat_bob.combattants[1].pv_max - 9
-        );
     }
 }

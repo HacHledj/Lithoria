@@ -2124,16 +2124,16 @@ impl App {
                         }
                     } else if self.sim.mode == Mode::Multijoueur
                         && let Some(c) = self.client.as_mut()
-                        && c.est_mon_tour()
                     {
-                        match button {
-                            winit::event::MouseButton::Left => {
-                                let _ = c.envoyer(Action::Deplacer { x: pos.x, y: pos.y });
-                            }
-                            winit::event::MouseButton::Right => {
-                                let _ = c.envoyer(Action::Sort { x: pos.x, y: pos.y });
-                            }
-                            _ => {}
+                        let commande = match button {
+                            winit::event::MouseButton::Left => Some(Commande::Deplacer(pos)),
+                            winit::event::MouseButton::Right => Some(Commande::LancerSort(pos)),
+                            _ => None,
+                        };
+                        if let Some(commande) = commande
+                            && let Err(e) = c.envoyer_commande(commande)
+                        {
+                            eprintln!("Envoi de commande impossible : {}", e);
                         }
                     }
                 }
@@ -2816,16 +2816,10 @@ impl App {
                                 .clone()
                                 .unwrap_or_else(|| "Connexion perdue.".to_string()),
                         );
-                    } else {
-                        if c.etat.as_ref().is_some_and(|e| e.termine) && code == KeyCode::KeyR {
-                            let _ = c.envoyer(Action::Revanche);
-                        }
-                        if c.est_mon_tour() {
-                            // déplacement/sort gérés par souris (voir MouseInput)
-                        }
-                        if code == KeyCode::Space {
-                            let _ = c.envoyer(Action::FinDeTour);
-                        }
+                    } else if code == KeyCode::Space
+                        && let Err(e) = c.envoyer_commande(Commande::FinDeTour)
+                    {
+                        eprintln!("Envoi de commande impossible : {}", e);
                     }
                 }
                 if let Some(raison) = perte {

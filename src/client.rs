@@ -1,12 +1,11 @@
-//! Lithoria — client réseau du jeu (connexion au serveur, état reçu, actions).
+//! Lithoria — client réseau du jeu (connexion au serveur, état reçu, commandes).
 //!
 //! Le client se connecte au serveur, envoie `Rejoindre`, puis lit les messages
 //! du serveur dans un fil séparé. La boucle de jeu consulte `mettre_a_jour()`
 //! à chaque image (sans bloquer) : l'état affiché vient toujours du serveur.
 
-use crate::reseau::{
-    Action, EtatPartie, MessageClient, MessageServeur, ecrire_message, lire_message,
-};
+use crate::reseau::{EtatSim, MessageClient, MessageServeur, ecrire_message, lire_message};
+use crate::sim::Commande;
 use std::io::BufReader;
 use std::net::{Shutdown, TcpStream};
 use std::sync::Arc;
@@ -14,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 
-/// Client connecté à un serveur de combat.
+/// Client connecté au serveur de jeu.
 pub struct ClientReseau {
     /// Flux d'écriture vers le serveur.
     flux: TcpStream,
@@ -24,8 +23,8 @@ pub struct ClientReseau {
     deconnecte: Arc<AtomicBool>,
     /// Identifiant attribué par le serveur.
     pub mon_id: Option<u32>,
-    /// Dernier état complet reçu du serveur.
-    pub etat: Option<EtatPartie>,
+    /// Dernier instantané autoritaire reçu du serveur.
+    pub etat: Option<EtatSim>,
     /// Dernier refus reçu du serveur (effacé au message suivant).
     pub refus: Option<String>,
     /// Faux quand la connexion est fermée.
@@ -35,8 +34,8 @@ pub struct ClientReseau {
 }
 
 impl ClientReseau {
-    /// Se connecte à `adresse` (ex. « 127.0.0.1:7878 ») et demande à entrer
-    /// dans le salon sous le nom `nom`.
+    /// Se connecte à `adresse` (ex. « 127.0.0.1:7878 ») et se présente sous le
+    /// nom `nom`.
     pub fn connecter(adresse: &str, nom: &str) -> std::io::Result<ClientReseau> {
         let mut flux = TcpStream::connect(adresse)?;
         flux.set_nodelay(true)?;
@@ -84,7 +83,7 @@ impl ClientReseau {
                 }
                 MessageServeur::Refus { raison } => self.refus = Some(raison),
                 MessageServeur::Etat(etat) => {
-                    self.etat = Some(etat);
+                    self.etat = Some(*etat);
                     self.refus = None;
                 }
                 MessageServeur::Chat {
@@ -120,23 +119,15 @@ impl ClientReseau {
         )
     }
 
-    /// Envoie une action au serveur (le serveur décide si elle est valide).
-    pub fn envoyer(&mut self, action: Action) -> std::io::Result<()> {
+    /// Envoie une commande au serveur (le serveur décide si elle est valide).
+    pub fn envoyer_commande(&mut self, commande: Commande) -> std::io::Result<()> {
         if !self.connecte {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::NotConnected,
                 "Connexion fermée.",
             ));
         }
-        ecrire_message(&mut self.flux, &MessageClient::Action(action))
-    }
-
-    /// Vrai si c'est mon tour de jouer (combat en cours et `id_actif` = moi).
-    pub fn est_mon_tour(&self) -> bool {
-        match (&self.etat, self.mon_id) {
-            (Some(etat), Some(id)) => !etat.termine && etat.id_actif == Some(id),
-            _ => false,
-        }
+        ecrire_message(&mut self.flux, &MessageClient::Commande(commande))
     }
 
     /// Ferme la connexion au serveur.
@@ -147,12 +138,13 @@ impl ClientReseau {
 }
 
 // ============================================================
-//  TESTS (deux vrais clients réseau contre un vrai serveur)
+//  TESTS (vrai client réseau contre un vrai serveur)
 // ============================================================
 #[cfg(all(test, feature = "server"))]
 mod tests {
     use super::*;
     use crate::serveur;
+    use crate::{Mode, Position};
     use std::net::TcpListener;
     use std::time::{Duration, Instant};
 
@@ -170,166 +162,68 @@ mod tests {
     }
 
     #[test]
-    fn deux_clients_voient_le_meme_etat_et_agissent() {
+    fn client_recoit_l_etat_autoritaire_et_envoie_des_commandes() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let adresse = listener.local_addr().unwrap().to_string();
         thread::spawn(move || {
             let _ = serveur::servir(listener);
         });
 
-        // Premier joueur : reçu, salon en attente.
-        let mut alice = ClientReseau::connecter(&adresse, "Joueur").unwrap();
-        attendre(&mut alice, |c| {
-            c.mon_id == Some(1) && c.etat.as_ref().is_some_and(|e| e.en_attente)
+        let mut client = ClientReseau::connecter(&adresse, "Joueur").unwrap();
+        attendre(&mut client, |c| {
+            c.mon_id == Some(1) && c.etat.as_ref().is_some_and(|e| e.mode == Mode::Exploration)
         });
+        let etat = client.etat.as_ref().unwrap();
+        assert_eq!(etat.heros, crate::personnage::Heros::par_defaut());
+        assert_eq!(etat.pos_joueur, Position::nouveau(0, 0));
 
-        // Deuxième joueur : le combat démarre.
-        let mut bob = ClientReseau::connecter(&adresse, "Joueur").unwrap();
-        attendre(&mut bob, |c| {
-            c.mon_id == Some(2) && c.etat.as_ref().is_some_and(|e| !e.en_attente)
-        });
-        attendre(&mut alice, |c| {
-            c.etat.as_ref().is_some_and(|e| !e.en_attente)
-        });
-        attendre(&mut alice, |c| c.est_mon_tour());
-        assert!(!bob.est_mon_tour());
-
-        // Déplacement d'Alice : les deux clients voient la nouvelle case.
-        alice.envoyer(Action::Deplacer { x: 1, y: 0 }).unwrap();
-        let a_bouge = |c: &ClientReseau| {
+        // Déplacement : le serveur l'applique et renvoie la nouvelle position.
+        client
+            .envoyer_commande(Commande::Deplacer(Position::nouveau(1, 0)))
+            .unwrap();
+        attendre(&mut client, |c| {
             c.etat
                 .as_ref()
-                .and_then(|e| e.combattants.first())
-                .is_some_and(|p| p.x == 1 && p.y == 0)
-        };
-        attendre(&mut alice, a_bouge);
-        attendre(&mut bob, a_bouge);
-
-        // Sort d'Alice sur Bob (4,0) : Bob perd 12 PV chez les deux clients.
-        alice.envoyer(Action::Sort { x: 4, y: 0 }).unwrap();
-        let bob_touche = |c: &ClientReseau| {
-            c.etat
-                .as_ref()
-                .and_then(|e| e.combattants.get(1))
-                .is_some_and(|p| p.pv == p.pv_max - 9)
-        };
-        attendre(&mut bob, bob_touche);
-        attendre(&mut alice, bob_touche);
-
-        // Bob joue hors de son tour : refus clair, état inchangé.
-        bob.envoyer(Action::FinDeTour).unwrap();
-        attendre(&mut bob, |c| {
-            c.refus.as_deref() == Some("Ce n'est pas ton tour.")
+                .is_some_and(|e| e.pos_joueur == Position::nouveau(1, 0))
         });
 
-        // Fin de tour d'Alice : la main passe à Bob chez les deux clients.
-        alice.envoyer(Action::FinDeTour).unwrap();
-        attendre(&mut bob, |c| {
-            c.etat.as_ref().is_some_and(|e| e.id_actif == Some(2))
+        // Commande refusée (sort hors combat) : refus clair, état inchangé.
+        client
+            .envoyer_commande(Commande::LancerSort(Position::nouveau(3, 0)))
+            .unwrap();
+        attendre(&mut client, |c| {
+            c.refus.as_deref() == Some("Aucun combat en cours.")
         });
-        attendre(&mut alice, |c| {
-            c.etat.as_ref().is_some_and(|e| e.id_actif == Some(2))
-        });
-        assert!(bob.est_mon_tour());
-
-        // Bob déconnecté : Alice reçoit l'état « adversaire parti ».
-        bob.quitter();
-        attendre(&mut alice, |c| {
-            c.etat
-                .as_ref()
-                .is_some_and(|e| e.termine && e.gagnant == Some(1))
-        });
+        assert_eq!(client.etat.as_ref().unwrap().mode, Mode::Exploration);
     }
 
     #[test]
-    fn revanche_acceptee_par_les_deux_clients() {
+    fn deux_clients_partagent_l_etat_du_serveur() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let adresse = listener.local_addr().unwrap().to_string();
         thread::spawn(move || {
             let _ = serveur::servir(listener);
         });
 
-        let mut alice = ClientReseau::connecter(&adresse, "Joueur").unwrap();
+        let mut alice = ClientReseau::connecter(&adresse, "Alice").unwrap();
         attendre(&mut alice, |c| c.mon_id == Some(1));
-        let mut bob = ClientReseau::connecter(&adresse, "Joueur").unwrap();
-        attendre(&mut bob, |c| c.mon_id == Some(2));
-        attendre(&mut alice, |c| c.est_mon_tour());
+        let mut bob = ClientReseau::connecter(&adresse, "Bob").unwrap();
+        attendre(&mut bob, |c| c.mon_id == Some(2) && c.etat.is_some());
 
-        // Alice tire tant qu'elle a des PA, puis les deux passent leur tour,
-        // jusqu'à ce que Bob tombe à 0 PV.
-        let debut = Instant::now();
-        while !alice.etat.as_ref().unwrap().termine {
-            assert!(debut.elapsed() < Duration::from_secs(5), "combat trop long");
-            attendre(&mut alice, |c| c.est_mon_tour());
-            loop {
-                let pa = alice
-                    .etat
-                    .as_ref()
-                    .and_then(|e| e.combattants.first())
-                    .map(|p| p.pa)
-                    .unwrap_or(0);
-                if pa < 3 {
-                    break;
-                }
-                alice.envoyer(Action::Sort { x: 4, y: 0 }).unwrap();
-                let avant = pa;
-                attendre(&mut alice, |c| {
-                    c.etat
-                        .as_ref()
-                        .and_then(|e| e.combattants.first())
-                        .is_some_and(|p| p.pa < avant)
-                        || c.etat.as_ref().is_some_and(|e| e.termine)
-                });
-                if alice.etat.as_ref().unwrap().termine {
-                    break;
-                }
-            }
-            if alice.etat.as_ref().unwrap().termine {
-                break;
-            }
-            alice.envoyer(Action::FinDeTour).unwrap();
-            attendre(&mut bob, |c| c.est_mon_tour());
-            bob.envoyer(Action::FinDeTour).unwrap();
-            attendre(&mut alice, |c| c.est_mon_tour());
-        }
-        attendre(&mut bob, |c| c.etat.as_ref().is_some_and(|e| e.termine));
-
-        // Alice seule demande la revanche : le combat reste terminé.
-        let nom = alice
-            .etat
-            .as_ref()
-            .map(|e| e.combattants[0].nom.clone())
-            .unwrap_or_default();
-        alice.envoyer(Action::Revanche).unwrap();
-        let attente_message = format!("{} demande une revanche. R = accepter.", nom);
-        attendre(&mut bob, |c| {
+        // Alice se déplace : Bob voit la même position autoritaire.
+        alice
+            .envoyer_commande(Commande::Deplacer(Position::nouveau(2, 0)))
+            .unwrap();
+        let arrive = |c: &ClientReseau| {
             c.etat
                 .as_ref()
-                .is_some_and(|e| e.message == attente_message)
-        });
-        assert!(bob.etat.as_ref().unwrap().termine);
-
-        // Bob accepte : nouvelle partie, les deux clients voient la remise à zéro.
-        bob.envoyer(Action::Revanche).unwrap();
-        let relance = |c: &ClientReseau| {
-            c.etat.as_ref().is_some_and(|e| {
-                !e.termine
-                    && e.tour == 1
-                    && e.gagnant.is_none()
-                    && e.combattants.len() == 2
-                    && e.combattants.iter().all(|p| p.pv == p.pv_max)
-            })
+                .is_some_and(|e| e.pos_joueur == Position::nouveau(2, 0))
         };
-        attendre(&mut alice, relance);
-        attendre(&mut bob, relance);
-        let etat = alice.etat.as_ref().unwrap();
-        // Les deux joueurs ont un nom distinct, et le perdant ouvre la revanche.
-        assert_eq!(etat.combattants[0].nom, "Joueur");
-        assert_eq!(etat.combattants[1].nom, "Joueur 2");
-        assert_eq!(etat.id_actif, Some(2));
-        assert_eq!(etat.message, "Revanche ! Au tour de Joueur 2.");
-        assert_eq!((etat.combattants[1].x, etat.combattants[1].y), (4, 0));
-        assert!(bob.est_mon_tour());
-        assert!(!alice.est_mon_tour());
+        attendre(&mut bob, arrive);
+        attendre(&mut alice, arrive);
+        assert_eq!(
+            alice.etat.as_ref().map(|e| e.pos_joueur),
+            bob.etat.as_ref().map(|e| e.pos_joueur)
+        );
     }
 }
