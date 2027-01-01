@@ -305,8 +305,25 @@ impl SimState {
                 Ok(())
             }
             Mode::Combat => {
-                if self.partie.combat_termine || !self.partie.placement_termine {
+                if self.partie.combat_termine {
                     return Err("Déplacement indisponible.".to_string());
+                }
+                // Phase de placement : repositionnement du héros sans coût.
+                if !self.partie.placement_termine {
+                    if !self.carte.est_dans(&pos) {
+                        self.partie
+                            .set_message("Clic hors de la carte !".to_string());
+                        return Err("Clic hors de la carte !".to_string());
+                    }
+                    if self.partie.placer_heros(&self.carte, &pos) {
+                        self.partie
+                            .set_message("Position de départ mise à jour.".to_string());
+                        return Ok(());
+                    } else {
+                        self.partie
+                            .set_message("Case de placement invalide.".to_string());
+                        return Err("Case de placement invalide.".to_string());
+                    }
                 }
                 if !self.partie.etat.est_tour_joueur() {
                     self.partie.set_message("Attends ton tour !".to_string());

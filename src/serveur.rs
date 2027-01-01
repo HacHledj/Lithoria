@@ -406,6 +406,110 @@ mod tests {
     }
 
     #[test]
+    fn serveur_multijoueur_changement_position_placement() {
+        use crate::TypeCase;
+        let mut sim = SimState::nouveau(
+            Heros::par_defaut(),
+            Grille::nouvelle(6, 6, TypeCase::Herbe),
+            Box::new(crate::sim::PersistanceMemoire::nouvelle()),
+        );
+        sim.mode = crate::Mode::Combat;
+        sim.partie.placement_termine = false;
+        sim.partie.pos_heros = Position::nouveau(0, 0);
+        sim.partie.pos_heros_depart = Position::nouveau(0, 0);
+        sim.partie.pos_monstre = Position::nouveau(4, 4);
+        sim.partie.pos_monstre_depart = Position::nouveau(4, 4);
+        let adresse = demarrer_serveur_avec(sim);
+        let (mut flux, mut lecture) = connecter(&adresse);
+        ecrire_message(
+            &mut flux,
+            &MessageClient::Rejoindre {
+                nom: "Alice".to_string(),
+            },
+        )
+        .unwrap();
+        assert_eq!(lire(&mut lecture), MessageServeur::Bienvenue { id: 1 });
+        let _ = lire(&mut lecture); // état initial
+
+        ecrire_message(
+            &mut flux,
+            &MessageClient::Commande(Commande::Deplacer(Position::nouveau(1, 1))),
+        )
+        .unwrap();
+        let debut = Instant::now();
+        loop {
+            assert!(
+                debut.elapsed() < Duration::from_secs(5),
+                "placement trop long"
+            );
+            if let MessageServeur::Etat(e) = lire(&mut lecture)
+                && let Some(c) = e.combat.as_ref()
+                && c.pos_heros == Position::nouveau(1, 1)
+                && !c.placement_termine
+            {
+                break;
+            }
+        }
+    }
+
+    #[test]
+    fn serveur_multijoueur_lancement_sort_clic_gauche() {
+        use crate::TypeCase;
+        let mut sim = SimState::nouveau(
+            Heros::par_defaut(),
+            Grille::nouvelle(6, 6, TypeCase::Herbe),
+            Box::new(crate::sim::PersistanceMemoire::nouvelle()),
+        );
+        sim.mode = crate::Mode::Combat;
+        sim.partie.placement_termine = true;
+        sim.partie.pos_heros = Position::nouveau(1, 0);
+        sim.partie.pos_monstre = Position::nouveau(3, 0);
+        sim.partie.pv_monstre = 20;
+        sim.partie.pv_monstre_max = 20;
+        sim.partie.etat.camp_actif = crate::combat::Camp::Joueur;
+        sim.partie.etat.pa_restants = 10;
+        sim.partie.etat.pa_max = 10;
+        sim.partie.etat.pm_restants = 10;
+        sim.partie.etat.pm_max = 10;
+        sim.partie.etat_joueur = sim.partie.etat.clone();
+        let pv_initial = sim.partie.pv_monstre;
+        let adresse = demarrer_serveur_avec(sim);
+        let (mut flux, mut lecture) = connecter(&adresse);
+        ecrire_message(
+            &mut flux,
+            &MessageClient::Rejoindre {
+                nom: "Alice".to_string(),
+            },
+        )
+        .unwrap();
+        assert_eq!(lire(&mut lecture), MessageServeur::Bienvenue { id: 1 });
+        let _ = lire(&mut lecture); // état initial
+
+        // Cible : case du monstre (distance 2), sort par défaut.
+        ecrire_message(
+            &mut flux,
+            &MessageClient::Commande(Commande::LancerSort(Position::nouveau(3, 0))),
+        )
+        .unwrap();
+        let debut = Instant::now();
+        let mut ok = false;
+        while debut.elapsed() < Duration::from_secs(5) && !ok {
+            match lire(&mut lecture) {
+                MessageServeur::Refus { raison } => panic!("refus inattendu : {}", raison),
+                MessageServeur::Etat(e) => {
+                    if let Some(c) = e.combat.as_ref()
+                        && (c.pv_monstre != pv_initial || c.message != "combat")
+                    {
+                        ok = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+        assert!(ok, "aucun effet de sort observé");
+    }
+
+    #[test]
     fn serveur_refuse_une_commande_avant_rejoindre() {
         let adresse = demarrer_serveur();
         let (mut flux, mut lecture) = connecter(&adresse);

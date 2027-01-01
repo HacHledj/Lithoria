@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.35.0] - 2027-01-01
+
+### Added
+
+- Purge complète des résidus de l'ancien prototype multijoueur PvP (aucune trace restante dans `src/`).
+- `SimState::appliquer_deplacement` gère désormais la phase de placement en `Mode::Combat` : un `Commande::Deplacer(pos)` sur une case de placement valide repositionne le héros (utilisé par le serveur en multijoueur).
+- Tests : changement de position en phase de placement via le serveur, lancement d'un sort au clic gauche en combat multijoueur, préservation de `monstre_visuel` interpolé dans `EtatSim::appliquer_sur`.
+
+### Changed
+
+- `saisie.rs` : en `Mode::Multijoueur`, le clic gauche est aligné sur le mode local (placement valide -> `Deplacer`, sort sélectionné sur case valide -> `LancerSort`, sinon `Deplacer`) ; le clic droit ne lance plus de sort.
+- `saisie.rs` : les boutons du module `FinDeTour` envoient `Commande::FinDeTour` au serveur via `self.client` en `Mode::Multijoueur`.
+- `reseau.rs` : `EtatSim::appliquer_sur` utilise `self.monstre_visuel` (position interpolée serveur) au lieu d'une affectation en dur, pour une animation fluide du monstre.
+
 ## [0.34.0] - 2027-01-01
 
 ### Added

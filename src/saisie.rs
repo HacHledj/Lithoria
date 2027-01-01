@@ -568,7 +568,7 @@ impl App {
                 || self.options_ouvert
                 || self.menu_principal_ouvert;
             if !sur_panneau
-                && self.sim.mode == Mode::Combat
+                && (self.sim.mode == Mode::Combat || self.sim.mode == Mode::Multijoueur)
                 && !self.sim.partie.combat_termine
                 && self.sim.partie.placement_termine
                 && self.sim.partie.etat.est_tour_joueur()
@@ -1553,7 +1553,7 @@ impl App {
                 return true;
             }
             // Bouton du module « Fin de tour » (Prêt / Fin de tour).
-            if self.sim.mode == Mode::Combat
+            if (self.sim.mode == Mode::Combat || self.sim.mode == Mode::Multijoueur)
                 && matches!(button, winit::event::MouseButton::Left)
                 && self.modules.get(Module::FinDeTour).visible
             {
@@ -1565,7 +1565,11 @@ impl App {
                 let bw = (w - 24.0).max(40.0);
                 let bh = 32.0;
                 if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
-                    if !self.sim.partie.combat_termine
+                    if self.sim.mode == Mode::Multijoueur {
+                        if let Some(c) = self.client.as_mut() {
+                            let _ = c.envoyer_commande(Commande::FinDeTour);
+                        }
+                    } else if !self.sim.partie.combat_termine
                         && let Err(refus) = self.sim.appliquer(Commande::FinDeTour)
                     {
                         eprintln!("Commande refusée : {}", refus);
@@ -2125,11 +2129,29 @@ impl App {
                     } else if self.sim.mode == Mode::Multijoueur
                         && let Some(c) = self.client.as_mut()
                     {
-                        let commande = match button {
-                            winit::event::MouseButton::Left => Some(Commande::Deplacer(pos)),
-                            winit::event::MouseButton::Right => Some(Commande::LancerSort(pos)),
-                            _ => None,
-                        };
+                        let mut commande: Option<Commande> = None;
+                        if matches!(button, winit::event::MouseButton::Left) {
+                            if self.sim.partie.combat_termine {
+                                commande = Some(Commande::Deplacer(pos));
+                            } else if !self.sim.partie.placement_termine {
+                                let valides =
+                                    self.sim.partie.cases_de_placement_heros(&self.sim.carte);
+                                if valides.contains(&pos) {
+                                    commande = Some(Commande::Deplacer(pos));
+                                }
+                            } else if !self.sim.partie.etat.est_tour_joueur() {
+                                // Pas notre tour : aucune action.
+                            } else if self.sort_selectionne {
+                                let valides = self.sim.partie.cases_de_sort(&self.sim.carte);
+                                if valides.contains(&pos) {
+                                    commande = Some(Commande::LancerSort(pos));
+                                } else {
+                                    self.sort_selectionne = false;
+                                }
+                            } else {
+                                commande = Some(Commande::Deplacer(pos));
+                            }
+                        }
                         if let Some(commande) = commande
                             && let Err(e) = c.envoyer_commande(commande)
                         {

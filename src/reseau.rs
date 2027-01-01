@@ -215,7 +215,7 @@ impl EtatSim {
             }
             sim.partie = partie;
             sim.monstre_pos = Some(combat.pos_monstre);
-            sim.monstre_visuel = (combat.pos_monstre.x as f32, combat.pos_monstre.y as f32);
+            sim.monstre_visuel = self.monstre_visuel;
         } else {
             sim.monstre_pos = self.monstre_pos;
             sim.monstre_visuel = self.monstre_visuel;
@@ -422,6 +422,34 @@ mod tests {
         assert_eq!(local.partie.etat.camp_actif, Camp::Monstre);
         assert_eq!(local.partie.etat.num_tour, 2);
         assert_eq!(local.partie.etat.pa_restants, 1);
+        assert_eq!(local.monstre_pos, Some(Position::nouveau(4, 5)));
+    }
+
+    #[test]
+    fn etat_sim_appliquer_sur_preserve_monstre_visuel_interpole() {
+        let heros = Heros::par_defaut();
+        let mut serveur = SimState::nouveau(
+            heros.clone(),
+            Grille::nouvelle(6, 6, TypeCase::Herbe),
+            Box::new(PersistanceMemoire::nouvelle()),
+        );
+        serveur.mode = Mode::Combat;
+        serveur.partie.placement_termine = true;
+        serveur.partie.pos_heros = Position::nouveau(2, 3);
+        serveur.partie.pos_monstre = Position::nouveau(4, 5);
+        serveur.monstre_visuel = (4.5, 5.25);
+        let etat = EtatSim::depuis(&serveur);
+        assert_eq!(etat.monstre_visuel, (4.5, 5.25));
+
+        let mut local = SimState::nouveau(
+            heros,
+            Grille::nouvelle(2, 2, TypeCase::Herbe),
+            Box::new(PersistanceMemoire::nouvelle()),
+        );
+        local.mode = Mode::Multijoueur;
+        local.monstre_visuel = (0.0, 0.0);
+        etat.appliquer_sur(&mut local);
+        assert_eq!(local.monstre_visuel, (4.5, 5.25));
         assert_eq!(local.monstre_pos, Some(Position::nouveau(4, 5)));
     }
 
