@@ -14,7 +14,6 @@
     "ligne_de_vue": true,
     "chance_critique": 5,
     "description": "Lance une boule de feu sur la cible.",
-    "effets": "Dégâts Feu 4.",
     "effets_critiques": "Dégâts x1,5."
   },
   {
@@ -32,7 +31,6 @@
     "ligne_de_vue": true,
     "chance_critique": 0,
     "description": "Attaque au corps à corps.",
-    "effets": "Dégâts 1.",
     "effets_critiques": "-"
   },
   {
@@ -50,7 +48,6 @@
     "ligne_de_vue": true,
     "chance_critique": 5,
     "description": "Invoque une tempête de glace sur une zone circulaire.",
-    "effets": "Dégâts Eau 6. Zone en disque de 3 cases.",
     "effets_critiques": "Dégâts x1,5."
   }
 ]

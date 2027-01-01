@@ -381,6 +381,12 @@ impl Heros {
         gagnes
     }
 
+    /// Infobulle d'un sort avec les dégâts calculés pour ce héros.
+    pub fn infobulle_sort(&self, sort: &crate::sort::Sort) -> crate::sort::InfobulleSort {
+        let carac = self.stats().caracteristiques.get(sort.caracteristique);
+        sort.infobulle(carac, self.niveau)
+    }
+
     /// Équipe l'objet n° `index` du sac. S'il y avait déjà un objet au même
     /// emplacement, l'ancien retourne au sac. Retourne un message pour le joueur.
     pub fn equiper(&mut self, index: usize) -> Result<String, String> {

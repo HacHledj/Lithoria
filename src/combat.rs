@@ -112,7 +112,6 @@ mod tests {
             ligne_de_vue: true,
             chance_critique: 5,
             description: String::new(),
-            effets: String::new(),
             effets_critiques: String::new(),
         }
     }

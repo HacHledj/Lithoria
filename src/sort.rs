@@ -102,8 +102,6 @@ pub struct Sort {
     #[serde(default)]
     pub description: String,
     #[serde(default)]
-    pub effets: String,
-    #[serde(default)]
     pub effets_critiques: String,
 }
 
@@ -135,7 +133,6 @@ impl Sort {
             ligne_de_vue: true,
             chance_critique: 5,
             description: "Lance une boule de feu sur la cible.".to_string(),
-            effets: "Dégâts Feu 4.".to_string(),
             effets_critiques: "Dégâts x1,5.".to_string(),
         }
     }
@@ -144,26 +141,29 @@ impl Sort {
     ///
     /// Tous les sorts ont une infobulle : les champs vides reçoivent une
     /// valeur de repli lisible (effets, effets critiques).
-    pub fn infobulle(&self) -> InfobulleSort {
+    /// `carac` et `niveau` du lanceur servent à afficher les dégâts calculés
+    /// (hors résistance de la cible) à côté des dégâts de base.
+    pub fn infobulle(&self, carac: u32, niveau: u32) -> InfobulleSort {
         let element = self
             .caracteristique
             .element()
             .map(|e| format!("{} ", e.nom()))
             .unwrap_or_default();
-        let effets = if self.effets.trim().is_empty() {
-            if self.forme == FormeZone::Mono {
-                format!("Dégâts {}{}.", element, self.degats_base)
-            } else {
-                format!(
-                    "Dégâts {}{}. Zone {} de {} cases.",
-                    element,
-                    self.degats_base,
-                    self.forme.nom(),
-                    self.taille_zone
-                )
-            }
+        let degats = format!(
+            "Dégâts {}{} ({}).",
+            element,
+            self.degats_base,
+            degats_bruts(self.degats_base, carac, niveau)
+        );
+        let effets = if self.forme == FormeZone::Mono {
+            degats
         } else {
-            self.effets.clone()
+            format!(
+                "{} Zone {} de {} cases.",
+                degats,
+                self.forme.nom(),
+                self.taille_zone
+            )
         };
         let effets_critiques = if self.effets_critiques.trim().is_empty() {
             "-".to_string()
@@ -205,7 +205,6 @@ impl Sort {
             ligne_de_vue: true,
             chance_critique: 5,
             description: "Invoque une tempête de glace sur une zone circulaire.".to_string(),
-            effets: "Dégâts Eau 6. Zone en disque de 3 cases.".to_string(),
             effets_critiques: "Dégâts x1,5.".to_string(),
         }
     }
@@ -439,24 +438,23 @@ mod tests {
 
     #[test]
     fn infobulle_boule_de_feu() {
-        let i = Sort::boule_de_feu().infobulle();
+        let i = Sort::boule_de_feu().infobulle(30, 20);
         assert_eq!(i.nom, "Boule de Feu");
         assert_eq!(i.rang, "Rang 1");
         assert_eq!(i.cout, "Coût : 3 PA");
         assert_eq!(i.portee, "Portée : 1 à 4");
         assert_eq!(i.lancer, "Lançable avec ligne de vue");
         assert_eq!(i.critique, "Critique : 5 %");
-        assert_eq!(i.effets, "Dégâts Feu 4.");
+        assert_eq!(i.effets, "Dégâts Feu 5 (10).");
         assert_eq!(i.effets_critiques, "Dégâts x1,5.");
     }
 
     #[test]
     fn infobulle_toujours_remplie_meme_sans_donnees() {
         let mut s = Sort::blizzard();
-        s.effets = String::new();
         s.effets_critiques = String::new();
-        let i = s.infobulle();
-        assert_eq!(i.effets, "Dégâts Eau 8. Zone disque de 3 cases.");
+        let i = s.infobulle(0, 0);
+        assert_eq!(i.effets, "Dégâts Eau 8 (8). Zone disque de 3 cases.");
         assert_eq!(i.effets_critiques, "-");
     }
 
@@ -495,7 +493,6 @@ mod tests {
             ligne_de_vue: true,
             chance_critique: 5,
             description: String::new(),
-            effets: String::new(),
             effets_critiques: String::new(),
         };
         assert_eq!(calculer_degats(&s, 30, 20, 25, false), 8);
@@ -518,7 +515,6 @@ mod tests {
             ligne_de_vue: true,
             chance_critique: 5,
             description: String::new(),
-            effets: String::new(),
             effets_critiques: String::new(),
         };
         assert_eq!(calculer_degats(&s, 30, 20, 25, true), 12);

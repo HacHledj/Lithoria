@@ -1601,7 +1601,7 @@ impl App {
                 {
                     let cx = x0 + 8.0 + i as f32 * (cell + gap);
                     let cy = y0 + etat.hauteur_barre() + 6.0 + row as f32 * (cell + gap);
-                    Self::dessiner_infobulle_sort(m, cx, cy, cell, &so.infobulle());
+                    Self::dessiner_infobulle_sort(m, cx, cy, cell, &heros.infobulle_sort(&so));
                 }
             }
         }

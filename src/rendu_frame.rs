@@ -546,7 +546,7 @@ impl App {
                                         cx,
                                         cy,
                                         30.0_f32,
-                                        &so.infobulle(),
+                                        &self.sim.heros.infobulle_sort(&so),
                                     );
                                 }
                             }

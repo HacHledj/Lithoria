@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.38.3] - 2027-01-01
+
+### Fixed
+
+- Les coups critiques ne se déclenchaient jamais : chaque sort applique désormais sa chance de critique (5 %).
+- L'infobulle des sorts affiche les dégâts de base puis, entre parenthèses, les dégâts calculés avec les caractéristiques et le niveau du héros (avant résistances de la cible). Le texte ne peut plus contredire les dégâts réels.
+
 ## [0.38.2] - 2027-01-01
 
 ### Fixed

@@ -508,7 +508,7 @@ impl Partie {
             return;
         }
 
-        let critique = self.sort.chance_critique >= 100;
+        let critique = (indice_aleatoire(100) as u32) < self.sort.chance_critique;
         let degats = calculer_degats(
             &self.sort,
             self.carac_lanceur,
@@ -771,6 +771,7 @@ mod tests {
         let mut p = Partie::nouvelle();
         p.placement_termine = true;
         p.po_bonus = 1;
+        p.sort.chance_critique = 0;
         p.pos_monstre = Position::nouveau(3, 2);
         // Distance 5 (Manhattan) : hors portée sans bonus, atteignable avec +1 PO.
         p.lancer_sort(&carte, &Position::nouveau(3, 2));
@@ -780,10 +781,24 @@ mod tests {
     }
 
     #[test]
+    fn coup_critique_selon_la_chance_du_sort() {
+        let carte = carte_6x6();
+        for (chance, degats) in [(0, 4), (100, 6)] {
+            let mut p = Partie::nouvelle();
+            p.placement_termine = true;
+            p.pos_monstre = Position::nouveau(2, 2);
+            p.sort.chance_critique = chance;
+            p.lancer_sort(&carte, &Position::nouveau(2, 2));
+            assert_eq!(p.pv_monstre, p.pv_monstre_max - degats);
+        }
+    }
+
+    #[test]
     fn sort_sur_le_monstre_inflige_des_degats() {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
         p.placement_termine = true;
+        p.sort.chance_critique = 0;
         p.pos_monstre = Position::nouveau(2, 2);
         p.lancer_sort(&carte, &Position::nouveau(2, 2));
         // 5 + 3 + 0 = 8 bruts, 25 % de résistance -> 6.
