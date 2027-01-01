@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.0] - 2027-01-01
+
+### Added
+
+- `SimState::verifier_sortie` : si le héros est sur une sortie en exploration (hors animation), la simulation charge la carte de destination et met à jour `carte`, `carte_chemin`, `pos_joueur`, `pos_spawn` et `monstre_pos`.
+- `SimState::tick` appelle `verifier_sortie` en fin de pas en `Mode::Exploration` : le serveur change de carte et diffuse le nouvel `EtatSim` comme le client local.
+- `PersistanceFichier` configurable : `PersistanceFichier::nouveau(chemin)` et `chemin()` ; `Default` écrit toujours `sauvegarde.json`.
+- `serveur::CHEMIN_SAUVEGARDE_SERVEUR` (`sauvegarde_serveur.json`), `serveur::sim_serveur_avec_persistance` et `serveur::servir_avec_sim` : le serveur utilise une persistance disque dédiée, les tests utilisent `PersistanceMemoire`.
+
+### Changed
+
+- `main.rs` : l'interface ne décide plus du changement de carte sur sortie ; elle synchronise seulement `carte_chemin` et `index_carte` avec `SimState`. En `Mode::Multijoueur`, le client affiche uniquement la carte et la position reçues dans `EtatSim`.
+- `carte.rs` : suppression de `App::changer_carte` et `App::verifier_sortie`, remplacés par `SimState::verifier_sortie`.
+- `SimState` porte le champ `carte_chemin` (chemin de la carte actuelle, mis à jour sur une sortie).
+
 ## [0.31.0] - 2027-01-01
 
 ### Added

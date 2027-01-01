@@ -40,37 +40,6 @@ impl App {
         Some(Position::nouveau(pt.x.round() as i32, pt.z.round() as i32))
     }
 
-    pub fn changer_carte(&mut self, chemin: &str, spawn: Position) {
-        match charger_map(chemin) {
-            Ok(nc) => {
-                self.sim.carte = nc;
-                self.sim.pos_joueur = spawn;
-                self.sim.pos_spawn = spawn;
-                self.sim.hero_visuel = (spawn.x as f32, spawn.y as f32);
-                self.sim.chemin_anim.clear();
-                self.sim.anim_en_cours = false;
-                self.sim.progression_anim = 0.0;
-                self.sim.cible_en_attente = None;
-                self.carte_chemin = chemin.to_string();
-                if let Some(i) = self.cartes_dispo.iter().position(|c| c == chemin) {
-                    self.index_carte = i;
-                }
-                self.sim.monstre_pos = None;
-                self.sim.message_jeu = format!("Nouvelle zone : {}.", chemin);
-            }
-            Err(e) => self.sim.message_jeu = format!("Erreur chargement carte : {}", e),
-        }
-    }
-
-    pub fn verifier_sortie(&mut self) -> bool {
-        if let Some((dest, spawn)) = self.sim.carte.transition_sortie(&self.sim.pos_joueur) {
-            self.changer_carte(&dest, spawn);
-            true
-        } else {
-            false
-        }
-    }
-
     pub fn mettre_a_jour_titre(&self) {
         if let Some(w) = self.window.as_ref() {
             let titre = if self.mode_editeur {

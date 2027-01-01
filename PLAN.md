@@ -76,7 +76,8 @@ Puis points restants de l'étape 3 et contenu de l'étape 5 (PNJ, dialogues, qu�
 - [x] Architecture : `carac_lanceur` suit `sort.caracteristique`, base de stats à 6 valeurs, `Heros::avec_classe`, sans fallback « tous les sorts ».
 - [x] Étape (c) : `Commande` (`Deplacer`, `LancerSort`, `FinDeTour`) et `SimState::appliquer` ; `saisie.rs` et `main.rs` passent par ces commandes.
 - [x] 0.31.0 : le serveur pilote `SimState` (source de vérité, `PersistanceMemoire`) ; salon PvP supprimé ; le client local se connecte à `127.0.0.1:7878`, envoie des `Commande` et affiche l'état autoritaire (`EtatSim`).
-- [ ] Reste : PNJ, dialogues, quêtes ; économie ; un `SimState` par joueur côté serveur ; persistance serveur sur disque.
+- [x] 0.32.0 : changement de carte sur sortie décidé par `SimState` (`verifier_sortie` appelée par `tick`) et diffusé par le serveur ; le client en mode connecté n'a plus d'autorité locale sur la carte ; le serveur utilise une persistance disque dédiée (`PersistanceFichier` configurable, `sauvegarde_serveur.json`), `PersistanceMemoire` reste pour les tests.
+- [ ] Reste : PNJ, dialogues, quêtes ; économie ; un `SimState` par joueur côté serveur.
 
 ## Étape 7 : communication et visibilité
 

@@ -26,13 +26,37 @@ pub trait PersistanceHeros: Send {
     fn sauvegarder(&self, heros: &Heros) -> Result<(), String>;
 }
 
-/// Adaptateur fichier local : écrit `sauvegarde.json` via `CHEMIN_SAUVEGARDE`.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct PersistanceFichier;
+/// Adaptateur fichier : écrit le héros dans un fichier JSON configurable.
+/// Par défaut, `sauvegarde.json` (`CHEMIN_SAUVEGARDE`). Le serveur peut
+/// utiliser un chemin dédié (ex. `PersistanceFichier::nouveau("sauvegarde_serveur.json")`).
+#[derive(Debug, Clone)]
+pub struct PersistanceFichier {
+    chemin: String,
+}
+
+impl PersistanceFichier {
+    /// Crée un adaptateur qui écrit le héros dans `chemin`.
+    pub fn nouveau(chemin: impl Into<String>) -> Self {
+        PersistanceFichier {
+            chemin: chemin.into(),
+        }
+    }
+
+    /// Chemin du fichier de sauvegarde.
+    pub fn chemin(&self) -> &str {
+        &self.chemin
+    }
+}
+
+impl Default for PersistanceFichier {
+    fn default() -> Self {
+        PersistanceFichier::nouveau(CHEMIN_SAUVEGARDE)
+    }
+}
 
 impl PersistanceHeros for PersistanceFichier {
     fn sauvegarder(&self, heros: &Heros) -> Result<(), String> {
-        heros.sauvegarder(CHEMIN_SAUVEGARDE)
+        heros.sauvegarder(&self.chemin)
     }
 }
 
@@ -147,6 +171,8 @@ pub enum Commande {
 pub struct SimState {
     // Carte et exploration.
     pub carte: Grille,
+    /// Chemin du fichier de la carte actuelle (mis à jour sur une sortie).
+    pub carte_chemin: String,
     pub pos_joueur: Position,
     pub hero_visuel: (f32, f32),
     pub chemin_anim: Vec<Position>,
@@ -203,6 +229,7 @@ impl SimState {
         let monstre_pos = Some(carte.position_spawn_monstre());
         SimState {
             carte,
+            carte_chemin: String::new(),
             pos_joueur: pos_spawn,
             hero_visuel: (pos_spawn.x as f32, pos_spawn.y as f32),
             chemin_anim: Vec::new(),
@@ -394,6 +421,46 @@ impl SimState {
         Ok(())
     }
 
+    /// Si le héros se tient sur une sortie (en exploration, hors animation),
+    /// charge la carte de destination et met à jour carte, position, spawn et
+    /// monstre. Retourne vrai si la carte a changé.
+    pub fn verifier_sortie(&mut self) -> bool {
+        if self.mode != Mode::Exploration || self.anim_en_cours {
+            return false;
+        }
+        let Some((dest, spawn)) = self.carte.transition_sortie(&self.pos_joueur) else {
+            return false;
+        };
+        match crate::editeur::charger_map(&dest) {
+            Ok(nc) => {
+                let monstre_pos = Some(nc.position_spawn_monstre());
+                self.carte = nc;
+                self.carte_chemin = dest.clone();
+                self.pos_joueur = spawn;
+                self.pos_spawn = spawn;
+                self.hero_visuel = (spawn.x as f32, spawn.y as f32);
+                self.chemin_anim.clear();
+                self.etape_anim = 0;
+                self.progression_anim = 0.0;
+                self.anim_en_cours = false;
+                self.cible_en_attente = None;
+                self.monstre_pos = monstre_pos;
+                self.monstre_visuel = (0.0, 0.0);
+                self.monstre_chemin_anim.clear();
+                self.monstre_etape_anim = 0;
+                self.monstre_progression_anim = 0.0;
+                self.monstre_anim_en_cours = false;
+                self.monstre_nouvelle_pos = None;
+                self.message_jeu = format!("Nouvelle zone : {}.", dest);
+                true
+            }
+            Err(e) => {
+                self.message_jeu = format!("Erreur chargement carte : {}", e);
+                false
+            }
+        }
+    }
+
     /// Avance la simulation d'un pas de temps (logique pure, sans rendu).
     pub fn tick(&mut self, dt: f32) {
         // Synchronise le dernier message de combat vers l'historique du chat.
@@ -493,6 +560,11 @@ impl SimState {
             self.combat_retourne = true;
         }
         self.avancer_animations(dt);
+        // Le changement de carte sur une sortie est décidé par la simulation
+        // (serveur comme client local), après l'arrivée sur la case.
+        if self.mode == Mode::Exploration {
+            self.verifier_sortie();
+        }
     }
 
     /// Avance les animations de déplacement, les rencontres et la fin de tour
@@ -560,7 +632,8 @@ impl SimState {
                 );
                 break 'anim;
             }
-            // Une sortie de carte arrête le déplacement : le client change de carte.
+            // Une sortie de carte arrête le déplacement : `verifier_sortie`
+            // charge la nouvelle carte à la fin du tick.
             if self.carte.sortie_a(&self.pos_joueur).is_some() {
                 self.anim_en_cours = false;
                 self.progression_anim = 0.0;
@@ -804,6 +877,7 @@ mod tests {
         let partie = Partie::avec_heros(&heros);
         SimState {
             carte: Grille::nouvelle(8, 8, TypeCase::Herbe),
+            carte_chemin: String::new(),
             pos_joueur: Position::nouveau(0, 0),
             hero_visuel: (0.0, 0.0),
             chemin_anim: Vec::new(),
@@ -1071,6 +1145,66 @@ mod tests {
         assert!(!sim.anim_en_cours);
         assert_eq!(sim.pos_joueur, Position::nouveau(2, 0));
         assert_eq!(sim.hero_visuel, (2.0, 0.0));
+    }
+
+    #[test]
+    fn tick_change_de_carte_sur_une_sortie() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.mode = Mode::Exploration;
+        sim.monstre_pos = None;
+        sim.carte = Grille::nouvelle(3, 3, TypeCase::Herbe);
+        sim.carte.sorties.push(crate::Sortie {
+            x: 1,
+            y: 0,
+            destination: "data/map_2.json".to_string(),
+            spawn_x: 2,
+            spawn_y: 3,
+        });
+        assert!(
+            sim.appliquer(Commande::Deplacer(Position::nouveau(1, 0)))
+                .is_ok()
+        );
+        for _ in 0..200 {
+            sim.tick(0.016);
+            if !sim.carte_chemin.is_empty() {
+                break;
+            }
+        }
+        let attendue = crate::editeur::charger_map("data/map_2.json").unwrap();
+        assert_eq!(sim.carte, attendue);
+        assert_eq!(sim.carte_chemin, "data/map_2.json");
+        assert_eq!(sim.pos_joueur, Position::nouveau(2, 3));
+        assert_eq!(sim.pos_spawn, Position::nouveau(2, 3));
+        assert_eq!(sim.monstre_pos, Some(attendue.position_spawn_monstre()));
+        assert!(!sim.anim_en_cours);
+        assert_eq!(sim.mode, Mode::Exploration);
+        assert_eq!(sim.message_jeu, "Nouvelle zone : data/map_2.json.");
+    }
+
+    #[test]
+    fn verifier_sortie_sans_sortie_ne_change_rien() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.mode = Mode::Exploration;
+        let carte = sim.carte.clone();
+        assert!(!sim.verifier_sortie());
+        assert_eq!(sim.carte, carte);
+        assert_eq!(sim.pos_joueur, Position::nouveau(0, 0));
+    }
+
+    #[test]
+    fn persistance_fichier_ecrit_au_chemin_configure() {
+        let chemin = std::env::temp_dir().join(format!(
+            "lithoria_test_persistance_{}.json",
+            std::process::id()
+        ));
+        let chemin_str = chemin.to_string_lossy().to_string();
+        let persistance = PersistanceFichier::nouveau(chemin_str.clone());
+        assert_eq!(persistance.chemin(), chemin_str);
+        let heros = Heros::par_defaut();
+        persistance.sauvegarder(&heros).unwrap();
+        let relu = Heros::charger(&chemin_str).unwrap();
+        assert_eq!(relu, heros);
+        let _ = std::fs::remove_file(&chemin);
     }
 
     #[test]

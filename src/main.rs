@@ -375,15 +375,21 @@ impl App {
             self.sort_selectionne = false;
             self.mettre_a_jour_titre();
         }
-        // Les animations, rencontres et fins de tour reportées sont avancées
-        // par SimState::tick (appelé plus haut). Le client ne garde que le
-        // changement de carte sur une sortie et l'affichage de l'état serveur.
-        if self.sim.mode == Mode::Exploration
-            && !self.sim.anim_en_cours
-            && self.sim.carte.sortie_a(&self.sim.pos_joueur).is_some()
-        {
-            self.verifier_sortie();
+        // Les animations, rencontres, fins de tour reportées et changements
+        // de carte sur sortie sont décidés par SimState::tick (appelé plus
+        // haut). On synchronise seulement le suivi de carte de l'interface.
+        if self.carte_chemin != self.sim.carte_chemin {
+            self.carte_chemin = self.sim.carte_chemin.clone();
+            if let Some(i) = self
+                .cartes_dispo
+                .iter()
+                .position(|c| c == &self.carte_chemin)
+            {
+                self.index_carte = i;
+            }
         }
+        // En mode connecté, le client se contente d'afficher la carte et la
+        // position reçues du serveur dans EtatSim (aucune autorité locale).
         if self.sim.mode == Mode::Multijoueur
             && let Some(etat) = self.client.as_ref().and_then(|c| c.etat.as_ref())
         {
@@ -655,6 +661,7 @@ fn main() {
         window: None,
         sim: SimState {
             carte,
+            carte_chemin: carte_chemin.clone(),
             pos_joueur: Position::nouveau(0, 0),
             hero_visuel: (0.0, 0.0),
             chemin_anim: Vec::new(),
@@ -687,7 +694,7 @@ fn main() {
             message_jeu: "Explore la carte. Approche le monstre pour combattre !".to_string(),
             placement_timer: 30.0,
             placement_timer_actif: true,
-            persistance: Box::new(PersistanceFichier),
+            persistance: Box::new(PersistanceFichier::default()),
         },
         carte_chemin,
         cartes_dispo,

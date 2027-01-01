@@ -8,7 +8,7 @@
 use crate::editeur::charger_map;
 use crate::personnage::Heros;
 use crate::reseau::{EtatSim, MessageClient, MessageServeur, ecrire_message, lire_message};
-use crate::sim::{PersistanceMemoire, SimState};
+use crate::sim::{PersistanceFichier, PersistanceHeros, SimState};
 use crate::{Grille, TypeCase};
 use std::io::BufReader;
 use std::net::{TcpListener, TcpStream};
@@ -19,6 +19,9 @@ use std::time::Duration;
 
 /// Adresse d'écoute par défaut (réseau local uniquement).
 pub const ADRESSE_DEFAUT: &str = crate::reseau::ADRESSE_LOCALE;
+
+/// Fichier de sauvegarde dédié au serveur (séparé de la sauvegarde du client).
+pub const CHEMIN_SAUVEGARDE_SERVEUR: &str = "sauvegarde_serveur.json";
 
 /// Verrouille un mutex en récupérant le verrou empoisonné plutôt que de paniquer.
 fn deverrouiller<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -40,12 +43,22 @@ struct Partage {
 }
 
 /// Construit l'état de jeu du serveur : carte de départ, héros par défaut,
-/// sauvegarde en mémoire (`PersistanceMemoire`).
+/// sauvegarde disque dédiée (`PersistanceFichier` sur `CHEMIN_SAUVEGARDE_SERVEUR`).
 pub fn sim_serveur() -> SimState {
+    sim_serveur_avec_persistance(Box::new(PersistanceFichier::nouveau(
+        CHEMIN_SAUVEGARDE_SERVEUR,
+    )))
+}
+
+/// Construit l'état de jeu du serveur avec une persistance donnée
+/// (les tests passent `PersistanceMemoire` pour éviter le disque).
+pub fn sim_serveur_avec_persistance(persistance: Box<dyn PersistanceHeros>) -> SimState {
     let carte = charger_map("data/map_depart.json")
         .unwrap_or_else(|_| Grille::nouvelle(8, 8, TypeCase::Herbe));
     let heros = Heros::par_defaut();
-    SimState::nouveau(heros, carte, Box::new(PersistanceMemoire::nouvelle()))
+    let mut sim = SimState::nouveau(heros, carte, persistance);
+    sim.carte_chemin = "data/map_depart.json".to_string();
+    sim
 }
 
 /// Démarre le serveur sur `adresse` (ex. « 127.0.0.1:7878 ») et bloque.
@@ -55,10 +68,15 @@ pub fn lancer(adresse: &str) -> std::io::Result<()> {
     servir(listener)
 }
 
-/// Boucle d'acceptation des connexions.
+/// Boucle d'acceptation des connexions (état de jeu par défaut du serveur).
 pub fn servir(listener: TcpListener) -> std::io::Result<()> {
+    servir_avec_sim(listener, sim_serveur())
+}
+
+/// Boucle d'acceptation des connexions avec un `SimState` fourni.
+pub fn servir_avec_sim(listener: TcpListener, sim: SimState) -> std::io::Result<()> {
     let partage = Arc::new(Partage {
-        sim: Mutex::new(sim_serveur()),
+        sim: Mutex::new(sim),
         clients: Mutex::new(Vec::new()),
         chat_seq: Mutex::new(0),
         prochain_id: AtomicU32::new(1),
@@ -255,12 +273,30 @@ mod tests {
     }
 
     fn demarrer_serveur() -> String {
+        let sim =
+            sim_serveur_avec_persistance(Box::new(crate::sim::PersistanceMemoire::nouvelle()));
+        demarrer_serveur_avec(sim)
+    }
+
+    fn demarrer_serveur_avec(sim: SimState) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let adresse = listener.local_addr().unwrap().to_string();
         thread::spawn(move || {
-            let _ = servir(listener);
+            let _ = servir_avec_sim(listener, sim);
         });
         adresse
+    }
+
+    fn carte_avec_sortie() -> Grille {
+        let mut carte = Grille::nouvelle(3, 3, TypeCase::Herbe);
+        carte.sorties.push(crate::Sortie {
+            x: 1,
+            y: 0,
+            destination: "data/map_2.json".to_string(),
+            spawn_x: 2,
+            spawn_y: 3,
+        });
+        carte
     }
 
     #[test]
@@ -316,6 +352,54 @@ mod tests {
             }
         }
         assert_eq!(refus.as_deref(), Some("Aucun combat en cours."));
+    }
+
+    #[test]
+    fn serveur_diffuse_le_changement_de_carte_sur_sortie() {
+        let mut sim = SimState::nouveau(
+            Heros::par_defaut(),
+            carte_avec_sortie(),
+            Box::new(crate::sim::PersistanceMemoire::nouvelle()),
+        );
+        sim.monstre_pos = None;
+        let adresse = demarrer_serveur_avec(sim);
+        let (mut flux, mut lecture) = connecter(&adresse);
+        ecrire_message(
+            &mut flux,
+            &MessageClient::Rejoindre {
+                nom: "Alice".to_string(),
+            },
+        )
+        .unwrap();
+        assert_eq!(lire(&mut lecture), MessageServeur::Bienvenue { id: 1 });
+        let etat = match lire(&mut lecture) {
+            MessageServeur::Etat(e) => *e,
+            autre => panic!("état attendu, reçu {:?}", autre),
+        };
+        assert_eq!(etat.carte, carte_avec_sortie());
+
+        // Le déplacement vers la sortie fait charger la carte de destination.
+        ecrire_message(
+            &mut flux,
+            &MessageClient::Commande(Commande::Deplacer(Position::nouveau(1, 0))),
+        )
+        .unwrap();
+        let attendue = charger_map("data/map_2.json").unwrap();
+        let debut = Instant::now();
+        loop {
+            assert!(
+                debut.elapsed() < Duration::from_secs(5),
+                "changement de carte trop long"
+            );
+            if let MessageServeur::Etat(e) = lire(&mut lecture)
+                && e.carte == attendue
+            {
+                assert_eq!(e.pos_joueur, Position::nouveau(2, 3));
+                assert_eq!(e.mode, crate::Mode::Exploration);
+                assert_eq!(e.message_jeu, "Nouvelle zone : data/map_2.json.");
+                break;
+            }
+        }
     }
 
     #[test]
