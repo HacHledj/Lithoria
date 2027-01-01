@@ -71,6 +71,10 @@ pub struct Partie {
     pub pos_heros_depart: Position,
     /// Position de départ du monstre lors de l'entrée en combat (phase de placement).
     pub pos_monstre_depart: Position,
+    /// Cases de placement tirées aléatoirement pour l'équipe alliée (bleues).
+    pub cases_placement_heros: Vec<Position>,
+    /// Cases de placement tirées aléatoirement pour l'équipe ennemie (rouges).
+    pub cases_placement_monstre: Vec<Position>,
     /// Vrai une fois la phase de placement terminée (bouton « Prêt »).
     pub placement_termine: bool,
 }
@@ -127,6 +131,8 @@ impl Partie {
             pos_monstre: Position::nouveau(3, 3),
             pos_heros_depart: Position::nouveau(0, 0),
             pos_monstre_depart: Position::nouveau(3, 3),
+            cases_placement_heros: Vec::new(),
+            cases_placement_monstre: Vec::new(),
             nom_heros: heros.nom.clone(),
             nom_monstre: monstre.nom.clone(),
             pv_heros: stats.pv_max,
@@ -235,38 +241,24 @@ impl Partie {
         )
     }
 
-    /// Cases où le héros peut se placer pendant la phase de placement : cellules
-    /// pratiques à distance de Chebyshev <= 2 de sa position de départ, hors
-    /// monstre.
+    /// Cases où le héros peut se placer pendant la phase de placement : les
+    /// cases tirées aléatoirement pour l'équipe alliée (bleues). Pendant la
+    /// phase de placement, aucune autre case n'est disponible.
     pub fn cases_de_placement_heros(&self, carte: &Grille) -> Vec<Position> {
         if self.placement_termine {
             return Vec::new();
         }
-        let mut cases = Vec::new();
-        for y in 0..carte.hauteur as i32 {
-            for x in 0..carte.largeur as i32 {
-                let p = Position::nouveau(x, y);
-                if p == self.pos_monstre {
-                    continue;
-                }
-                // Les cases de la zone de placement du monstre (rouges) ne sont
-                // pas disponibles pour le héros : on exclut toute la zone pour
-                // éviter qu'une case ne bascule du bleu au rouge selon la
-                // position du héros.
-                if self.pos_monstre_depart.distance_chebyshev(&p) <= 2 {
-                    continue;
-                }
-                if self.pos_heros_depart.distance_chebyshev(&p) > 2 {
-                    continue;
-                }
-                if let Some(t) = carte.case(&p)
-                    && t.est_praticable_dans(&Contexte::Combat)
-                {
-                    cases.push(p);
-                }
-            }
+        if !self.cases_placement_heros.is_empty() {
+            return self.cases_placement_heros.clone();
         }
-        cases
+        // Repli (listes non encore générées) : on tire les mêmes cases que
+        // lors de la génération, sans modifier l'état.
+        let (bleues, _) = selectionner_placement(&candidats_placement(
+            carte,
+            &self.pos_heros_depart,
+            &self.pos_monstre_depart,
+        ));
+        bleues
     }
 
     /// Place le héros sur `cible` pendant la phase de placement, sans coût en
@@ -285,12 +277,48 @@ impl Partie {
 
     /// Place le héros sur une case aléatoire de sa zone de placement au début
     /// de la phase de placement. Sans effet si la phase est terminée.
+    /// Génère (si nécessaire) les listes de placement aléatoires et place le
+    /// héros sur une case alliée. Sans effet si la phase est terminée.
+    pub fn generer_cases_placement(&mut self, carte: &Grille) {
+        if self.placement_termine {
+            return;
+        }
+        self.cases_placement_heros.clear();
+        self.cases_placement_monstre.clear();
+        let candidats =
+            candidats_placement(carte, &self.pos_heros_depart, &self.pos_monstre_depart);
+        let (bleues, rouges) = selectionner_placement(&candidats);
+        self.cases_placement_heros = bleues;
+        self.cases_placement_monstre = rouges;
+
+        if !self.cases_placement_heros.is_empty() {
+            let idx = indice_aleatoire(self.cases_placement_heros.len());
+            self.pos_heros = self.cases_placement_heros[idx];
+            self.chemin.clear();
+        } else if carte
+            .case(&self.pos_heros_depart)
+            .map(|t| t.est_praticable_dans(&Contexte::Combat))
+            .unwrap_or(false)
+            && self.pos_heros_depart != self.pos_monstre
+        {
+            self.pos_heros = self.pos_heros_depart;
+            self.chemin.clear();
+        }
+        if !self.cases_placement_monstre.is_empty() {
+            let idx = indice_aleatoire(self.cases_placement_monstre.len());
+            self.pos_monstre = self.cases_placement_monstre[idx];
+        }
+    }
+
     pub fn placer_heros_aleatoire(&mut self, carte: &Grille) {
         if self.placement_termine {
             return;
         }
-        let cases = self.cases_de_placement_heros(carte);
-        if cases.is_empty() {
+        if self.cases_placement_heros.is_empty() && self.cases_placement_monstre.is_empty() {
+            self.generer_cases_placement(carte);
+            return;
+        }
+        if self.cases_placement_heros.is_empty() {
             // Repli : on garde la position de départ si elle est praticable.
             if carte
                 .case(&self.pos_heros_depart)
@@ -303,8 +331,8 @@ impl Partie {
             }
             return;
         }
-        let idx = indice_aleatoire(cases.len());
-        self.pos_heros = cases[idx];
+        let idx = indice_aleatoire(self.cases_placement_heros.len());
+        self.pos_heros = self.cases_placement_heros[idx];
         self.chemin.clear();
     }
 
@@ -314,39 +342,32 @@ impl Partie {
         if self.placement_termine {
             return;
         }
-        let cases = self.cases_de_placement_monstre(carte);
-        if cases.is_empty() {
+        if self.cases_placement_heros.is_empty() && self.cases_placement_monstre.is_empty() {
+            self.generer_cases_placement(carte);
             return;
         }
-        let idx = indice_aleatoire(cases.len());
-        self.pos_monstre = cases[idx];
+        if self.cases_placement_monstre.is_empty() {
+            return;
+        }
+        let idx = indice_aleatoire(self.cases_placement_monstre.len());
+        self.pos_monstre = self.cases_placement_monstre[idx];
     }
 
-    /// Cases de placement du monstre pendant la phase de placement : cellules
-    /// pratiques à distance de Chebyshev <= 2 de sa position de départ, hors
-    /// héros.
+    /// Cases de placement du monstre pendant la phase de placement : les cases
+    /// tirées aléatoirement pour l'équipe ennemie (rouges).
     pub fn cases_de_placement_monstre(&self, carte: &Grille) -> Vec<Position> {
         if self.placement_termine {
             return Vec::new();
         }
-        let mut cases = Vec::new();
-        for y in 0..carte.hauteur as i32 {
-            for x in 0..carte.largeur as i32 {
-                let p = Position::nouveau(x, y);
-                if p == self.pos_heros {
-                    continue;
-                }
-                if self.pos_monstre_depart.distance_chebyshev(&p) > 2 {
-                    continue;
-                }
-                if let Some(t) = carte.case(&p)
-                    && t.est_praticable_dans(&Contexte::Combat)
-                {
-                    cases.push(p);
-                }
-            }
+        if !self.cases_placement_monstre.is_empty() {
+            return self.cases_placement_monstre.clone();
         }
-        cases
+        let (_, rouges) = selectionner_placement(&candidats_placement(
+            carte,
+            &self.pos_heros_depart,
+            &self.pos_monstre_depart,
+        ));
+        rouges
     }
 
     /// Cases valides pour lancer le sort courant (portée + cases praticables).
@@ -677,7 +698,72 @@ impl Partie {
         self.pos_monstre = pos_monstre;
         self.pos_heros_depart = pos_heros;
         self.pos_monstre_depart = pos_monstre;
+        self.cases_placement_heros = Vec::new();
+        self.cases_placement_monstre = Vec::new();
     }
+}
+
+/// Cases praticables en combat dans un rayon de 10 PO (Manhattan) autour des
+/// deux positions de départ (intersection des deux zones), pour que les cases
+/// choisies restent valides quel que soit le point de référence.
+fn candidats_placement(
+    carte: &Grille,
+    centre_heros: &Position,
+    centre_monstre: &Position,
+) -> Vec<Position> {
+    let mut cases = Vec::new();
+    for y in 0..carte.hauteur as i32 {
+        for x in 0..carte.largeur as i32 {
+            let p = Position::nouveau(x, y);
+            if p.distance_manhattan(centre_heros) > 10 {
+                continue;
+            }
+            if p.distance_manhattan(centre_monstre) > 10 {
+                continue;
+            }
+            if let Some(t) = carte.case(&p)
+                && t.est_praticable_dans(&Contexte::Combat)
+            {
+                cases.push(p);
+            }
+        }
+    }
+    cases
+}
+
+/// Mélange une liste de positions (Fisher-Yates) avec un RNG local.
+fn melanger_positions(liste: &mut [Position]) {
+    if liste.len() <= 1 {
+        return;
+    }
+    let mut seed = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0);
+    for i in (1..liste.len()).rev() {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+        let j = (seed as usize) % (i + 1);
+        liste.swap(i, j);
+    }
+}
+
+/// Sélectionne aléatoirement 8 cases alliées et 8 cases ennemies disjointes
+/// parmi les candidats. Si moins de 16 candidats, répartition équitable.
+fn selectionner_placement(candidats: &[Position]) -> (Vec<Position>, Vec<Position>) {
+    if candidats.is_empty() {
+        return (Vec::new(), Vec::new());
+    }
+    let mut melanges = candidats.to_vec();
+    melanger_positions(&mut melanges);
+    let n = melanges.len();
+    let (nb_b, nb_r) = if n >= 16 {
+        (8usize, 8usize)
+    } else {
+        (n / 2, n - n / 2)
+    };
+    let bleues = melanges[..nb_b].to_vec();
+    let rouges = melanges[nb_b..nb_b + nb_r].to_vec();
+    (bleues, rouges)
 }
 
 /// Tire un indice pseudo-aléatoire dans [0, n) à partir de l'horloge système.

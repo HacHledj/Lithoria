@@ -69,6 +69,8 @@ pub struct EtatCombatReseau {
     pub pos_monstre: Position,
     pub pos_heros_depart: Position,
     pub pos_monstre_depart: Position,
+    pub cases_placement_heros: Vec<Position>,
+    pub cases_placement_monstre: Vec<Position>,
     pub nom_heros: String,
     pub nom_monstre: String,
     pub pv_heros: i32,
@@ -129,6 +131,8 @@ impl EtatSim {
                 pos_monstre: p.pos_monstre,
                 pos_heros_depart: p.pos_heros_depart,
                 pos_monstre_depart: p.pos_monstre_depart,
+                cases_placement_heros: p.cases_placement_heros.clone(),
+                cases_placement_monstre: p.cases_placement_monstre.clone(),
                 nom_heros: p.nom_heros.clone(),
                 nom_monstre: p.nom_monstre.clone(),
                 pv_heros: p.pv_heros,
@@ -195,6 +199,8 @@ impl EtatSim {
             partie.pos_monstre = combat.pos_monstre;
             partie.pos_heros_depart = combat.pos_heros_depart;
             partie.pos_monstre_depart = combat.pos_monstre_depart;
+            partie.cases_placement_heros = combat.cases_placement_heros.clone();
+            partie.cases_placement_monstre = combat.cases_placement_monstre.clone();
             partie.nom_heros = combat.nom_heros.clone();
             partie.nom_monstre = combat.nom_monstre.clone();
             partie.pv_heros = combat.pv_heros;

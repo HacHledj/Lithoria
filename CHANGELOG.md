@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.9] - 2027-01-01
+
+### Added
+
+- `partie.rs` : `cases_placement_heros` et `cases_placement_monstre` stockées dans `Partie`, tirées aléatoirement à chaque combat (8 cases bleues + 8 cases rouges, pratiques en combat, dans un rayon de 10 PO autour du point de lancement), avec répartition équitable si moins de 16 cases disponibles.
+- `reseau.rs` : propagation de `cases_placement_heros` et `cases_placement_monstre` dans `EtatCombatReseau`, `EtatSim::depuis` et `EtatSim::appliquer_sur`.
+
+### Changed
+
+- `partie.rs` : `cases_de_placement_heros` / `cases_de_placement_monstre` renvoient désormais les listes tirées (au lieu des carrés fixes Chebyshev <= 2).
+- `partie.rs` : `placer_heros_aleatoire` et `placer_monstre_placement` utilisent le tirage aléatoire.
+
 ## [0.36.8] - 2027-01-01
 
 ### Fixed

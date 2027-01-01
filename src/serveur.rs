@@ -419,6 +419,9 @@ mod tests {
         sim.partie.pos_heros_depart = Position::nouveau(0, 0);
         sim.partie.pos_monstre = Position::nouveau(4, 4);
         sim.partie.pos_monstre_depart = Position::nouveau(4, 4);
+        sim.partie
+            .generer_cases_placement(&Grille::nouvelle(6, 6, TypeCase::Herbe));
+        let cible_placement = sim.partie.cases_placement_heros[0];
         let adresse = demarrer_serveur_avec(sim);
         let (mut flux, mut lecture) = connecter(&adresse);
         ecrire_message(
@@ -433,7 +436,7 @@ mod tests {
 
         ecrire_message(
             &mut flux,
-            &MessageClient::Commande(Commande::Deplacer(Position::nouveau(1, 1))),
+            &MessageClient::Commande(Commande::Deplacer(cible_placement)),
         )
         .unwrap();
         let debut = Instant::now();
@@ -444,7 +447,7 @@ mod tests {
             );
             if let MessageServeur::Etat(e) = lire(&mut lecture)
                 && let Some(c) = e.combat.as_ref()
-                && c.pos_heros == Position::nouveau(1, 1)
+                && c.pos_heros == cible_placement
                 && !c.placement_termine
             {
                 break;
