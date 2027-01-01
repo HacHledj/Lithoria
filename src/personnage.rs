@@ -7,7 +7,8 @@
 //! monstre ? ». `main.rs` affiche la fiche et l'inventaire.
 
 use crate::donnees::{
-    Bonus, Classe, Emplacement, Objet, charger_classes, classe_par_defaut, sorts_communs,
+    Bonus, CLASSE_DEV, Classe, Emplacement, Objet, charger_classes, charger_sorts,
+    classe_par_defaut, sorts_communs,
 };
 use crate::sort::Caracteristique;
 use serde::{Deserialize, Serialize};
@@ -20,7 +21,11 @@ pub const PV_PAR_NIVEAU: i32 = 10;
 /// PV gagnés par point de Vitalité au-dessus de la base de la classe.
 pub const PV_PAR_VITALITE: i32 = 1;
 /// Fichier de sauvegarde de la fiche (dans le dossier courant).
-pub const CHEMIN_SAUVEGARDE: &str = "sauvegarde.json";
+pub const CHEMIN_SAUVEGARDE: &str = if cfg!(feature = "dev") {
+    "sauvegarde_dev.json"
+} else {
+    "sauvegarde.json"
+};
 
 /// Les 6 caractéristiques (valeurs positives).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -274,6 +279,16 @@ impl Heros {
         Self::avec_classe(&classe_par_defaut().nom)
     }
 
+    /// Héros d'une nouvelle partie : classe « Dev » dans la version
+    /// développeur, classe par défaut pour les joueurs.
+    pub fn nouveau_joueur() -> Heros {
+        if cfg!(feature = "dev") {
+            Self::avec_classe(CLASSE_DEV)
+        } else {
+            Self::par_defaut()
+        }
+    }
+
     /// Héros de départ pour une classe donnée (par nom). Si la classe est
     /// introuvable, on utilise la classe par défaut.
     pub fn avec_classe(nom: &str) -> Heros {
@@ -281,24 +296,34 @@ impl Heros {
             .into_iter()
             .find(|c| c.nom == nom)
             .unwrap_or_else(classe_par_defaut);
-        Heros {
+        let mut heros = Heros {
             nom: "Héros".to_string(),
             classe: classe.nom,
             niveau: 1,
             experience: 0,
             points_carac: 0,
-            sorts: {
-                let mut s = classe.sorts.clone();
-                for c in sorts_communs() {
-                    if !s.contains(&c) {
-                        s.push(c);
-                    }
-                }
-                s
-            },
+            sorts: Vec::new(),
             points_repartis: Caracteristiques::default(),
             inventaire: Vec::new(),
             equipement: Equipement::default(),
+        };
+        heros.completer_sorts();
+        heros
+    }
+
+    /// Ajoute les sorts de la classe et les sorts communs manquants. La classe
+    /// « Dev » reçoit tous les sorts du jeu.
+    fn completer_sorts(&mut self) {
+        let mut attendus = if self.classe == CLASSE_DEV {
+            charger_sorts().into_iter().map(|s| s.nom).collect()
+        } else {
+            self.classe_donnees().sorts
+        };
+        attendus.extend(sorts_communs());
+        for s in attendus {
+            if !self.sorts.contains(&s) {
+                self.sorts.push(s);
+            }
         }
     }
 
@@ -455,23 +480,12 @@ impl Heros {
         if heros.classe == "Héro" {
             heros.classe = "Héros".to_string();
         }
-        // Migration : ajoute les sorts de la classe absents de la sauvegarde.
-        let sorts_classe = charger_classes()
-            .into_iter()
-            .find(|c| c.nom == heros.classe)
-            .map(|c| c.sorts)
-            .unwrap_or_default();
-        for s in sorts_classe {
-            if !heros.sorts.contains(&s) {
-                heros.sorts.push(s);
-            }
+        // Une sauvegarde « Dev » redevient normale hors version développeur.
+        if !cfg!(feature = "dev") && heros.classe == CLASSE_DEV {
+            heros.classe = classe_par_defaut().nom;
+            heros.sorts.clear();
         }
-        // Migration : ajoute les sorts communs absents de la sauvegarde.
-        for s in sorts_communs() {
-            if !heros.sorts.contains(&s) {
-                heros.sorts.push(s);
-            }
-        }
+        heros.completer_sorts();
         Ok(heros)
     }
 }
@@ -482,6 +496,17 @@ impl Heros {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn classe_dev_reservee_a_la_version_developpeur() {
+        let h = Heros::avec_classe(CLASSE_DEV);
+        if cfg!(feature = "dev") {
+            assert!(charger_sorts().iter().all(|s| h.sorts.contains(&s.nom)));
+        } else {
+            assert_eq!(h.classe, Heros::par_defaut().classe);
+            assert!(!h.sorts.contains(&"Blizzard".to_string()));
+        }
+    }
 
     fn objet(nom: &str, emplacement: Emplacement, bonus: Bonus) -> Objet {
         Objet {

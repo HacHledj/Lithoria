@@ -184,6 +184,8 @@ pub struct SimState {
     pub anim_en_cours: bool,
     pub cible_en_attente: Option<Position>,
     pub monstre_pos: Option<Position>,
+    /// Secondes écoulées depuis la mort du monstre de la carte.
+    pub absence_monstre: f32,
     pub pos_spawn: Position,
     pub monstre_visuel: (f32, f32),
     pub monstre_chemin_anim: Vec<Position>,
@@ -221,6 +223,8 @@ pub struct SimState {
 
 /// Vitesse des animations de déplacement (cases par seconde).
 pub const VITESSE_ANIMATION: f32 = 4.0;
+/// Délai (secondes) avant le retour d'un monstre vaincu.
+pub const DELAI_REAPPARITION_MONSTRE: f32 = 30.0;
 
 impl SimState {
     /// État de jeu neuf en exploration : héros et carte donnés, monstre sur la
@@ -244,6 +248,7 @@ impl SimState {
             anim_en_cours: false,
             cible_en_attente: None,
             monstre_pos,
+            absence_monstre: 0.0,
             pos_spawn,
             monstre_visuel: (0.0, 0.0),
             monstre_chemin_anim: Vec::new(),
@@ -620,9 +625,26 @@ impl SimState {
         if self.mode == Mode::Exploration {
             self.verifier_sortie();
         }
+        self.faire_reapparaitre_monstre(dt);
         // Synchronise le chat de combat en fin de tick (capture aussi les
         // messages posés pendant le tick : IA monstre, timer, animations).
         self.synchroniser_chat_combat();
+    }
+
+    /// Le monstre vaincu revient sur sa case après un délai, dès que le héros
+    /// n'est pas à côté de celle-ci.
+    fn faire_reapparaitre_monstre(&mut self, dt: f32) {
+        if self.monstre_pos.is_some() {
+            self.absence_monstre = 0.0;
+        } else if self.autorite_locale && self.mode == Mode::Exploration {
+            self.absence_monstre += dt;
+            let spawn = self.carte.position_spawn_monstre();
+            if self.absence_monstre >= DELAI_REAPPARITION_MONSTRE
+                && self.pos_joueur.distance_chebyshev(&spawn) > 1
+            {
+                self.monstre_pos = Some(spawn);
+            }
+        }
     }
 
     /// Synchronise le dernier message de combat vers l'historique du chat.
@@ -977,6 +999,7 @@ mod tests {
             cible_en_attente: None,
             monstre_pos: None,
             pos_spawn: Position::nouveau(0, 0),
+            absence_monstre: 0.0,
             monstre_visuel: (0.0, 0.0),
             monstre_chemin_anim: Vec::new(),
             fin_tour_demandee: false,
@@ -1056,7 +1079,9 @@ mod tests {
     #[test]
     fn sort_choisi_est_celui_qui_est_lance() {
         let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
-        sim.partie = Partie::avec_heros(&Heros::avec_classe("Dev"));
+        let mut heros = Heros::par_defaut();
+        heros.sorts.push("Blizzard".to_string());
+        sim.partie = Partie::avec_heros(&heros);
         sim.appliquer(Commande::ChoisirSort("Blizzard".to_string()))
             .unwrap();
         assert_eq!(sim.partie.sort.nom, "Blizzard");
@@ -1064,6 +1089,17 @@ mod tests {
             sim.appliquer(Commande::ChoisirSort("Inconnu".to_string()))
                 .is_err()
         );
+    }
+
+    #[test]
+    fn monstre_reapparait_apres_le_delai() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.mode = Mode::Exploration;
+        sim.monstre_pos = None;
+        sim.tick(DELAI_REAPPARITION_MONSTRE - 1.0);
+        assert_eq!(sim.monstre_pos, None);
+        sim.tick(2.0);
+        assert_eq!(sim.monstre_pos, Some(sim.carte.position_spawn_monstre()));
     }
 
     #[test]

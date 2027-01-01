@@ -562,7 +562,7 @@ fn main() {
         cartes_dispo[0].clone()
     };
     let monstre_pos = Some(carte.position_spawn_monstre());
-    let heros = Heros::charger(CHEMIN_SAUVEGARDE).unwrap_or_else(|_| Heros::avec_classe("Dev"));
+    let heros = Heros::charger(CHEMIN_SAUVEGARDE).unwrap_or_else(|_| Heros::nouveau_joueur());
     let objets = charger_objets();
     let partie = Partie::nouvelle();
     let mut modules = ModulesHud::nouveau();
@@ -705,6 +705,7 @@ fn main() {
             cible_en_attente: None,
             monstre_pos,
             pos_spawn: Position::nouveau(0, 0),
+            absence_monstre: 0.0,
             monstre_visuel: (0.0, 0.0),
             monstre_chemin_anim: Vec::new(),
             fin_tour_demandee: false,

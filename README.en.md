@@ -75,6 +75,12 @@ cargo run --bin mon-jeu-dragon
 cargo run --bin serveur          # multiplayer server (127.0.0.1:7878)
 ```
 
+Developer build ("Dev" class with every spell, separate `sauvegarde_dev.json` save):
+
+```bash
+cargo run --features dev
+```
+
 ## Check
 
 ```bash

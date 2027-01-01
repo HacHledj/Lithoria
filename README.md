@@ -40,6 +40,12 @@ cargo run --bin mon-jeu-dragon
 cargo run --bin serveur          # serveur multijoueur (127.0.0.1:7878)
 ```
 
+Version développeur (classe « Dev » avec tous les sorts, sauvegarde séparée `sauvegarde_dev.json`) :
+
+```bash
+cargo run --features dev
+```
+
 ## Vérifier
 
 ```bash

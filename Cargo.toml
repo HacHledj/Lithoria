@@ -1,6 +1,6 @@
 [package]
 name = "mon-jeu-dragon"
-version = "0.38.3"
+version = "0.39.0"
 edition = "2024"
 default-run = "mon-jeu-dragon"
 
@@ -18,6 +18,9 @@ client = [
 ]
 # Serveur autoritaire (cœur headless uniquement, sans wgpu/winit).
 server = []
+# Version du développeur : classe « Dev » avec tous les sorts. Ne pas
+# activer dans les versions distribuées aux joueurs.
+dev = []
 
 [dependencies]
 serde = { version = "1.0.230", features = ["derive"] }

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.39.0] - 2027-01-01
+
+### Added
+
+- Version développeur (`cargo run --features dev`) : classe « Dev » avec tous les sorts du jeu et sauvegardes séparées (`sauvegarde_dev.json`).
+- Un monstre vaincu réapparaît sur sa case après 30 secondes, dès que le héros n'est pas à côté.
+
+### Changed
+
+- Sans la feature `dev`, une nouvelle partie donne la classe « Héros » ; la classe « Dev » n'est plus accessible et une ancienne sauvegarde « Dev » redevient « Héros ».
+
 ## [0.38.3] - 2027-01-01
 
 ### Fixed

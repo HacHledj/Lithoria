@@ -22,7 +22,11 @@ use std::time::Duration;
 pub const ADRESSE_DEFAUT: &str = crate::reseau::ADRESSE_LOCALE;
 
 /// Fichier de sauvegarde dédié au serveur (séparé de la sauvegarde du client).
-pub const CHEMIN_SAUVEGARDE_SERVEUR: &str = "sauvegarde_serveur.json";
+pub const CHEMIN_SAUVEGARDE_SERVEUR: &str = if cfg!(feature = "dev") {
+    "sauvegarde_serveur_dev.json"
+} else {
+    "sauvegarde_serveur.json"
+};
 
 /// Verrouille un mutex en récupérant le verrou empoisonné plutôt que de paniquer.
 fn deverrouiller<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -53,7 +57,7 @@ fn sim_serveur_depuis(chemin: &str) -> Result<SimState, String> {
     // Seul un fichier absent donne un héros neuf : une sauvegarde illisible
     // ne doit jamais être écrasée à la victoire suivante.
     let heros = match Path::new(chemin).try_exists() {
-        Ok(false) => Heros::par_defaut(),
+        Ok(false) => Heros::nouveau_joueur(),
         _ => Heros::charger(chemin)
             .map_err(|e| format!("Sauvegarde « {} » illisible. {}", chemin, e))?,
     };

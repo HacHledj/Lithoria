@@ -1,6 +1,8 @@
 /target
 /sauvegarde.json
 /sauvegarde_serveur.json
+/sauvegarde_dev.json
+/sauvegarde_serveur_dev.json
 /preferences.json
 /ma_map.json
 /barre_sorts.json

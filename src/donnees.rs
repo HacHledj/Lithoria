@@ -245,8 +245,13 @@ pub fn charger_objets() -> Vec<Objet> {
 
 pub fn charger_classes() -> Vec<Classe> {
     let json = lire_ou_defaut("data/classes.json", include_str!("../data/classes.json"));
-    serde_json::from_str(&json).unwrap_or_default()
+    let mut classes: Vec<Classe> = serde_json::from_str(&json).unwrap_or_default();
+    classes.retain(|c| cfg!(feature = "dev") || c.nom != CLASSE_DEV);
+    classes
 }
+
+/// Classe réservée au développeur (feature Cargo `dev`).
+pub const CLASSE_DEV: &str = "Dev";
 
 /// Noms des sorts communs à toutes les classes (ex. Coup de Poing).
 pub fn sorts_communs() -> Vec<String> {
