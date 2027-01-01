@@ -24,7 +24,7 @@ RPG tactique tour par tour en Rust (**Lithoria**), avec moteur 3D maison (`wgpu`
 - [x] **0.36.5** : diagnostic et correction du déplacement IA du monstre limité à 2 PM en combat : l'IA consomme désormais ses PM de façon cohérente (recherche de la case atteignable la plus proche du héros) ; test de non-régression (monstre avec plus de 2 PM avance au-delà de 2 cases sur chemin libre).
 - [x] **0.36.9** : vrai tirage aléatoire des cases de placement au lancement du combat (8 bleues + 8 rouges dans un rayon de 10 PO, disjointes, stockées dans `Partie` et propagées via `EtatCombatReseau`).
 - [x] **0.40.0** : comptes avec mot de passe ; un `SimState` / héros chargé et sauvegardé par joueur côté serveur ; suppression du mode hors ligne.
-- [ ] **Voir les autres joueurs** présents sur la même carte.
+- [x] **0.41.0** : voir les autres joueurs présents sur la même carte.
 
 ## Contenu & monde (étapes 5–6)
 

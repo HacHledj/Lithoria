@@ -6,8 +6,8 @@
 //! toujours du serveur.
 
 use crate::reseau::{
-    ADRESSE_LOCALE, EtatSim, LONGUEUR_MAX_MOT_DE_PASSE, LONGUEUR_MAX_NOM, MessageClient,
-    MessageServeur, ecrire_message, lire_message,
+    ADRESSE_LOCALE, EtatSim, JoueurVisible, LONGUEUR_MAX_MOT_DE_PASSE, LONGUEUR_MAX_NOM,
+    MessageClient, MessageServeur, ecrire_message, lire_message,
 };
 use crate::sim::Commande;
 use std::io::BufReader;
@@ -29,6 +29,8 @@ pub struct ClientReseau {
     pub mon_id: Option<u32>,
     /// Dernier instantané autoritaire reçu du serveur.
     pub etat: Option<EtatSim>,
+    /// Autres joueurs visibles sur la carte.
+    pub autres: Vec<JoueurVisible>,
     /// Dernier refus reçu du serveur (effacé au message suivant).
     pub refus: Option<String>,
     /// Faux quand la connexion est fermée.
@@ -76,6 +78,7 @@ impl ClientReseau {
             deconnecte,
             mon_id: None,
             etat: None,
+            autres: Vec::new(),
             refus: None,
             connecte: true,
             chat_recus: Vec::new(),
@@ -103,6 +106,7 @@ impl ClientReseau {
                         return;
                     }
                 }
+                MessageServeur::Joueurs(autres) => self.autres = autres,
                 MessageServeur::Chat {
                     canal,
                     expediteur,
@@ -401,6 +405,16 @@ mod tests {
         let etat_bob = bob.etat.as_ref().unwrap();
         assert_eq!(etat_bob.pos_joueur, depart);
         assert_eq!(etat_bob.heros.nom, "Bob");
+
+        // Bob voit Alice à sa nouvelle position, et Alice voit Bob.
+        attendre(&mut bob, |c| {
+            c.autres.len() == 1 && c.autres[0].pseudo == "Alice" && c.autres[0].visuel == (2.0, 0.0)
+        });
+        attendre(&mut alice, |c| {
+            c.autres.len() == 1 && c.autres[0].pseudo == "Bob"
+        });
+        alice.quitter();
+        attendre(&mut bob, |c| c.autres.is_empty());
     }
 
     #[test]

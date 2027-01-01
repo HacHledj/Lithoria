@@ -50,6 +50,8 @@ pub enum MessageServeur {
     Refus { raison: String },
     /// Instantané complet et autoritaire de l'état du jeu.
     Etat(Box<EtatSim>),
+    /// Autres joueurs visibles sur la carte (envoyé quand la liste change).
+    Joueurs(Vec<JoueurVisible>),
     /// Message de chat diffusé à tous les clients.
     Chat {
         canal: String,
@@ -57,6 +59,15 @@ pub enum MessageServeur {
         texte: String,
         seq: u64,
     },
+}
+
+/// Un autre joueur présent sur la même carte.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JoueurVisible {
+    pub id: u32,
+    pub pseudo: String,
+    /// Position visuelle interpolée.
+    pub visuel: (f32, f32),
 }
 
 /// État public d'un combat, tel que le serveur le montre aux clients.

@@ -266,6 +266,41 @@ impl App {
         };
         let curseur_visible = (self.temps_ui * 2.0).floor() as i32 % 2 == 0;
         if let Some(m) = self.moteur.as_mut() {
+            // Pseudos des autres joueurs, dessinés en premier pour rester
+            // sous les fenêtres de l'interface.
+            if let Some(c) = self.client.as_ref() {
+                let fond = (self.sim.carte.hauteur as f32) - 1.0;
+                let vp = m.camera.view_proj();
+                for (i, joueur) in c.autres.iter().enumerate() {
+                    let monde = glam::Vec3::new(joueur.visuel.0, 1.9, fond - joueur.visuel.1);
+                    let ecran = vp.project_point3(monde);
+                    if !(0.0..=1.0).contains(&ecran.z) {
+                        continue;
+                    }
+                    // Plusieurs joueurs sur une même case : pseudos empilés.
+                    let rang = c.autres[..i]
+                        .iter()
+                        .filter(|a| a.visuel == joueur.visuel)
+                        .count();
+                    let x = (ecran.x + 1.0) / 2.0 * m.size.width as f32;
+                    let y = (1.0 - ecran.y) / 2.0 * m.size.height as f32 - rang as f32 * 18.0;
+                    let largeur = m.ui_text_largeur(&joueur.pseudo, 14.0);
+                    m.ui_rect(
+                        x - largeur / 2.0 - 4.0,
+                        y - 2.0,
+                        largeur + 8.0,
+                        18.0,
+                        [0.05, 0.05, 0.1, 0.75],
+                    );
+                    m.ui_text(
+                        x - largeur / 2.0,
+                        y,
+                        &joueur.pseudo,
+                        14.0,
+                        [1.0, 1.0, 1.0, 1.0],
+                    );
+                }
+            }
             if let Some(refus) = self.client.as_ref().and_then(|c| c.refus.as_ref()) {
                 m.ui_text(
                     20.0,
@@ -2590,11 +2625,17 @@ impl App {
                 .flatten()
                 .map(|(numero, cible)| (numero, cible.x as f32, ((h - 1) - cible.y) as f32));
             m.regarder(regard);
+            let autres: Vec<(u32, f32, f32)> = self
+                .client
+                .iter()
+                .flat_map(|c| &c.autres)
+                .map(|j| (j.id, j.visuel.0, (h - 1) as f32 - j.visuel.1))
+                .collect();
             m.rendre_frame(
                 &cases,
                 joueur_render,
                 monstre_render,
-                &[],
+                &autres,
                 [
                     (&surbrillance[..], couleur_surbrillance),
                     (&surbrillance2[..], couleur_surbrillance2),

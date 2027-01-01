@@ -8,8 +8,8 @@ use crate::cartes::{CARTE_DEPART, charger_map};
 use crate::comptes::Comptes;
 use crate::personnage::Heros;
 use crate::reseau::{
-    EtatSim, LONGUEUR_MAX_CHAT, MessageClient, MessageServeur, TAILLE_MAX_MESSAGE_CLIENT,
-    assainir_texte, ecrire_message, lire_message_borne,
+    EtatSim, JoueurVisible, LONGUEUR_MAX_CHAT, MessageClient, MessageServeur,
+    TAILLE_MAX_MESSAGE_CLIENT, assainir_texte, ecrire_message, lire_message_borne,
 };
 use crate::sim::{PersistanceHeros, SimState};
 use crate::{Grille, Mode, TypeCase};
@@ -124,6 +124,7 @@ struct Joueur {
     envoi: SyncSender<MessageServeur>,
     flux: TcpStream,
     dernier_etat: Option<EtatSim>,
+    derniers_autres: Vec<JoueurVisible>,
 }
 
 impl Joueur {
@@ -168,6 +169,40 @@ impl Monde {
             monstres.observer(joueur.id, &joueur.sim);
             monstres.synchroniser(&mut joueur.sim);
             joueur.envoyer_etat_si_change();
+        }
+        self.envoyer_joueurs_visibles();
+    }
+
+    /// Chaque joueur en exploration voit ceux qui explorent la même carte ;
+    /// un joueur en combat ne voit personne et n'est vu de personne.
+    fn envoyer_joueurs_visibles(&mut self) {
+        let presents: Vec<(String, JoueurVisible)> = self
+            .joueurs
+            .iter()
+            .filter(|j| j.sim.mode == Mode::Exploration)
+            .map(|j| {
+                let visible = JoueurVisible {
+                    id: j.id,
+                    pseudo: j.pseudo.clone(),
+                    visuel: j.sim.hero_visuel,
+                };
+                (j.sim.carte_chemin.clone(), visible)
+            })
+            .collect();
+        for joueur in &mut self.joueurs {
+            let autres: Vec<JoueurVisible> = presents
+                .iter()
+                .filter(|(carte, autre)| {
+                    joueur.sim.mode == Mode::Exploration
+                        && *carte == joueur.sim.carte_chemin
+                        && autre.id != joueur.id
+                })
+                .map(|(_, autre)| autre.clone())
+                .collect();
+            if autres != joueur.derniers_autres {
+                joueur.derniers_autres = autres.clone();
+                joueur.envoyer(MessageServeur::Joueurs(autres));
+            }
         }
     }
 
@@ -431,6 +466,7 @@ fn entrer(
         envoi: envoi.clone(),
         flux,
         dernier_etat: None,
+        derniers_autres: Vec::new(),
     };
     joueur.envoyer(MessageServeur::Bienvenue { id });
     joueur.envoyer_etat_si_change();

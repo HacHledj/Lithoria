@@ -214,16 +214,40 @@ pub struct Moteur3D {
     mesure_plancher_haut: f32,
     // Dessins différés (infobulles) pour qu'ils passent au-dessus de tout.
     pub ui_post_draws: Vec<PostDraw>,
-    // Animation du modèle Dev.
-    dev_yaw: f32,
-    dev_phase: f32,
-    dev_intensite: f32,
-    dev_derniere_pos: Option<(f32, f32)>,
-    dev_dernier_temps: Option<std::time::Instant>,
+    // Animation du héros et des autres joueurs (par identifiant).
+    anim_heros: Animation,
+    anim_autres: std::collections::HashMap<u32, Animation>,
+    dernier_temps: Option<std::time::Instant>,
     /// Dernier sort pris en compte : (numéro, x, z de la cible).
     dev_dernier_sort: Option<(u32, f32, f32)>,
     /// Vrai tant que le héros doit encore se tourner vers cette cible.
     dev_a_tourner: bool,
+}
+
+/// Orientation et balancier d'un personnage, déduits de ses déplacements.
+#[derive(Default)]
+struct Animation {
+    yaw: f32,
+    phase: f32,
+    intensite: f32,
+    derniere_pos: Option<(f32, f32)>,
+}
+
+impl Animation {
+    fn avancer(&mut self, pos: (f32, f32), dt: f32) {
+        if let Some((px, pz)) = self.derniere_pos {
+            let (dx, dz) = (pos.0 - px, pos.1 - pz);
+            let dist = (dx * dx + dz * dz).sqrt();
+            if dist > 0.001 {
+                self.yaw = dx.atan2(dz);
+                self.phase += dist * 6.0;
+                self.intensite = (self.intensite + dt * 8.0).min(1.0);
+            } else {
+                self.intensite = (self.intensite - dt * 6.0).max(0.0);
+            }
+        }
+        self.derniere_pos = Some(pos);
+    }
 }
 
 /// Angle du héros placé en `depuis` pour faire face à `vers` (coordonnées x, z).
@@ -661,11 +685,9 @@ impl Moteur3D {
             mesure_max: (f32::NEG_INFINITY, f32::NEG_INFINITY),
             mesure_plancher_haut: f32::NEG_INFINITY,
             ui_post_draws: Vec::new(),
-            dev_yaw: 0.0,
-            dev_phase: 0.0,
-            dev_intensite: 0.0,
-            dev_derniere_pos: None,
-            dev_dernier_temps: None,
+            anim_heros: Animation::default(),
+            anim_autres: Default::default(),
+            dernier_temps: None,
             dev_dernier_sort: None,
             dev_a_tourner: false,
         }
@@ -1270,7 +1292,7 @@ impl Moteur3D {
         cases: &[(i32, i32, TypeCase)],
         joueur: (f32, f32),
         monstre: Option<(f32, f32)>,
-        extra: &[(f32, f32, [f32; 3])],
+        autres: &[(u32, f32, f32)],
         surbrillances: [Surbrillance<'_>; 3],
         sorties: &[(i32, i32)],
     ) {
@@ -1389,42 +1411,28 @@ impl Moteur3D {
         // Animation du modèle Dev : yaw depuis le déplacement, bob/balancier.
         let now = std::time::Instant::now();
         let dt = self
-            .dev_dernier_temps
+            .dernier_temps
             .map(|t| (now - t).as_secs_f32())
             .unwrap_or(0.0)
             .min(0.1);
-        self.dev_dernier_temps = Some(now);
+        self.dernier_temps = Some(now);
         let (jx, jz) = (joueur.0, joueur.1);
-        let mut intensite = self.dev_intensite;
-        if let Some((px, pz)) = self.dev_derniere_pos {
-            let dx = jx - px;
-            let dz = jz - pz;
-            let dist = (dx * dx + dz * dz).sqrt();
-            if dist > 0.001 {
-                self.dev_yaw = dx.atan2(dz);
-                self.dev_phase += dist * 6.0;
-                intensite = (intensite + dt * 8.0).min(1.0);
-            } else {
-                intensite = (intensite - dt * 6.0).max(0.0);
-            }
-        }
-        self.dev_intensite = intensite;
-        self.dev_derniere_pos = Some((jx, jz));
+        self.anim_heros.avancer((jx, jz), dt);
         // Après le déplacement : un sort interrompt la marche et recale le héros.
         if std::mem::take(&mut self.dev_a_tourner)
             && let Some((_, cx, cz)) = self.dev_dernier_sort
             && let Some(angle) = angle_vers((jx, jz), (cx, cz))
         {
-            self.dev_yaw = angle;
+            self.anim_heros.yaw = angle;
         }
         self.dessiner_modele_dev_anime(
             &mut encoder,
             &texture_view,
             vp,
             Vec3::new(joueur.0, 0.5, joueur.1),
-            self.dev_yaw,
-            self.dev_phase,
-            intensite,
+            self.anim_heros.yaw,
+            self.anim_heros.phase,
+            self.anim_heros.intensite,
         );
         if let Some((mx, mz)) = monstre {
             self.dessiner_cube(
@@ -1436,14 +1444,21 @@ impl Moteur3D {
                 [0.8, 0.2, 0.8],
             );
         }
-        for (ex, ez, color) in extra {
-            self.dessiner_cube(
+        // Les joueurs partis de la carte sont oubliés.
+        self.anim_autres
+            .retain(|id, _| autres.iter().any(|(i, _, _)| i == id));
+        for &(id, x, z) in autres {
+            let anim = self.anim_autres.entry(id).or_default();
+            anim.avancer((x, z), dt);
+            let (yaw, phase, intensite) = (anim.yaw, anim.phase, anim.intensite);
+            self.dessiner_modele_dev_anime(
                 &mut encoder,
                 &texture_view,
                 vp,
-                Vec3::new(*ex, 0.5, *ez),
-                Vec3::new(0.6, 1.0, 0.6),
-                *color,
+                Vec3::new(x, 0.5, z),
+                yaw,
+                phase,
+                intensite,
             );
         }
 

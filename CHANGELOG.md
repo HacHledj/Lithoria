@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.41.0] - 2027-01-01
+
+### Added
+
+- Les autres joueurs présents sur la même carte sont visibles, avec leur pseudo, et leurs déplacements sont animés. Un joueur en combat n'est ni vu ni voyant.
+
 ## [0.40.0] - 2027-01-01
 
 ### Added
