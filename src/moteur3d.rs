@@ -218,6 +218,16 @@ pub struct Moteur3D {
     dev_intensite: f32,
     dev_derniere_pos: Option<(f32, f32)>,
     dev_dernier_temps: Option<std::time::Instant>,
+    /// Dernier sort pris en compte : (numéro, x, z de la cible).
+    dev_dernier_sort: Option<(u32, f32, f32)>,
+    /// Vrai tant que le héros doit encore se tourner vers cette cible.
+    dev_a_tourner: bool,
+}
+
+/// Angle du héros placé en `depuis` pour faire face à `vers` (coordonnées x, z).
+fn angle_vers(depuis: (f32, f32), vers: (f32, f32)) -> Option<f32> {
+    let (dx, dz) = (vers.0 - depuis.0, vers.1 - depuis.1);
+    (dx.hypot(dz) > 0.001).then(|| dx.atan2(dz))
 }
 
 impl Moteur3D {
@@ -646,6 +656,16 @@ impl Moteur3D {
             dev_intensite: 0.0,
             dev_derniere_pos: None,
             dev_dernier_temps: None,
+            dev_dernier_sort: None,
+            dev_a_tourner: false,
+        }
+    }
+
+    /// Tourne le héros vers la cible d'un nouveau sort à la prochaine image.
+    pub fn regarder(&mut self, sort: Option<(u32, f32, f32)>) {
+        if sort != self.dev_dernier_sort {
+            self.dev_dernier_sort = sort;
+            self.dev_a_tourner = sort.is_some();
         }
     }
 
@@ -1568,6 +1588,13 @@ impl Moteur3D {
         }
         self.dev_intensite = intensite;
         self.dev_derniere_pos = Some((jx, jz));
+        // Après le déplacement : un sort interrompt la marche et recale le héros.
+        if std::mem::take(&mut self.dev_a_tourner)
+            && let Some((_, cx, cz)) = self.dev_dernier_sort
+            && let Some(angle) = angle_vers((jx, jz), (cx, cz))
+        {
+            self.dev_yaw = angle;
+        }
         self.dessiner_modele_dev_anime(
             &mut encoder,
             &texture_view,

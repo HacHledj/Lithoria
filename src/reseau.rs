@@ -88,6 +88,8 @@ pub struct EtatCombatReseau {
     pub po_bonus: u32,
     /// Nom du sort actuellement sélectionné côté serveur.
     pub sort_courant: String,
+    /// Dernier sort lancé (numéro, case visée), pour orienter le héros.
+    pub dernier_sort: Option<(u32, Position)>,
 }
 
 /// Instantané autoritaire du `SimState` du serveur.
@@ -146,6 +148,7 @@ impl EtatSim {
                 monstre_a_joue: p.monstre_a_joue,
                 po_bonus: p.po_bonus,
                 sort_courant: p.sort.nom.clone(),
+                dernier_sort: p.dernier_sort,
             })
         } else {
             None
@@ -213,6 +216,7 @@ impl EtatSim {
             partie.message_seq = combat.message_seq;
             partie.monstre_a_joue = combat.monstre_a_joue;
             partie.po_bonus = combat.po_bonus;
+            partie.dernier_sort = combat.dernier_sort;
             if let Some(sort) = partie
                 .sorts
                 .iter()
@@ -414,6 +418,7 @@ mod tests {
         serveur.partie.pv_heros = 7;
         serveur.partie.pv_monstre = 9;
         serveur.partie.po_bonus = 1;
+        serveur.partie.dernier_sort = Some((2, Position::nouveau(4, 5)));
         serveur.partie.set_message("combat".to_string());
         serveur.partie.etat.camp_actif = Camp::Monstre;
         serveur.partie.etat.num_tour = 2;
@@ -438,6 +443,10 @@ mod tests {
         assert_eq!(local.partie.pv_heros, 7);
         assert_eq!(local.partie.pv_monstre, 9);
         assert_eq!(local.partie.po_bonus, 1);
+        assert_eq!(
+            local.partie.dernier_sort,
+            Some((2, Position::nouveau(4, 5)))
+        );
         assert_eq!(local.partie.message, "combat");
         assert_eq!(local.partie.etat.camp_actif, Camp::Monstre);
         assert_eq!(local.partie.etat.num_tour, 2);

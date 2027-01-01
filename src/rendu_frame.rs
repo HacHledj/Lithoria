@@ -2638,6 +2638,11 @@ impl App {
                 .iter()
                 .map(|s| (s.x, (h - 1) - s.y))
                 .collect();
+            let regard = (self.sim.mode == Mode::Combat)
+                .then_some(self.sim.partie.dernier_sort)
+                .flatten()
+                .map(|(numero, cible)| (numero, cible.x as f32, ((h - 1) - cible.y) as f32));
+            m.regarder(regard);
             m.rendre_frame(
                 &cases,
                 joueur_render,

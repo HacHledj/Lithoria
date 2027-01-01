@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.13] - 2027-01-01
+
+### Fixed
+
+- `moteur3d.rs` : le héros se tourne vers la case visée lorsqu'il lance un sort.
+- `partie.rs`, `reseau.rs` : la case visée est enregistrée dans le combat et transmise aux clients connectés.
+
 ## [0.36.12] - 2027-01-01
 
 ### Fixed

@@ -55,6 +55,9 @@ pub struct Partie {
     pub niveau_lanceur: u32,
     /// Bonus de portée des sorts (+PO), issu de la classe.
     pub po_bonus: u32,
+    /// Dernier sort lancé pendant ce combat (numéro, case visée), pour
+    /// orienter le héros.
+    pub dernier_sort: Option<(u32, Position)>,
     /// Chemin courant du héros (affiché et parcouru pas à pas).
     pub chemin: Vec<Position>,
     /// Cases touchées par le dernier sort lancé.
@@ -145,6 +148,7 @@ impl Partie {
             carac_lanceur: stats.caracteristiques.get(sort.caracteristique),
             niveau_lanceur: heros.niveau,
             po_bonus: stats.po,
+            dernier_sort: None,
             chemin: Vec::new(),
             zone_sort: Vec::new(),
             message: MESSAGE_JEU.to_string(),
@@ -540,6 +544,8 @@ impl Partie {
         }
 
         self.etat.consommer_pa(self.sort.cout_pa);
+        let numero = self.dernier_sort.map_or(1, |(n, _)| n + 1);
+        self.dernier_sort = Some((numero, *vise));
         self.zone_sort = cases_dans_zone(vise, &self.sort.forme, self.sort.taille_zone, carte);
 
         if self.pv_monstre <= 0 {
@@ -834,6 +840,20 @@ mod tests {
         p.lancer_sort(&carte, &Position::nouveau(9, 9));
         assert_eq!(p.message, "Clic hors de la carte !");
         assert_eq!(p.etat.pa_restants, pa_avant);
+    }
+
+    #[test]
+    fn sort_lance_memorise_la_cible() {
+        let carte = carte_6x6();
+        let mut p = Partie::nouvelle();
+        p.placement_termine = true;
+        p.po_bonus = 0;
+        let cible = Position::nouveau(2, 2);
+        p.lancer_sort(&carte, &cible);
+        assert_eq!(p.dernier_sort, Some((1, cible)));
+        // Un sort refusé ne fait pas tourner le héros.
+        p.lancer_sort(&carte, &Position::nouveau(5, 5));
+        assert_eq!(p.dernier_sort, Some((1, cible)));
     }
 
     #[test]
