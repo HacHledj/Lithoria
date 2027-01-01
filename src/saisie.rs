@@ -223,18 +223,7 @@ impl App {
                                 if self.sort_selectionne && self.sim.partie.sort.nom == nom {
                                     self.sort_selectionne = false;
                                 } else {
-                                    if let Some(sort) =
-                                        self.sim.partie.sorts.iter().find(|x| x.nom == nom)
-                                    {
-                                        self.sim.partie.sort = sort.clone();
-                                        self.sim.partie.carac_lanceur = self
-                                            .sim
-                                            .heros
-                                            .stats()
-                                            .caracteristiques
-                                            .get(self.sim.partie.sort.caracteristique);
-                                    }
-                                    self.sort_selectionne = true;
+                                    self.choisir_sort(&nom);
                                 }
                                 self.mettre_a_jour_titre();
                             }
@@ -1780,36 +1769,26 @@ impl App {
                         && my <= valider_y + 32.0
                     {
                         // Applique les modifications.
-                        let old_spent = [
-                            self.sim.heros.points_repartis.force as i32,
-                            self.sim.heros.points_repartis.agilite as i32,
-                            self.sim.heros.points_repartis.intelligence as i32,
-                            self.sim.heros.points_repartis.chance as i32,
-                            self.sim.heros.points_repartis.vitalite as i32,
-                            self.sim.heros.points_repartis.sagesse as i32,
-                        ];
-                        let total_dispo =
-                            self.sim.heros.points_carac as i32 + old_spent.iter().sum::<i32>();
-                        let total_modif: i32 = self.modif_carac.iter().sum();
-                        self.sim.heros.points_carac = (total_dispo - total_modif).max(0) as u32;
-                        let pr = &mut self.sim.heros.points_repartis;
-                        pr.vitalite = self.modif_carac[0].max(0) as u32;
-                        pr.force = self.modif_carac[1].max(0) as u32;
-                        pr.intelligence = self.modif_carac[2].max(0) as u32;
-                        pr.chance = self.modif_carac[3].max(0) as u32;
-                        pr.agilite = self.modif_carac[4].max(0) as u32;
-                        pr.sagesse = self.modif_carac[5].max(0) as u32;
-                        let _ = self.sim.heros.sauvegarder(CHEMIN_SAUVEGARDE);
-                        self.message_panneau = "Caractéristiques mises à jour.".to_string();
-                        let pr2 = &self.sim.heros.points_repartis;
-                        self.modif_carac = [
-                            pr2.vitalite as i32,
-                            pr2.force as i32,
-                            pr2.intelligence as i32,
-                            pr2.chance as i32,
-                            pr2.agilite as i32,
-                            pr2.sagesse as i32,
-                        ];
+                        let [vitalite, force, intelligence, chance, agilite, sagesse] =
+                            self.modif_carac.map(|v| v.max(0) as u32);
+                        let points = Caracteristiques {
+                            force,
+                            agilite,
+                            intelligence,
+                            chance,
+                            vitalite,
+                            sagesse,
+                        };
+                        let resultat = match self.client.as_mut() {
+                            Some(c) => c
+                                .envoyer_commande(Commande::RepartirPoints(points))
+                                .map_err(|e| e.to_string()),
+                            None => self.sim.repartir_points(points),
+                        };
+                        self.message_panneau = match resultat {
+                            Ok(()) => "Caractéristiques mises à jour.".to_string(),
+                            Err(e) => e,
+                        };
                         self.champ_carac = None;
                         self.texte_champ.clear();
                         self.champ_nouveau = false;
@@ -1841,12 +1820,13 @@ impl App {
                             && my <= sy + slot_size
                             && self.sim.heros.equipement.lire(empl).is_some()
                         {
-                            self.message_panneau = match self.sim.heros.retirer(empl) {
-                                Ok(m) => {
-                                    let _ = self.sim.heros.sauvegarder(CHEMIN_SAUVEGARDE);
-                                    m
-                                }
-                                Err(err) => err,
+                            self.message_panneau = match self.client.as_mut() {
+                                Some(c) => c
+                                    .envoyer_commande(Commande::Retirer(empl))
+                                    .err()
+                                    .map(|e| e.to_string())
+                                    .unwrap_or_default(),
+                                None => self.sim.retirer(empl).unwrap_or_else(|e| e),
                             };
                             self.mettre_a_jour_titre();
                             return true;
@@ -1864,12 +1844,13 @@ impl App {
                         let cx = grid_x + col as f32 * (cell + gap);
                         let cy = grid_y + row as f32 * (cell + gap);
                         if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
-                            self.message_panneau = match self.sim.heros.equiper(i) {
-                                Ok(m) => {
-                                    let _ = self.sim.heros.sauvegarder(CHEMIN_SAUVEGARDE);
-                                    m
-                                }
-                                Err(e) => e,
+                            self.message_panneau = match self.client.as_mut() {
+                                Some(c) => c
+                                    .envoyer_commande(Commande::Equiper(i))
+                                    .err()
+                                    .map(|e| e.to_string())
+                                    .unwrap_or_default(),
+                                None => self.sim.equiper(i).unwrap_or_else(|e| e),
                             };
                             self.mettre_a_jour_titre();
                             return true;
@@ -2054,18 +2035,7 @@ impl App {
                                     self.mettre_a_jour_titre();
                                     return true;
                                 }
-                                if let Some(sort) =
-                                    self.sim.partie.sorts.iter().find(|x| x.nom == s)
-                                {
-                                    self.sim.partie.sort = sort.clone();
-                                    self.sim.partie.carac_lanceur = self
-                                        .sim
-                                        .heros
-                                        .stats()
-                                        .caracteristiques
-                                        .get(self.sim.partie.sort.caracteristique);
-                                }
-                                self.sort_selectionne = true;
+                                self.choisir_sort(&s);
                                 self.mettre_a_jour_titre();
                                 return true;
                             }
@@ -2104,18 +2074,7 @@ impl App {
                                     self.mettre_a_jour_titre();
                                     return true;
                                 }
-                                if let Some(sort) =
-                                    self.sim.partie.sorts.iter().find(|x| x.nom == s)
-                                {
-                                    self.sim.partie.sort = sort.clone();
-                                    self.sim.partie.carac_lanceur = self
-                                        .sim
-                                        .heros
-                                        .stats()
-                                        .caracteristiques
-                                        .get(self.sim.partie.sort.caracteristique);
-                                }
-                                self.sort_selectionne = true;
+                                self.choisir_sort(&s);
                                 self.mettre_a_jour_titre();
                                 return true;
                             }
@@ -2125,6 +2084,19 @@ impl App {
             } // matches button
         }
         false
+    }
+
+    /// Sélectionne un sort, ici et sur le serveur quand on est connecté.
+    fn choisir_sort(&mut self, nom: &str) {
+        if self.sim.choisir_sort(nom).is_err() {
+            return;
+        }
+        if let Some(c) = self.client.as_mut()
+            && let Err(e) = c.envoyer_commande(Commande::ChoisirSort(nom.to_string()))
+        {
+            self.sim.message_jeu = e.to_string();
+        }
+        self.sort_selectionne = true;
     }
 
     fn traiter_clic_jeu(&mut self, button: winit::event::MouseButton, mx: f32, my: f32) -> bool {

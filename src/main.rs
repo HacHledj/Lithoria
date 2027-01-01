@@ -11,7 +11,7 @@ use mon_jeu_dragon::modules::{
 };
 use mon_jeu_dragon::moteur3d::Moteur3D;
 use mon_jeu_dragon::partie::Partie;
-use mon_jeu_dragon::personnage::{CHEMIN_SAUVEGARDE, Heros};
+use mon_jeu_dragon::personnage::{CHEMIN_SAUVEGARDE, Caracteristiques, Heros};
 use mon_jeu_dragon::sort::cases_dans_zone;
 use mon_jeu_dragon::{
     CANAUX_CHAT, CanalChat, Commande, MessageChat, Mode, PersistanceFichier, SimState,
@@ -110,6 +110,8 @@ struct App {
     // Combat.
     // Vrai si un sort est sélectionné (mode lancement de sort).
     sort_selectionne: bool,
+    /// Héros solo, conservé pendant la connexion à un serveur.
+    heros_local: Option<Heros>,
     // Héros et objets.
     // Modules du HUD (micro menu et panneaux fiche / sorts / inventaire).
     modules: ModulesHud,
@@ -371,6 +373,16 @@ impl App {
             if m.taille.1 < min.1 {
                 m.taille.1 = min.1;
             }
+        }
+        // Le héros local est mis de côté pendant la connexion : celui du serveur
+        // le remplace et ne doit jamais finir dans la sauvegarde locale.
+        if self.client.is_some() {
+            if self.heros_local.is_none() {
+                self.heros_local = Some(self.sim.heros.clone());
+            }
+        } else if let Some(heros) = self.heros_local.take() {
+            self.sim.heros = heros;
+            self.sim.mode = Mode::Exploration;
         }
         // En mode connecté, le serveur fait autorité : l'IA du monstre et les
         // timers de placement ne doivent pas être rejoués localement.
@@ -743,6 +755,7 @@ fn main() {
         chat_track_y: 0.0,
         chat_track_h: 0.0,
         sort_selectionne: false,
+        heros_local: None,
         etat_ecran: EtatEntree::default(),
         client: None,
         deconnexion_serveur: None,

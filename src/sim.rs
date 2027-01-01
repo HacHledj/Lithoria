@@ -4,11 +4,11 @@
 //! afin de pouvoir la réutiliser côté serveur/MMO. Aucune dépendance
 //! wgpu/winit ici.
 
-use crate::donnees::{Objet, monstre_par_defaut};
+use crate::donnees::{Emplacement, Objet, monstre_par_defaut};
 use crate::ia::calculer_tour_ia;
 use crate::partie::{DELAI_TOUR_MONSTRE, MESSAGE_JEU, Partie};
 use crate::pathfinding::pathfinding_a_star;
-use crate::personnage::{CHEMIN_SAUVEGARDE, Heros, POINTS_PAR_NIVEAU};
+use crate::personnage::{CHEMIN_SAUVEGARDE, Caracteristiques, Heros, POINTS_PAR_NIVEAU};
 use crate::{Contexte, Grille, Position};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -161,6 +161,10 @@ pub enum Commande {
     Deplacer(Position),
     LancerSort(Position),
     FinDeTour,
+    ChoisirSort(String),
+    Equiper(usize),
+    Retirer(Emplacement),
+    RepartirPoints(Caracteristiques),
 }
 
 // ============================================================
@@ -275,10 +279,75 @@ impl SimState {
             Commande::Deplacer(pos) => self.appliquer_deplacement(pos),
             Commande::LancerSort(pos) => self.appliquer_lancer_sort(pos),
             Commande::FinDeTour => self.appliquer_fin_de_tour(),
+            Commande::ChoisirSort(nom) => self.choisir_sort(&nom),
+            Commande::Equiper(index) => self.equiper(index).map(drop),
+            Commande::Retirer(emplacement) => self.retirer(emplacement).map(drop),
+            Commande::RepartirPoints(points) => self.repartir_points(points),
         };
         // Synchronise le chat même en cas de refus (set_message a pu être appelé).
         self.synchroniser_chat_combat();
         resultat
+    }
+
+    /// Sélectionne le sort que `LancerSort` utilisera.
+    pub fn choisir_sort(&mut self, nom: &str) -> Result<(), String> {
+        if self.mode != Mode::Combat {
+            return Err("Aucun combat en cours.".to_string());
+        }
+        let Some(sort) = self.partie.sorts.iter().find(|s| s.nom == nom).cloned() else {
+            return Err("Sort inconnu.".to_string());
+        };
+        self.partie.carac_lanceur = self
+            .heros
+            .stats()
+            .caracteristiques
+            .get(sort.caracteristique);
+        self.partie.sort = sort;
+        Ok(())
+    }
+
+    pub fn equiper(&mut self, index: usize) -> Result<String, String> {
+        let message = self.heros.equiper(index)?;
+        self.sauvegarder_heros();
+        Ok(message)
+    }
+
+    pub fn retirer(&mut self, emplacement: Emplacement) -> Result<String, String> {
+        let message = self.heros.retirer(emplacement)?;
+        self.sauvegarder_heros();
+        Ok(message)
+    }
+
+    /// Remplace la répartition des points de caractéristiques, dans la limite
+    /// des points acquis.
+    pub fn repartir_points(&mut self, points: Caracteristiques) -> Result<(), String> {
+        let total = |c: &Caracteristiques| {
+            [
+                c.force,
+                c.agilite,
+                c.intelligence,
+                c.chance,
+                c.vitalite,
+                c.sagesse,
+            ]
+            .iter()
+            .map(|&v| u64::from(v))
+            .sum::<u64>()
+        };
+        let disponibles = total(&self.heros.points_repartis) + u64::from(self.heros.points_carac);
+        let Some(restants) = disponibles.checked_sub(total(&points)) else {
+            return Err("Pas assez de points de caractéristiques.".to_string());
+        };
+        self.heros.points_carac = restants as u32;
+        self.heros.points_repartis = points;
+        self.sauvegarder_heros();
+        Ok(())
+    }
+
+    fn sauvegarder_heros(&self) {
+        if let Err(e) = self.persistance.sauvegarder(&self.heros) {
+            eprintln!("Sauvegarde du héros impossible : {}", e);
+        }
     }
 
     fn appliquer_deplacement(&mut self, pos: Position) -> Result<(), String> {
@@ -384,23 +453,7 @@ impl SimState {
             self.partie.set_message(refus.to_string());
             return Err(refus.to_string());
         }
-        if !self.carte.est_dans(&pos) {
-            let refus = "Clic hors de la carte !";
-            self.partie.set_message(refus.to_string());
-            return Err(refus.to_string());
-        }
-        if !self.partie.etat.peut_lancer(&self.partie.sort) {
-            let refus = "Pas assez de PA pour ce sort !";
-            self.partie.set_message(refus.to_string());
-            return Err(refus.to_string());
-        }
-        let dist = self.partie.pos_heros.distance_manhattan(&pos) as u32;
-        if dist < self.partie.sort.portee_min || dist > self.partie.portee_max_effective() {
-            let refus = format!(
-                "Hors portée ({} cases, max {})",
-                dist,
-                self.partie.portee_max_effective()
-            );
+        if let Some(refus) = self.partie.refus_de_lancer(&self.carte, &pos) {
             self.partie.set_message(refus.clone());
             return Err(refus);
         }
@@ -843,7 +896,12 @@ impl SimState {
 
     /// Gère le retour automatique après la fin d'un combat (butin, XP, sauvegarde).
     pub fn mettre_a_jour_fin_combat(&mut self) {
-        if self.mode == Mode::Combat && self.partie.combat_termine && self.combat_retourne {
+        // Un client connecté ne distribue ni XP ni butin : le serveur le fait.
+        if self.autorite_locale
+            && self.mode == Mode::Combat
+            && self.partie.combat_termine
+            && self.combat_retourne
+        {
             if self.partie.pv_monstre <= 0 {
                 self.pos_joueur = self.partie.pos_heros;
                 self.monstre_pos = None;
@@ -851,9 +909,7 @@ impl SimState {
                 let monstre = monstre_par_defaut();
                 let butin = self.heros.recevoir_butin(&monstre.butin, &self.objets);
                 let niveaux = self.heros.gagner_experience(monstre.experience);
-                if let Err(e) = self.persistance.sauvegarder(&self.heros) {
-                    eprintln!("Sauvegarde du héros impossible : {}", e);
-                }
+                self.sauvegarder_heros();
                 let tb = if butin.is_empty() {
                     String::new()
                 } else {
@@ -947,6 +1003,67 @@ mod tests {
             placement_timer_actif: true,
             persistance: Box::new(persistance),
         }
+    }
+
+    #[test]
+    fn client_connecte_ne_distribue_ni_xp_ni_sauvegarde() {
+        let persistance = PersistanceMemoire::nouvelle();
+        let mut sim = sim_pour_test(persistance.clone());
+        sim.autorite_locale = false;
+        sim.partie.combat_termine = true;
+        sim.partie.pv_monstre = 0;
+
+        sim.mettre_a_jour_fin_combat();
+        assert_eq!(persistance.nombre_sauvegardes(), 0);
+        assert_eq!(sim.heros.experience, 0);
+    }
+
+    #[test]
+    fn repartir_points_refuse_plus_que_les_points_acquis() {
+        let persistance = PersistanceMemoire::nouvelle();
+        let mut sim = sim_pour_test(persistance.clone());
+        sim.heros.points_carac = 5;
+        let trop = Caracteristiques {
+            force: 6,
+            ..Default::default()
+        };
+        assert!(sim.repartir_points(trop).is_err());
+
+        let ok = Caracteristiques {
+            force: 2,
+            ..Default::default()
+        };
+        assert!(sim.repartir_points(ok).is_ok());
+        assert_eq!(sim.heros.points_carac, 3);
+        assert_eq!(persistance.nombre_sauvegardes(), 1);
+    }
+
+    #[test]
+    fn sort_refuse_derriere_un_mur_meme_a_portee() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.partie.placement_termine = true;
+        sim.partie.pos_heros = Position::nouveau(0, 0);
+        sim.partie.pos_monstre = Position::nouveau(2, 0);
+        for y in 0..8 {
+            sim.carte.set_case(&Position::nouveau(1, y), TypeCase::Mur);
+        }
+
+        let resultat = sim.appliquer(Commande::LancerSort(Position::nouveau(2, 0)));
+        assert!(resultat.is_err());
+        assert_eq!(sim.partie.pv_monstre, sim.partie.pv_monstre_max);
+    }
+
+    #[test]
+    fn sort_choisi_est_celui_qui_est_lance() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.partie = Partie::avec_heros(&Heros::avec_classe("Dev"));
+        sim.appliquer(Commande::ChoisirSort("Blizzard".to_string()))
+            .unwrap();
+        assert_eq!(sim.partie.sort.nom, "Blizzard");
+        assert!(
+            sim.appliquer(Commande::ChoisirSort("Inconnu".to_string()))
+                .is_err()
+        );
     }
 
     #[test]

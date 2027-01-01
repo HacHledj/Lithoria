@@ -451,6 +451,29 @@ impl Partie {
         }
     }
 
+    /// Raison du refus du sort courant sur `vise` (PA, portée, ligne de vue),
+    /// ou `None` s'il est autorisé.
+    pub fn refus_de_lancer(&self, carte: &Grille, vise: &Position) -> Option<String> {
+        if !carte.est_dans(vise) {
+            return Some("Clic hors de la carte !".to_string());
+        }
+        if !self.etat.peut_lancer(&self.sort) {
+            return Some("Pas assez de PA pour ce sort !".to_string());
+        }
+        let dist = self.pos_heros.distance_manhattan(vise) as u32;
+        if dist < self.sort.portee_min || dist > self.portee_max_effective() {
+            return Some(format!(
+                "Hors portée ({} cases, max {})",
+                dist,
+                self.portee_max_effective()
+            ));
+        }
+        if !self.cases_de_sort(carte).contains(vise) {
+            return Some("Case inaccessible à ce sort.".to_string());
+        }
+        None
+    }
+
     /// Lance le sort du héros sur `vise`. Applique toutes les règles :
     /// carte, PA, portée, zone, dégâts, mort du monstre.
     pub fn lancer_sort(&mut self, carte: &Grille, vise: &Position) {
@@ -464,24 +487,8 @@ impl Partie {
             self.zone_sort.clear();
             return;
         }
-        if !carte.est_dans(vise) {
-            self.set_message("Clic hors de la carte !".to_string());
-            return;
-        }
-
-        if !self.etat.peut_lancer(&self.sort) {
-            self.set_message("Pas assez de PA pour ce sort !".to_string());
-            self.zone_sort.clear();
-            return;
-        }
-
-        let dist = self.pos_heros.distance_manhattan(vise) as u32;
-        if dist < self.sort.portee_min || dist > self.portee_max_effective() {
-            self.set_message(format!(
-                "Hors portée ({} cases, max {})",
-                dist,
-                self.portee_max_effective()
-            ));
+        if let Some(refus) = self.refus_de_lancer(carte, vise) {
+            self.set_message(refus);
             self.zone_sort.clear();
             return;
         }

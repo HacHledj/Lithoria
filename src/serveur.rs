@@ -74,6 +74,7 @@ fn construire_sim(heros: Heros, persistance: Box<dyn PersistanceHeros>) -> SimSt
         .unwrap_or_else(|_| Grille::nouvelle(8, 8, TypeCase::Herbe));
     let mut sim = SimState::nouveau(heros, carte, persistance);
     sim.carte_chemin = "data/map_depart.json".to_string();
+    sim.objets = crate::donnees::charger_objets();
     sim
 }
 
@@ -594,6 +595,14 @@ mod tests {
             .join(format!("lithoria_{}_{}.json", nom, std::process::id()))
             .to_string_lossy()
             .to_string()
+    }
+
+    #[test]
+    fn serveur_a_le_catalogue_d_objets_pour_le_butin() {
+        let sim =
+            sim_serveur_avec_persistance(Box::new(crate::sim::PersistanceMemoire::nouvelle()));
+        let butin = crate::donnees::monstre_par_defaut().butin;
+        assert!(butin.iter().all(|n| sim.objets.iter().any(|o| &o.nom == n)));
     }
 
     #[test]

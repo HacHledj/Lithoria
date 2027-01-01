@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.38.2] - 2027-01-01
+
+### Fixed
+
+- Connecté à un serveur, le jeu ne peut plus écraser la sauvegarde locale avec le héros du serveur (fin de combat, inventaire, caractéristiques). Le héros local revient à la déconnexion.
+- Multijoueur : le sort choisi, l'équipement et les points de caractéristiques sont envoyés au serveur.
+- Serveur : les monstres vaincus donnent de nouveau leur butin.
+- Un sort ne peut plus être lancé derrière un obstacle qui bloque la ligne de vue.
+
 ## [0.38.1] - 2027-01-01
 
 ### Removed
