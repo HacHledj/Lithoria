@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.3] - 2027-01-01
+
+### Fixed
+
+- `sim.rs` : déduplication du message de combat dans l'historique du chat (pas d'empilement en doublon du même message d'action du monstre à chaque frame/broadcast) ; ajout de `chat_dernier_tour_combat` et `chat_dernier_texte_combat`.
+- `sim.rs` : l'IA du monstre et le compte à rebours de placement ne s'exécutent que si `autorite_locale` est vrai (désactivés côté client réseau).
+- `reseau.rs` : `EtatCombatReseau` transporte désormais `message_seq` et `monstre_a_joue` ; `EtatSim::appliquer_sur` utilise la séquence serveur et l'état `monstre_a_joue` au lieu de préserver les valeurs locales.
+- `main.rs` : `sim.autorite_locale` est recalculé selon `client.is_none()` à chaque frame.
+
+### Added
+
+- Test de non-régression : `sim::tests::tour_monstre_ne_produit_pas_de_spam_chat` (un tour de monstre ne produit pas de répétitions identiques en chaîne dans le chat).
+
+### Notes
+
+- Classe/profil : le serveur construit son `Heros` via `Heros::par_defaut()` (`serveur::sim_serveur_avec_persistance`) ; le client adopte le profil reçu dans `EtatSim.heros`. Comportement conservé côté serveur (aucune sélection explicite transmise par le client).
+
 ## [0.36.2] - 2027-01-01
 
 ### Removed

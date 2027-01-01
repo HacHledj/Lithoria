@@ -196,12 +196,19 @@ pub struct SimState {
     // Historique du chat.
     pub chat_messages: Vec<MessageChat>,
     pub chat_dernier_seq: u64,
+    /// Dernier tour de combat dont le message a été poussé dans le chat (dédup.).
+    pub chat_dernier_tour_combat: u32,
+    /// Dernier texte de combat poussé dans le chat (dédup.).
+    pub chat_dernier_texte_combat: String,
     pub chat_seq_counter: u64,
     pub chat_canaux_actifs: [bool; 4],
     pub chat_texte_saisi: String,
     pub chat_saisie_active: bool,
     pub chat_notif: [u32; 4],
     pub mode: Mode,
+    /// Vrai si cette simulation fait autorité (solo / serveur). Faux pour un
+    /// client réseau : l'IA du monstre et les timers sont pilotés par le serveur.
+    pub autorite_locale: bool,
     pub monstre_attente: f32,
     pub combat_retourne: bool,
     pub message_jeu: String,
@@ -250,12 +257,15 @@ impl SimState {
             objets: Vec::new(),
             chat_messages: Vec::new(),
             chat_dernier_seq: 0,
+            chat_dernier_tour_combat: 0,
+            chat_dernier_texte_combat: String::new(),
             chat_seq_counter: 0,
             chat_canaux_actifs: [true; 4],
             chat_texte_saisi: String::new(),
             chat_saisie_active: false,
             chat_notif: [0; 4],
             mode: Mode::Exploration,
+            autorite_locale: true,
             monstre_attente: 0.0,
             combat_retourne: false,
             message_jeu: "Explore la carte. Approche le monstre pour combattre !".to_string(),
@@ -481,27 +491,37 @@ impl SimState {
         // Synchronise le dernier message de combat vers l'historique du chat.
         if self.partie.message_seq != self.chat_dernier_seq {
             if !self.partie.message.is_empty() && self.partie.message != MESSAGE_JEU {
-                self.chat_seq_counter += 1;
-                self.chat_messages.push(MessageChat {
-                    canal: CanalChat::Combat,
-                    expediteur: String::new(),
-                    texte: self.partie.message.clone(),
-                    seq: self.chat_seq_counter,
-                });
-                let ci = 2; // index Combat
-                if !self.chat_canaux_actifs[ci] {
-                    self.chat_notif[ci] += 1;
-                }
-                if self.chat_messages.len() > 200 {
-                    let excess = self.chat_messages.len() - 200;
-                    self.chat_messages.drain(0..excess);
+                // Déduplication : on n'empile pas deux fois le même message
+                // d'action du monstre pour un même tour (évite le spam à
+                // chaque frame / broadcast réseau).
+                let deja_pousse = self.chat_dernier_tour_combat == self.partie.etat.num_tour
+                    && self.chat_dernier_texte_combat == self.partie.message;
+                if !deja_pousse {
+                    self.chat_seq_counter += 1;
+                    self.chat_messages.push(MessageChat {
+                        canal: CanalChat::Combat,
+                        expediteur: String::new(),
+                        texte: self.partie.message.clone(),
+                        seq: self.chat_seq_counter,
+                    });
+                    let ci = 2; // index Combat
+                    if !self.chat_canaux_actifs[ci] {
+                        self.chat_notif[ci] += 1;
+                    }
+                    if self.chat_messages.len() > 200 {
+                        let excess = self.chat_messages.len() - 200;
+                        self.chat_messages.drain(0..excess);
+                    }
+                    self.chat_dernier_tour_combat = self.partie.etat.num_tour;
+                    self.chat_dernier_texte_combat = self.partie.message.clone();
                 }
             }
             self.chat_dernier_seq = self.partie.message_seq;
         }
 
-        // Compte à rebours de la phase de placement.
-        if self.mode == Mode::Combat
+        // Compte à rebours de la phase de placement (autorité locale uniquement).
+        if self.autorite_locale
+            && self.mode == Mode::Combat
             && !self.partie.combat_termine
             && !self.partie.placement_termine
             && self.placement_timer_actif
@@ -524,7 +544,8 @@ impl SimState {
             self.partie.etat_joueur = self.partie.etat.clone();
         }
 
-        if self.mode == Mode::Combat
+        if self.autorite_locale
+            && self.mode == Mode::Combat
             && !self.partie.combat_termine
             && self.partie.placement_termine
             && !self.partie.etat.est_tour_joueur()
@@ -913,12 +934,15 @@ mod tests {
             objets: Vec::new(),
             chat_messages: Vec::new(),
             chat_dernier_seq: 0,
+            chat_dernier_tour_combat: 0,
+            chat_dernier_texte_combat: String::new(),
             chat_seq_counter: 0,
             chat_canaux_actifs: [true; 4],
             chat_texte_saisi: String::new(),
             chat_saisie_active: false,
             chat_notif: [0; 4],
             mode: Mode::Combat,
+            autorite_locale: true,
             monstre_attente: 0.0,
             combat_retourne: true,
             message_jeu: String::new(),
@@ -1249,5 +1273,31 @@ mod tests {
         sim.tick(0.016);
         assert!(!sim.fin_tour_demandee);
         assert_eq!(sim.partie.etat.camp_actif, crate::combat::Camp::Monstre);
+    }
+
+    #[test]
+    fn tour_monstre_ne_produit_pas_de_spam_chat() {
+        use crate::combat::Camp;
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.mode = Mode::Combat;
+        sim.partie.placement_termine = true;
+        sim.partie.pos_heros = Position::nouveau(1, 0);
+        sim.partie.pos_monstre = Position::nouveau(0, 0);
+        sim.partie.pv_heros = 100;
+        sim.partie.pv_heros_max = 100;
+        sim.partie.etat.camp_actif = Camp::Monstre;
+        sim.partie.monstre_a_joue = false;
+        sim.partie
+            .set_message("Le monstre te frappe au corps à corps ! -8 PV".to_string());
+        // Simule plusieurs frames consécutives (comme des broadcasts).
+        for _ in 0..10 {
+            sim.tick(0.016);
+        }
+        let nb = sim
+            .chat_messages
+            .iter()
+            .filter(|m| m.texte.contains("frappe au corps"))
+            .count();
+        assert!(nb <= 1, "spam chat détecté : {} messages", nb);
     }
 }

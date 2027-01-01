@@ -369,6 +369,9 @@ impl App {
                 m.taille.1 = min.1;
             }
         }
+        // En mode connecté, le serveur fait autorité : l'IA du monstre et les
+        // timers de placement ne doivent pas être rejoués localement.
+        self.sim.autorite_locale = self.client.is_none();
         // Avance la simulation headless (chat combat, placement, tour monstre).
         self.sim.tick(dt);
         // Si le sort sélectionné n'est plus lançable (grisé), on le désélectionne.
@@ -695,12 +698,15 @@ fn main() {
             objets,
             chat_messages: Vec::new(),
             chat_dernier_seq: 0,
+            chat_dernier_tour_combat: 0,
+            chat_dernier_texte_combat: String::new(),
             chat_seq_counter: 0,
             chat_canaux_actifs: [true; 4],
             chat_texte_saisi: String::new(),
             chat_saisie_active: false,
             chat_notif: [0; 4],
             mode: Mode::Exploration,
+            autorite_locale: true,
             monstre_attente: 0.0,
             combat_retourne: false,
             message_jeu: "Explore la carte. Approche le monstre pour combattre !".to_string(),

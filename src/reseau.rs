@@ -78,6 +78,10 @@ pub struct EtatCombatReseau {
     pub placement_termine: bool,
     pub combat_termine: bool,
     pub message: String,
+    /// Compteur de messages de combat (pour la synchro du chat côté client).
+    pub message_seq: u64,
+    /// Vrai quand le monstre a déjà joué son tour (évite la réexécution locale).
+    pub monstre_a_joue: bool,
     /// Bonus de portée (+PO) courant du héros.
     pub po_bonus: u32,
     /// Nom du sort actuellement sélectionné côté serveur.
@@ -134,6 +138,8 @@ impl EtatSim {
                 placement_termine: p.placement_termine,
                 combat_termine: p.combat_termine,
                 message: p.message.clone(),
+                message_seq: p.message_seq,
+                monstre_a_joue: p.monstre_a_joue,
                 po_bonus: p.po_bonus,
                 sort_courant: p.sort.nom.clone(),
             })
@@ -172,7 +178,6 @@ impl EtatSim {
             // Reconstruit la `Partie` à partir du héros synchronisé pour
             // conserver sorts, sort courant et métadonnées, puis projette
             // l'état de combat autoritaire reçu du serveur.
-            let message_seq = sim.partie.message_seq;
             let mut partie = Partie::avec_heros(&sim.heros);
             partie.etat.camp_actif = combat.camp_actif;
             partie.etat.num_tour = combat.tour;
@@ -199,7 +204,8 @@ impl EtatSim {
             partie.placement_termine = combat.placement_termine;
             partie.combat_termine = combat.combat_termine;
             partie.message = combat.message.clone();
-            partie.message_seq = message_seq;
+            partie.message_seq = combat.message_seq;
+            partie.monstre_a_joue = combat.monstre_a_joue;
             partie.po_bonus = combat.po_bonus;
             if let Some(sort) = partie
                 .sorts
