@@ -9,7 +9,6 @@
 //! `main.rs` se contente de lui transmettre les clics et d'afficher l'état.
 
 use crate::combat::{Camp, EtatCombat};
-use crate::ia::calculer_tour_ia;
 use crate::pathfinding::{cases_atteignables_avec_obstacles, pathfinding_a_star_avec_obstacles};
 use crate::personnage::Heros;
 use crate::sort::{Sort, calculer_degats, cases_dans_zone};
@@ -162,62 +161,6 @@ impl Partie {
     /// Portée maximale effective du sort courant : portée du sort + bonus PO.
     pub fn portee_max_effective(&self) -> u32 {
         self.sort.portee_max + self.po_bonus
-    }
-
-    /// État de combat du joueur à afficher/lire : l'état actif pendant son tour,
-    /// sinon la sauvegarde `etat_joueur`. À utiliser pour que le module Vie se
-    /// mette à jour après toute modification (déplacement, sort, dégât, débuff).
-    pub fn etat_joueur_actif(&self) -> &EtatCombat {
-        if self.etat.est_tour_joueur() {
-            &self.etat
-        } else {
-            &self.etat_joueur
-        }
-    }
-
-    /// Accès mutable à l'état de combat du joueur actif (pour les débuffs).
-    /// Pendant le tour du joueur, modifie `etat` ; sinon modifie `etat_joueur`.
-    pub fn etat_joueur_mut(&mut self) -> &mut EtatCombat {
-        if self.etat.est_tour_joueur() {
-            &mut self.etat
-        } else {
-            &mut self.etat_joueur
-        }
-    }
-
-    /// Applique un débuff qui retire des PM au joueur (saturé à 0).
-    pub fn debuff_pm_joueur(&mut self, montant: u32) {
-        let e = self.etat_joueur_mut();
-        e.pm_restants = e.pm_restants.saturating_sub(montant);
-    }
-
-    /// Applique un débuff qui retire des PA au joueur (saturé à 0).
-    pub fn debuff_pa_joueur(&mut self, montant: u32) {
-        let e = self.etat_joueur_mut();
-        e.pa_restants = e.pa_restants.saturating_sub(montant);
-    }
-
-    /// Applique un débuff qui retire de la PO au joueur (saturé à 0).
-    pub fn debuff_po_joueur(&mut self, montant: u32) {
-        self.po_bonus = self.po_bonus.saturating_sub(montant);
-    }
-
-    /// Applique un débuff qui retire des PV au joueur (saturé à 0).
-    pub fn debuff_pv_joueur(&mut self, montant: i32) {
-        self.pv_heros = (self.pv_heros - montant).max(0);
-        if self.pv_heros == 0 {
-            self.combat_termine = true;
-            self.set_message("TU AS ÉTÉ VAINCU...".to_string());
-        }
-    }
-
-    /// Texte de portée affiché dans le bandeau, ex. « 1 à 5 PO ».
-    pub fn texte_portee(&self) -> String {
-        format!(
-            "{} à {} PO",
-            self.sort.portee_min,
-            self.portee_max_effective()
-        )
     }
 
     /// Vrai si le sort donne est selectionnable/lancable maintenant
@@ -594,42 +537,6 @@ impl Partie {
         }
     }
 
-    /// Attaque au corps à corps (coup de poing) du héros sur le monstre adjacent.
-    pub fn attaquer_corps_a_corps(&mut self, degats: u32) {
-        if !self.placement_termine {
-            self.set_message("Phase de placement : cliquez sur Prêt.".to_string());
-            return;
-        }
-        if !self.etat.est_tour_joueur() {
-            self.set_message("Attends ton tour !".to_string());
-            return;
-        }
-        if self.pv_monstre <= 0 {
-            self.set_message("Le monstre est déjà vaincu.".to_string());
-            return;
-        }
-        let distance = self.pos_heros.distance_manhattan(&self.pos_monstre);
-        if distance != 1 {
-            self.set_message("Pas adjacent au monstre.".to_string());
-            return;
-        }
-        if self.etat.pa_restants < 1 {
-            self.set_message("Pas assez de PA.".to_string());
-            return;
-        }
-        self.etat.consommer_pa(1);
-        self.pv_monstre -= degats as i32;
-        self.set_message(format!(
-            "Coup de poing ! {} dégâts ({} PA restants)",
-            degats, self.etat.pa_restants
-        ));
-        if self.pv_monstre <= 0 {
-            self.pv_monstre = 0;
-            self.set_message("MONSTRE VAINCU !".to_string());
-            self.combat_termine = true;
-        }
-    }
-
     /// Le joueur passe la main : le camp du monstre devient actif.
     /// Refusé pendant la phase de placement (le bouton « Prêt » doit d'abord
     /// terminer la phase de placement).
@@ -648,27 +555,6 @@ impl Partie {
         self.monstre_a_joue = false;
     }
 
-    /// Le monstre joue une fois : il se rapproche et frappe si adjacent.
-    pub fn jouer_tour_monstre(&mut self, carte: &Grille) {
-        let tour = calculer_tour_ia(
-            carte,
-            &self.pos_monstre,
-            &self.pos_heros,
-            self.pm_monstre,
-            self.degats_monstre,
-        );
-        self.pos_monstre = tour.nouvelle_position;
-        self.pv_heros -= tour.degats_infliges as i32;
-        self.set_message(tour.message);
-        self.monstre_a_joue = true;
-
-        if self.pv_heros <= 0 {
-            self.pv_heros = 0;
-            self.set_message("TU AS ÉTÉ VAINCU...".to_string());
-            self.combat_termine = true;
-        }
-    }
-
     /// Clôt le tour du monstre et rend la main au joueur.
     pub fn fin_tour_monstre(&mut self) {
         self.etat_monstre = self.etat.clone();
@@ -679,12 +565,6 @@ impl Partie {
         self.etat.num_tour += 1;
         self.set_message(format!("Tour {} — à toi de jouer !", self.etat.num_tour));
         self.monstre_a_joue = false;
-    }
-
-    /// Remet le combat à zéro.
-    pub fn recommencer(&mut self) {
-        *self = Partie::nouvelle();
-        self.set_message("Nouveau combat !".to_string());
     }
 
     /// Après la mort du héros : sort du combat et remet l'état du combat à
@@ -893,16 +773,6 @@ mod tests {
     }
 
     #[test]
-    fn texte_portee_avec_et_sans_bonus() {
-        let mut p = Partie::nouvelle();
-        p.placement_termine = true;
-        p.po_bonus = 0;
-        assert_eq!(p.texte_portee(), "1 à 4 PO");
-        p.po_bonus = 2;
-        assert_eq!(p.texte_portee(), "1 à 6 PO");
-    }
-
-    #[test]
     fn sort_sur_le_monstre_inflige_des_degats() {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
@@ -943,32 +813,6 @@ mod tests {
     }
 
     #[test]
-    fn tour_monstre_adjacent_blesse_le_heros() {
-        let carte = carte_6x6();
-        let mut p = Partie::nouvelle();
-        p.placement_termine = true;
-        p.pos_monstre = Position::nouveau(1, 0);
-        p.terminer_tour_joueur();
-        p.jouer_tour_monstre(&carte);
-        assert_eq!(p.pv_heros, p.pv_heros_max - 8);
-        assert!(p.monstre_a_joue);
-    }
-
-    #[test]
-    fn mort_du_heros_termine_le_combat() {
-        let carte = carte_6x6();
-        let mut p = Partie::nouvelle();
-        p.placement_termine = true;
-        p.pos_monstre = Position::nouveau(1, 0);
-        p.pv_heros = 5;
-        p.terminer_tour_joueur();
-        p.jouer_tour_monstre(&carte);
-        assert_eq!(p.pv_heros, 0);
-        assert!(p.combat_termine);
-        assert_eq!(p.message, "TU AS ÉTÉ VAINCU...");
-    }
-
-    #[test]
     fn deplacement_refuse_pendant_le_tour_du_monstre() {
         let carte = carte_6x6();
         let mut p = Partie::nouvelle();
@@ -1005,21 +849,6 @@ mod tests {
         assert!(p.etat.est_tour_joueur());
         assert_eq!(p.etat.num_tour, 2);
         assert!(!p.monstre_a_joue);
-    }
-
-    #[test]
-    fn recommencer_remet_tout_a_zero() {
-        let mut p = Partie::nouvelle();
-        p.placement_termine = true;
-        p.pv_heros = 3;
-        p.pv_monstre = 2;
-        p.combat_termine = true;
-        p.recommencer();
-        assert_eq!(p.pv_heros, p.pv_heros_max);
-        assert_eq!(p.pv_monstre, p.pv_monstre_max);
-        assert!(!p.combat_termine);
-        assert_eq!(p.etat.num_tour, 1);
-        assert_eq!(p.message, "Nouveau combat !");
     }
 
     #[test]

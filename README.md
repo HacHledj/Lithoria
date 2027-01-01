@@ -20,7 +20,6 @@ Les règles, les données et le réseau ne dépendent pas du rendu.
 - Combat tactique sur grille.
 - Système de sorts et de classes.
 - Multijoueur (serveur dédié).
-- Éditeur de cartes intégré.
 - Contenu 100 % original.
 
 ## Prérequis
@@ -39,8 +38,6 @@ cargo run --bin mon-jeu-dragon
 
 ```bash
 cargo run --bin serveur          # serveur multijoueur (127.0.0.1:7878)
-cargo run --bin demo3d          # démo du moteur 3D
-cargo run --bin moteur3d_test   # test du moteur 3D
 ```
 
 ## Vérifier
@@ -52,7 +49,7 @@ cargo test
 
 ## Structure
 
-- `mon-jeu-dragon/src/` : code Rust (moteur 3D, jeu, éditeur, réseau)
+- `mon-jeu-dragon/src/` : code Rust (moteur 3D, jeu, réseau)
 - `mon-jeu-dragon/data/` : classes, sorts, monstres, cartes, objets (JSON)
 - `mon-jeu-dragon/assets/fonts/` : police DejaVu Sans embarquée (open source)
 
@@ -77,7 +74,6 @@ Ce qui fonctionne :
 - Combat tactique sur grille.
 - Système de sorts et de classes.
 - Multijoueur (serveur dédié, basique).
-- Éditeur de cartes.
 
 En cours :
 - Moteur 3D (wgpu) et rendu.
@@ -89,7 +85,6 @@ Les retours et tests sont les bienvenus.
 ## Contrôles
 
 - Souris : déplacement, sélection, lancement des sorts (clic).
-- Éditeur : touche E.
 - Raccourcis : configurables dans l'onglet Options (menus, sorts, fin de tour).
 - Les touches ne lancent pas les sorts : elles sélectionnent un sort, le clic le lance.
 

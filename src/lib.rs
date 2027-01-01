@@ -7,10 +7,10 @@
 //! - `Grille` : la carte, avec la méthode `cout_deplacement` qui applique
 //!   STRICTEMENT les règles du GDD (diagonale = 2 PM en combat, = 1 en RP).
 
+pub mod cartes;
 pub mod client;
 pub mod combat;
 pub mod donnees;
-pub mod editeur;
 pub mod formes;
 pub mod ia;
 #[cfg(feature = "client")]

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.38.1] - 2027-01-01
+
+### Removed
+
+- `bin/demo3d.rs`, `bin/moteur3d_test.rs` : prototypes du début du projet.
+- `editeur.rs` : restes de l'ancien éditeur ; le chargement des cartes passe dans `cartes.rs`.
+- `partie.rs` : ancienne copie du tour du monstre, coup de poing et débuffs jamais appelés.
+- Autres fonctions inutilisées dans `moteur3d.rs`, `modules.rs`, `formes.rs`, `pathfinding.rs`, `personnage.rs`, `donnees.rs` et `client.rs`.
+- `README.md`, `README.en.md` : mentions de l'éditeur et des prototypes.
+
 ## [0.38.0] - 2027-01-01
 
 ### Added

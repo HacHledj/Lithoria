@@ -1,6 +1,6 @@
 [package]
 name = "mon-jeu-dragon"
-version = "0.38.0"
+version = "0.38.1"
 edition = "2024"
 default-run = "mon-jeu-dragon"
 
@@ -39,13 +39,3 @@ required-features = ["client"]
 name = "serveur"
 path = "src/bin/serveur.rs"
 required-features = ["server"]
-
-[[bin]]
-name = "demo3d"
-path = "src/bin/demo3d.rs"
-required-features = ["client"]
-
-[[bin]]
-name = "moteur3d_test"
-path = "src/bin/moteur3d_test.rs"
-required-features = ["client"]

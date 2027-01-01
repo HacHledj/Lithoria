@@ -504,26 +504,9 @@ impl ModuleHud {
         self.deplace = false;
     }
 
-    /// Alias : coin inférieur droit.
-    pub fn placer_en_bas_a_droite(&mut self, largeur_fenetre: f32, hauteur_fenetre: f32) {
-        self.placer_en_bas_droite(largeur_fenetre, hauteur_fenetre);
-    }
-
-    /// Alias : coin inférieur droit.
-    pub fn placer_en_bas_droit(&mut self, largeur_fenetre: f32, hauteur_fenetre: f32) {
-        self.placer_en_bas_droite(largeur_fenetre, hauteur_fenetre);
-    }
-
     /// Place le module dans le coin inférieur gauche de la fenêtre.
     pub fn placer_en_bas_gauche(&mut self, _largeur_fenetre: f32, hauteur_fenetre: f32) {
         self.position = (0.0, hauteur_fenetre - self.taille.1);
-        self.positionnee = true;
-        self.deplace = false;
-    }
-
-    /// Place le module dans le coin supérieur gauche de la fenêtre.
-    pub fn placer_en_haut_gauche(&mut self, _largeur_fenetre: f32, _hauteur_fenetre: f32) {
-        self.position = (0.0, 0.0);
         self.positionnee = true;
         self.deplace = false;
     }
@@ -541,11 +524,6 @@ impl ModuleHud {
         self.position = (0.0, y);
         self.positionnee = true;
         self.deplace = false;
-    }
-
-    /// Alias : coin inférieur gauche.
-    pub fn placer_en_bas_a_gauche(&mut self, largeur_fenetre: f32, hauteur_fenetre: f32) {
-        self.placer_en_bas_gauche(largeur_fenetre, hauteur_fenetre);
     }
 
     /// Place le module juste à droite d'un autre module, en alignant les bas.
@@ -784,12 +762,6 @@ impl Bouton {
             taille,
             [1.0, 1.0, 1.0, 1.0],
         );
-    }
-
-    /// Dessine le bouton d'options avec trois points alignés verticalement,
-    /// à la même taille que les autres modules (police 14).
-    pub fn dessiner_options_vertical(&self, moteur: &mut Moteur3D) {
-        self.dessiner_options_vertical_survol(moteur, false);
     }
 
     /// Variante avec surbrillance au survol du bouton d'options vertical.

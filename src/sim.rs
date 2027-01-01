@@ -453,7 +453,7 @@ impl SimState {
         let Some((dest, spawn)) = self.carte.transition_sortie(&self.pos_joueur) else {
             return false;
         };
-        match crate::editeur::charger_map(&dest) {
+        match crate::cartes::charger_map(&dest) {
             Ok(nc) => {
                 let monstre_pos = Some(nc.position_spawn_monstre());
                 self.carte = nc;
@@ -1223,7 +1223,7 @@ mod tests {
                 break;
             }
         }
-        let attendue = crate::editeur::charger_map("data/map_2.json").unwrap();
+        let attendue = crate::cartes::charger_map("data/map_2.json").unwrap();
         assert_eq!(sim.carte, attendue);
         assert_eq!(sim.carte_chemin, "data/map_2.json");
         assert_eq!(sim.pos_joueur, Position::nouveau(2, 3));

@@ -5,7 +5,7 @@
 //! `SimState::appliquer` et diffuse l'instantané de l'état (`EtatSim`) à tous
 //! les clients connectés. Les refus sont renvoyés au seul demandeur.
 
-use crate::editeur::charger_map;
+use crate::cartes::charger_map;
 use crate::personnage::Heros;
 use crate::reseau::{EtatSim, MessageClient, MessageServeur, ecrire_message, lire_message};
 use crate::sim::{PersistanceFichier, PersistanceHeros, SimState};

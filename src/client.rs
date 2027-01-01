@@ -314,12 +314,6 @@ impl EtatEntree {
         self.deconnecte = false;
     }
 
-    pub fn selectionner(&mut self, index: usize) {
-        if index < self.serveurs.len() {
-            self.selection = index;
-        }
-    }
-
     pub fn adresse_selectionnee(&self) -> Option<String> {
         self.serveurs.get(self.selection).map(|s| s.1.clone())
     }

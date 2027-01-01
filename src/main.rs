@@ -2,9 +2,9 @@
 //! Règles de combat dans `partie.rs`, données dans `donnees.rs`.
 
 use glam::Vec3;
+use mon_jeu_dragon::cartes::{charger_map, lister_cartes};
 use mon_jeu_dragon::client::{ClientReseau, Ecran, EtatEntree};
 use mon_jeu_dragon::donnees::{Emplacement, charger_objets};
-use mon_jeu_dragon::editeur::{charger_map, lister_cartes};
 use mon_jeu_dragon::formes;
 use mon_jeu_dragon::modules::{
     ActionMenu, Module, ModuleHud, ModulesHud, PreferencesHud, TAILLE_BADGES_MAX, TAILLE_BADGES_MIN,

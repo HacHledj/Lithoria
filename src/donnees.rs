@@ -248,13 +248,6 @@ pub fn charger_classes() -> Vec<Classe> {
     serde_json::from_str(&json).unwrap_or_default()
 }
 
-pub fn sort_par_defaut() -> Sort {
-    charger_sorts()
-        .into_iter()
-        .next()
-        .unwrap_or_else(Sort::boule_de_feu)
-}
-
 /// Noms des sorts communs à toutes les classes (ex. Coup de Poing).
 pub fn sorts_communs() -> Vec<String> {
     vec!["Coup de Poing".to_string()]
@@ -367,7 +360,7 @@ mod tests {
         assert!(!classes.is_empty());
         assert!(classes.iter().all(|c| c.pa > 0 && c.pm > 0));
         // Carte de départ
-        let carte = crate::editeur::charger_map("data/map_depart.json").expect("map_depart.json");
+        let carte = crate::cartes::charger_map("data/map_depart.json").expect("map_depart.json");
         assert!(carte.largeur > 0 && carte.hauteur > 0);
     }
 }

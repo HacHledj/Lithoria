@@ -205,37 +205,8 @@ pub fn pathfinding_a_star_avec_obstacles(
     None
 }
 
-/// ÉTAPE 5 — Combien de cases du chemin le héros peut-il atteindre avec un
-/// budget de PM donné ? Retourne le nombre de cases en INCLUANT le départ
-/// (chemin[0]). Applique STRICTEMENT les règles du GDD (diagonale = 2 PM en
-/// combat, = 1 en exploration) via `cout_deplacement`.
-pub fn cases_parcourables(
-    chemin: &[Position],
-    grille: &Grille,
-    contexte: &Contexte,
-    pm_initial: u32,
-) -> usize {
-    if chemin.is_empty() {
-        return 0;
-    }
-    let mut pm_restant = pm_initial;
-    let mut nb = 1; // on est déjà sur chemin[0]
-    for w in chemin.windows(2) {
-        match grille.cout_deplacement(&w[0], &w[1], contexte) {
-            Some(c) if c <= pm_restant => {
-                pm_restant -= c;
-                nb += 1;
-            }
-            _ => break, // PM insuffisant ou pas adjacent
-        }
-    }
-    nb
-}
-
-/// ÉTAPE 6 — Calcule TOUTES les cases atteignables depuis `depart` avec un
-/// budget de `pm_max` PM. C'est l'algorithme de Dijkstra appliqué à la grille.
-/// Retourne la liste des positions atteignables (incluant le départ).
-pub fn cases_atteignables(
+#[cfg(test)]
+fn cases_atteignables(
     grille: &Grille,
     depart: &Position,
     pm_max: u32,
@@ -426,35 +397,6 @@ mod tests {
             &Contexte::Combat,
         );
         assert_eq!(chemin, Some(vec![Position::nouveau(2, 2)]));
-    }
-
-    // --- Tests de la brique 5 : budget de PM ---
-
-    #[test]
-    fn budget_pm_tronque_le_chemin_en_combat() {
-        let g = grille_5x5_herbe();
-        let chemin = vec![
-            Position::nouveau(0, 0),
-            Position::nouveau(1, 0),
-            Position::nouveau(2, 0),
-            Position::nouveau(3, 0),
-        ]; // 3 pas orthogonaux = 3 PM au total
-        // Avec 2 PM : départ + 2 pas = 3 cases atteignables.
-        assert_eq!(cases_parcourables(&chemin, &g, &Contexte::Combat, 2), 3);
-        // Avec 0 PM : on ne bouge pas.
-        assert_eq!(cases_parcourables(&chemin, &g, &Contexte::Combat, 0), 1);
-        // Avec 10 PM : tout le chemin (4 cases).
-        assert_eq!(cases_parcourables(&chemin, &g, &Contexte::Combat, 10), 4);
-    }
-
-    #[test]
-    fn budget_pm_respecte_la_diagonale_a_2_pm() {
-        let g = grille_5x5_herbe();
-        let chemin = vec![Position::nouveau(0, 0), Position::nouveau(1, 1)]; // 1 diagonale = 2 PM
-        // 1 PM ne suffit pas pour la diagonale -> on reste au départ.
-        assert_eq!(cases_parcourables(&chemin, &g, &Contexte::Combat, 1), 1);
-        // 2 PM suffisent -> on atteint la case diagonale.
-        assert_eq!(cases_parcourables(&chemin, &g, &Contexte::Combat, 2), 2);
     }
 
     // --- Tests de la brique 6 : zone de déplacement (Dijkstra) ---

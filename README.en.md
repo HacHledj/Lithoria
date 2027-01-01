@@ -20,7 +20,6 @@ The rules, the data and the network do not depend on the rendering.
 - Tactical combat on a grid.
 - Spell and class system.
 - Multiplayer (dedicated server).
-- Built-in map editor.
 - 100% original content.
 
 ## Project ambition
@@ -44,7 +43,6 @@ What works:
 - Tactical combat on a grid.
 - Spell and class system.
 - Multiplayer (dedicated server, basic).
-- Map editor.
 
 In progress:
 - 3D engine (wgpu) and rendering.
@@ -56,7 +54,6 @@ Feedback and tests are welcome.
 ## Controls
 
 - Mouse: movement, selection, spell casting (click).
-- Editor: E key.
 - Shortcuts: configurable in the Options tab (menus, spells, end of turn).
 - Keys do not cast spells: they select a spell, the click casts it.
 
@@ -76,8 +73,6 @@ cargo run --bin mon-jeu-dragon
 
 ```bash
 cargo run --bin serveur          # multiplayer server (127.0.0.1:7878)
-cargo run --bin demo3d          # 3D engine demo
-cargo run --bin moteur3d_test   # 3D engine test
 ```
 
 ## Check
@@ -89,7 +84,7 @@ cargo test
 
 ## Structure
 
-- `mon-jeu-dragon/src/` : Rust code (3D engine, game, editor, network)
+- `mon-jeu-dragon/src/` : Rust code (3D engine, game, network)
 - `mon-jeu-dragon/data/` : classes, spells, monsters, maps, items (JSON)
 - `mon-jeu-dragon/assets/fonts/` : embedded DejaVu Sans font (open source)
 

@@ -381,16 +381,6 @@ impl Heros {
         gagnes
     }
 
-    /// Dépense un point dans une caractéristique. Faux s'il n'y a plus de point.
-    pub fn depenser_point(&mut self, c: Caracteristique) -> bool {
-        if self.points_carac == 0 {
-            return false;
-        }
-        self.points_carac -= 1;
-        self.points_repartis.ajouter(c, 1);
-        true
-    }
-
     /// Équipe l'objet n° `index` du sac. S'il y avait déjà un objet au même
     /// emplacement, l'ancien retourne au sac. Retourne un message pour le joueur.
     pub fn equiper(&mut self, index: usize) -> Result<String, String> {
@@ -478,11 +468,6 @@ impl Heros {
         }
         Ok(heros)
     }
-
-    /// Charge la fiche, ou crée un héros de départ si le fichier manque ou est illisible.
-    pub fn charger_ou_creer(chemin: &str) -> Heros {
-        Heros::charger(chemin).unwrap_or_else(|_| Heros::par_defaut())
-    }
 }
 
 // ============================================================
@@ -548,20 +533,9 @@ mod tests {
     }
 
     #[test]
-    fn depenser_un_point() {
-        let mut h = Heros::par_defaut();
-        assert!(!h.depenser_point(Caracteristique::Force));
-        h.points_carac = 2;
-        assert!(h.depenser_point(Caracteristique::Intelligence));
-        assert_eq!(h.points_carac, 1);
-        assert_eq!(h.stats().caracteristiques.intelligence, 1);
-    }
-
-    #[test]
     fn vitalite_augmente_les_pv() {
         let mut h = Heros::par_defaut();
-        h.points_carac = 1;
-        h.depenser_point(Caracteristique::Vitalite);
+        h.points_repartis.ajouter(Caracteristique::Vitalite, 1);
         assert_eq!(h.stats().pv_max, 100 + PV_PAR_VITALITE);
     }
 
@@ -633,8 +607,7 @@ mod tests {
     #[test]
     fn sauvegarde_et_chargement() {
         let mut h = Heros::par_defaut();
-        h.points_carac = 1;
-        h.depenser_point(Caracteristique::Chance);
+        h.points_repartis.ajouter(Caracteristique::Chance, 1);
         h.gagner_experience(130);
         h.inventaire.push(objet(
             "Anneau",
@@ -651,12 +624,6 @@ mod tests {
         let relu = Heros::charger(chemin).unwrap();
         assert_eq!(h, relu);
         fs::remove_file(chemin).unwrap();
-    }
-
-    #[test]
-    fn charger_ou_creer_sans_fichier() {
-        let h = Heros::charger_ou_creer("fichier_qui_n_existe_pas.json");
-        assert_eq!(h, Heros::par_defaut());
     }
 
     #[test]
