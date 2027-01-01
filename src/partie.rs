@@ -250,8 +250,10 @@ impl Partie {
                     continue;
                 }
                 // Les cases de la zone de placement du monstre (rouges) ne sont
-                // pas disponibles pour le héros.
-                if self.pos_monstre_depart.distance_chebyshev(&p) <= 2 && p != self.pos_heros {
+                // pas disponibles pour le héros : on exclut toute la zone pour
+                // éviter qu'une case ne bascule du bleu au rouge selon la
+                // position du héros.
+                if self.pos_monstre_depart.distance_chebyshev(&p) <= 2 {
                     continue;
                 }
                 if self.pos_heros_depart.distance_chebyshev(&p) > 2 {
@@ -289,6 +291,16 @@ impl Partie {
         }
         let cases = self.cases_de_placement_heros(carte);
         if cases.is_empty() {
+            // Repli : on garde la position de départ si elle est praticable.
+            if carte
+                .case(&self.pos_heros_depart)
+                .map(|t| t.est_praticable_dans(&Contexte::Combat))
+                .unwrap_or(false)
+                && self.pos_heros_depart != self.pos_monstre
+            {
+                self.pos_heros = self.pos_heros_depart;
+                self.chemin.clear();
+            }
             return;
         }
         let idx = indice_aleatoire(cases.len());

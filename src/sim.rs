@@ -643,7 +643,8 @@ impl SimState {
             self.pos_joueur = suivant;
             self.etape_anim += 1;
             self.progression_anim -= 1.0;
-            if let Some(mp) = self.monstre_pos
+            if self.autorite_locale
+                && let Some(mp) = self.monstre_pos
                 && self.pos_joueur.distance_chebyshev(&mp) <= 1
             {
                 self.partie

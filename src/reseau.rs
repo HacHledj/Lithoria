@@ -223,6 +223,13 @@ impl EtatSim {
             sim.partie = partie;
             sim.monstre_pos = Some(combat.pos_monstre);
             sim.monstre_visuel = self.monstre_visuel;
+            // Évite qu'une animation d'exploration résiduelle ne fasse
+            // glisser le héros hors de sa case de placement.
+            sim.anim_en_cours = false;
+            sim.chemin_anim.clear();
+            sim.etape_anim = 0;
+            sim.progression_anim = 0.0;
+            sim.cible_en_attente = None;
         } else {
             sim.monstre_pos = self.monstre_pos;
             sim.monstre_visuel = self.monstre_visuel;

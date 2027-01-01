@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.8] - 2027-01-01
+
+### Fixed
+
+- `partie.rs` : les zones de placement héros et monstre ne se chevauchent plus (la case du héros ne bascule plus du bleu au rouge au premier clic).
+- `sim.rs` : le déclenchement local du combat est désactivé quand `autorite_locale` est faux (évite un placement résiduel en mode connecté).
+- `reseau.rs` : réinitialisation de l'animation d'exploration lors de la réception d'un état de combat autoritaire.
+
 ## [0.36.7] - 2027-01-01
 
 ### Fixed
