@@ -233,25 +233,33 @@ fn angle_vers(depuis: (f32, f32), vers: (f32, f32)) -> Option<f32> {
 impl Moteur3D {
     pub async fn nouveau(window: Arc<Window>) -> Self {
         let size = window.inner_size();
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::all(),
-            flags: wgpu::InstanceFlags::default(),
-            backend_options: wgpu::BackendOptions::default(),
-            display: None,
-            memory_budget_thresholds: Default::default(),
-        });
-        let surface = instance
-            .create_surface(window.clone())
-            .expect("creation de la surface de rendu impossible");
-        let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::default(),
-                compatible_surface: Some(&surface),
-                force_fallback_adapter: false,
-                apply_limit_buckets: false,
-            })
-            .await
-            .expect("aucun adaptateur graphique compatible");
+        // Vulkan seul d'abord : interroger toutes les API graphiques ralentit nettement le démarrage.
+        let mut choix = None;
+        for backends in [wgpu::Backends::VULKAN, wgpu::Backends::all()] {
+            let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+                backends,
+                flags: wgpu::InstanceFlags::default(),
+                backend_options: wgpu::BackendOptions::default(),
+                display: None,
+                memory_budget_thresholds: Default::default(),
+            });
+            let Ok(surface) = instance.create_surface(window.clone()) else {
+                continue;
+            };
+            let adapter = instance
+                .request_adapter(&wgpu::RequestAdapterOptions {
+                    power_preference: wgpu::PowerPreference::default(),
+                    compatible_surface: Some(&surface),
+                    force_fallback_adapter: false,
+                    apply_limit_buckets: false,
+                })
+                .await;
+            if let Ok(adapter) = adapter {
+                choix = Some((surface, adapter));
+                break;
+            }
+        }
+        let (surface, adapter) = choix.expect("aucun adaptateur graphique compatible");
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor::default())
             .await

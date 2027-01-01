@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.1] - 2027-01-01
+
+### Changed
+
+- `moteur3d.rs` : démarrage nettement plus rapide ; Vulkan est essayé seul avant les autres API graphiques.
+
 ## [0.37.0] - 2027-01-01
 
 ### Added
