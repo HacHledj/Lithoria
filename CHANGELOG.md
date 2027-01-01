@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.5] - 2027-01-01
+
+### Fixed
+
+- `ia.rs` : le déplacement de l'IA du monstre n'est plus tronqué à 2 PM. Au lieu de suivre un seul chemin A* et de s'arrêter au premier pas trop cher (PM restants gaspillés), l'IA cherche désormais, parmi les cases atteignables avec son budget PM, celle qui rapproche le plus du héros, et s'y déplace via le chemin A* correspondant, en consommant ses PM de façon cohérente.
+
+### Added
+
+- Test de non-régression : `ia::tests::monstre_avec_plus_de_2_pm_avance_au_dela_de_2_cases` (un monstre avec plus de 2 PM avance au-delà de 2 cases vers le héros sur chemin libre).
+
 ## [0.36.4] - 2027-01-01
 
 ### Fixed
