@@ -269,6 +269,9 @@ pub struct ModuleHud {
     pub taille_badges: f32,
     /// Vrai si la deuxième barre de sorts est activée pour ce module.
     pub barre_sorts_seconde: bool,
+    /// Dernière position relative (0 à 1) d'un module déplacé, conservée quand
+    /// la fenêtre devient trop petite pour le contenir.
+    ancrage: (f32, f32),
 }
 
 // État de redimensionnement conservé dans ModulesHud (pas dans ModuleHud).
@@ -294,7 +297,35 @@ impl ModuleHud {
             min_contenu: (0.0, 0.0),
             taille_badges: TAILLE_BADGES_DEFAUT,
             barre_sorts_seconde: false,
+            ancrage: (0.0, 0.0),
         }
+    }
+
+    /// Replace un module déplacé à la main quand la fenêtre change de taille,
+    /// en gardant sa position relative et en l'accrochant aux bords proches.
+    pub fn repositionner_deplace(&mut self, ancienne: (f32, f32), nouvelle: (f32, f32)) {
+        let relative = |position: f32, libre: f32, memoire: f32| {
+            if libre <= 0.0 {
+                return memoire;
+            }
+            let f = (position / libre).clamp(0.0, 1.0);
+            if f < 0.01 {
+                0.0
+            } else if f > 0.99 {
+                1.0
+            } else {
+                f
+            }
+        };
+        let (w, h) = self.taille;
+        self.ancrage = (
+            relative(self.position.0, ancienne.0 - w, self.ancrage.0),
+            relative(self.position.1, ancienne.1 - h, self.ancrage.1),
+        );
+        self.position = (
+            self.ancrage.0 * (nouvelle.0 - w).max(0.0),
+            self.ancrage.1 * (nouvelle.1 - h).max(0.0),
+        );
     }
 
     /// Règle la taille des badges (en %), bornée et arrondie au pas, sans
@@ -1903,6 +1934,18 @@ mod tests {
         assert_eq!(hud2.get(Module::Sorts).taille, (500.0, 400.0));
         assert_eq!(hud2.get(Module::JaugesExperiences).position, (10.0, 20.0));
         assert_eq!(hud2.get(Module::JaugesExperiences).taille, (236.0, 80.0));
+    }
+
+    #[test]
+    fn module_plus_large_que_la_fenetre_retrouve_sa_place() {
+        let mut m = ModuleHud::nouveau(Module::JaugesExperiences);
+        m.position = (1442.0, 861.0);
+        m.taille = (954.0, 31.0);
+        m.repositionner_deplace((3840.0, 1009.0), (800.0, 600.0));
+        assert_eq!(m.position.0, 0.0);
+        m.repositionner_deplace((800.0, 600.0), (3840.0, 1009.0));
+        assert!((m.position.0 - 1442.0).abs() < 0.1);
+        assert!((m.position.1 - 861.0).abs() < 0.1);
     }
 
     #[test]

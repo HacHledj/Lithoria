@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.11] - 2027-01-01
+
+### Fixed
+
+- `mise_a_jour.rs` : la barre d'XP conserve sa position au démarrage ; les tailles de fenêtre périmées ou nulles envoyées par Windows sont ignorées.
+- `modules.rs` : un module déplacé retrouve sa place après être passé par une fenêtre trop petite pour le contenir.
+
 ## [0.36.10] - 2027-01-01
 
 ### Fixed

@@ -7,6 +7,14 @@ impl App {
     }
 
     pub fn traiter_redimensionnement(&mut self, size: winit::dpi::PhysicalSize<u32>) {
+        // Windows signale des tailles déjà dépassées au démarrage (petite
+        // fenêtre avant agrandissement), et 0×0 quand la fenêtre est réduite.
+        if size.width == 0
+            || size.height == 0
+            || self.window.as_ref().is_some_and(|w| w.inner_size() != size)
+        {
+            return;
+        }
         let old = self
             .moteur
             .as_ref()
@@ -36,71 +44,12 @@ impl App {
                 if !etat.deplace {
                     etat.positionnee = false;
                 } else {
-                    let (w, h) = etat.taille;
-                    let (x, y) = etat.position;
-                    let (ow, oh) = old.unwrap_or((sw, sh));
-                    let fx = if ow - w > 0.0 {
-                        (x / (ow - w)).clamp(0.0, 1.0)
-                    } else {
-                        0.0
-                    };
-                    let fy = if oh - h > 0.0 {
-                        (y / (oh - h)).clamp(0.0, 1.0)
-                    } else {
-                        0.0
-                    };
-                    // Accrochage aux bords pour éviter les décalages.
-                    let fx = if fx < 0.01 {
-                        0.0
-                    } else if fx > 0.99 {
-                        1.0
-                    } else {
-                        fx
-                    };
-                    let fy = if fy < 0.01 {
-                        0.0
-                    } else if fy > 0.99 {
-                        1.0
-                    } else {
-                        fy
-                    };
-                    let nx = (fx * (sw - w).max(0.0)).clamp(0.0, (sw - w).max(0.0));
-                    let ny = (fy * (sh - h).max(0.0)).clamp(0.0, (sh - h).max(0.0));
-                    etat.position = (nx, ny);
+                    etat.repositionner_deplace(old.unwrap_or((sw, sh)), (sw, sh));
                 }
                 continue;
             }
             if etat.deplace {
-                let (w, h) = etat.taille;
-                let (x, y) = etat.position;
-                let (ow, oh) = old.unwrap_or((sw, sh));
-                let fx = if ow - w > 0.0 {
-                    (x / (ow - w)).clamp(0.0, 1.0)
-                } else {
-                    0.0
-                };
-                let fy = if oh - h > 0.0 {
-                    (y / (oh - h)).clamp(0.0, 1.0)
-                } else {
-                    0.0
-                };
-                let fx = if fx < 0.01 {
-                    0.0
-                } else if fx > 0.99 {
-                    1.0
-                } else {
-                    fx
-                };
-                let fy = if fy < 0.01 {
-                    0.0
-                } else if fy > 0.99 {
-                    1.0
-                } else {
-                    fy
-                };
-                let nx = (fx * (sw - w).max(0.0)).clamp(0.0, (sw - w).max(0.0));
-                let ny = (fy * (sh - h).max(0.0)).clamp(0.0, (sh - h).max(0.0));
-                etat.position = (nx, ny);
+                etat.repositionner_deplace(old.unwrap_or((sw, sh)), (sw, sh));
             } else {
                 match module {
                     Module::MicroMenu => etat.placer_a_droite(sw, sh),
