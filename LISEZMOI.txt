@@ -1,0 +1,12 @@
+LITHORIA
+
+Pour jouer : extraire TOUT le ZIP dans un dossier, puis double-cliquer sur Jouer.bat.
+Au premier lancement, choisir un pseudo et un mot de passe, puis "Créer un compte".
+
+- Windows 10 ou 11 (64 bits).
+- Windows peut afficher un avertissement (programme non signé) :
+  "Informations complémentaires", puis "Exécuter quand même".
+- Le jeu fonctionne sur un seul ordinateur : on ne peut pas encore jouer à plusieurs
+  à travers le réseau.
+- Les comptes et les personnages sont enregistrés dans le dossier "comptes".
+  Le conserver lors d'une mise à jour.

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.43.0] - 2027-01-01
+
+### Added
+
+- Version Windows prête à jouer : `Jouer.bat` démarre le serveur puis le jeu, avec une notice `LISEZMOI.txt`.
+
 ## [0.42.1] - 2027-01-01
 
 ### Changed
