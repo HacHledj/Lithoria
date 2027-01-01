@@ -851,7 +851,9 @@ impl SimState {
                 let monstre = monstre_par_defaut();
                 let butin = self.heros.recevoir_butin(&monstre.butin, &self.objets);
                 let niveaux = self.heros.gagner_experience(monstre.experience);
-                let _ = self.persistance.sauvegarder(&self.heros);
+                if let Err(e) = self.persistance.sauvegarder(&self.heros) {
+                    eprintln!("Sauvegarde du héros impossible : {}", e);
+                }
                 let tb = if butin.is_empty() {
                     String::new()
                 } else {

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.10] - 2027-01-01
+
+### Fixed
+
+- `serveur.rs` : le serveur recharge le héros depuis `sauvegarde_serveur.json` au démarrage au lieu de repartir avec un héros neuf.
+- `serveur.rs` : une sauvegarde illisible empêche le démarrage au lieu d'être écrasée.
+- `sim.rs` : un échec d'écriture de la sauvegarde est signalé dans la console au lieu d'être ignoré.
+- `client.rs` : un test réseau ne dépend plus de la sauvegarde présente sur la machine.
+- `.gitignore` : `sauvegarde_serveur.json` n'est plus proposé au versionnage.
+
 ## [0.36.9] - 2027-01-01
 
 ### Added

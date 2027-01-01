@@ -170,7 +170,9 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let adresse = listener.local_addr().unwrap().to_string();
         thread::spawn(move || {
-            let _ = serveur::servir(listener);
+            let sim =
+                serveur::sim_serveur_avec_persistance(Box::new(PersistanceMemoire::nouvelle()));
+            let _ = serveur::servir_avec_sim(listener, sim);
         });
 
         let mut client = ClientReseau::connecter(&adresse, "Joueur").unwrap();

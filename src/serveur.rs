@@ -12,6 +12,7 @@ use crate::sim::{PersistanceFichier, PersistanceHeros, SimState};
 use crate::{Grille, TypeCase};
 use std::io::BufReader;
 use std::net::{TcpListener, TcpStream};
+use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
@@ -42,20 +43,35 @@ struct Partage {
     prochain_id: AtomicU32,
 }
 
-/// Construit l'état de jeu du serveur : carte de départ, héros par défaut,
-/// sauvegarde disque dédiée (`PersistanceFichier` sur `CHEMIN_SAUVEGARDE_SERVEUR`).
-pub fn sim_serveur() -> SimState {
-    sim_serveur_avec_persistance(Box::new(PersistanceFichier::nouveau(
-        CHEMIN_SAUVEGARDE_SERVEUR,
-    )))
+/// Construit l'état de jeu du serveur : carte de départ, héros rechargé depuis
+/// `CHEMIN_SAUVEGARDE_SERVEUR` et sauvegarde disque dans ce même fichier.
+pub fn sim_serveur() -> Result<SimState, String> {
+    sim_serveur_depuis(CHEMIN_SAUVEGARDE_SERVEUR)
 }
 
-/// Construit l'état de jeu du serveur avec une persistance donnée
-/// (les tests passent `PersistanceMemoire` pour éviter le disque).
+fn sim_serveur_depuis(chemin: &str) -> Result<SimState, String> {
+    // Seul un fichier absent donne un héros neuf : une sauvegarde illisible
+    // ne doit jamais être écrasée à la victoire suivante.
+    let heros = match Path::new(chemin).try_exists() {
+        Ok(false) => Heros::par_defaut(),
+        _ => Heros::charger(chemin)
+            .map_err(|e| format!("Sauvegarde « {} » illisible. {}", chemin, e))?,
+    };
+    Ok(construire_sim(
+        heros,
+        Box::new(PersistanceFichier::nouveau(chemin)),
+    ))
+}
+
+/// Construit l'état de jeu du serveur avec un héros neuf et une persistance
+/// donnée (les tests passent `PersistanceMemoire` pour éviter le disque).
 pub fn sim_serveur_avec_persistance(persistance: Box<dyn PersistanceHeros>) -> SimState {
+    construire_sim(Heros::par_defaut(), persistance)
+}
+
+fn construire_sim(heros: Heros, persistance: Box<dyn PersistanceHeros>) -> SimState {
     let carte = charger_map("data/map_depart.json")
         .unwrap_or_else(|_| Grille::nouvelle(8, 8, TypeCase::Herbe));
-    let heros = Heros::par_defaut();
     let mut sim = SimState::nouveau(heros, carte, persistance);
     sim.carte_chemin = "data/map_depart.json".to_string();
     sim
@@ -64,13 +80,15 @@ pub fn sim_serveur_avec_persistance(persistance: Box<dyn PersistanceHeros>) -> S
 /// Démarre le serveur sur `adresse` (ex. « 127.0.0.1:7878 ») et bloque.
 pub fn lancer(adresse: &str) -> std::io::Result<()> {
     let listener = TcpListener::bind(adresse)?;
+    let sim = sim_serveur().map_err(std::io::Error::other)?;
     println!("Serveur Lithoria à l'écoute sur {}", listener.local_addr()?);
-    servir(listener)
+    servir_avec_sim(listener, sim)
 }
 
 /// Boucle d'acceptation des connexions (état de jeu par défaut du serveur).
 pub fn servir(listener: TcpListener) -> std::io::Result<()> {
-    servir_avec_sim(listener, sim_serveur())
+    let sim = sim_serveur().map_err(std::io::Error::other)?;
+    servir_avec_sim(listener, sim)
 }
 
 /// Boucle d'acceptation des connexions avec un `SimState` fourni.
@@ -569,5 +587,38 @@ mod tests {
             }
         }
         assert!(ok, "le tour n'est pas passé au monstre");
+    }
+
+    fn chemin_temporaire(nom: &str) -> String {
+        std::env::temp_dir()
+            .join(format!("lithoria_{}_{}.json", nom, std::process::id()))
+            .to_string_lossy()
+            .to_string()
+    }
+
+    #[test]
+    fn serveur_recharge_la_sauvegarde_au_demarrage() {
+        let chemin = chemin_temporaire("serveur_recharge");
+        let _ = std::fs::remove_file(&chemin);
+        assert_eq!(sim_serveur_depuis(&chemin).unwrap().heros.experience, 0);
+
+        let mut heros = Heros::par_defaut();
+        heros.gagner_experience(160);
+        heros.sauvegarder(&chemin).unwrap();
+
+        let sim = sim_serveur_depuis(&chemin).unwrap();
+        assert_eq!(sim.heros, heros);
+        assert_eq!(sim.partie.pv_heros_max, heros.stats().pv_max);
+        let _ = std::fs::remove_file(&chemin);
+    }
+
+    #[test]
+    fn serveur_refuse_une_sauvegarde_illisible_sans_l_ecraser() {
+        let chemin = chemin_temporaire("serveur_illisible");
+        std::fs::write(&chemin, "{ abîmé").unwrap();
+
+        assert!(sim_serveur_depuis(&chemin).is_err());
+        assert_eq!(std::fs::read_to_string(&chemin).unwrap(), "{ abîmé");
+        let _ = std::fs::remove_file(&chemin);
     }
 }
