@@ -7,6 +7,7 @@
 //! Les messages circulent en TCP, un objet JSON par ligne.
 
 use crate::combat::Camp;
+use crate::partie::Partie;
 use crate::personnage::Heros;
 use crate::sim::{Commande, SimState};
 use crate::{Grille, Mode, Position};
@@ -59,8 +60,15 @@ pub struct EtatCombatReseau {
     pub pa_max: u32,
     pub pm: u32,
     pub pm_max: u32,
+    /// Budget PA/PM sauvegardé du héros (pour l'affichage pendant le tour du monstre).
+    pub pa_joueur: u32,
+    pub pa_joueur_max: u32,
+    pub pm_joueur: u32,
+    pub pm_joueur_max: u32,
     pub pos_heros: Position,
     pub pos_monstre: Position,
+    pub pos_heros_depart: Position,
+    pub pos_monstre_depart: Position,
     pub nom_heros: String,
     pub nom_monstre: String,
     pub pv_heros: i32,
@@ -70,6 +78,10 @@ pub struct EtatCombatReseau {
     pub placement_termine: bool,
     pub combat_termine: bool,
     pub message: String,
+    /// Bonus de portée (+PO) courant du héros.
+    pub po_bonus: u32,
+    /// Nom du sort actuellement sélectionné côté serveur.
+    pub sort_courant: String,
 }
 
 /// Instantané autoritaire du `SimState` du serveur.
@@ -97,6 +109,7 @@ impl EtatSim {
         let combat = if sim.mode == Mode::Combat {
             let e = &sim.partie.etat;
             let p = &sim.partie;
+            let ej = &sim.partie.etat_joueur;
             Some(EtatCombatReseau {
                 camp_actif: e.camp_actif,
                 tour: e.num_tour,
@@ -104,8 +117,14 @@ impl EtatSim {
                 pa_max: e.pa_max,
                 pm: e.pm_restants,
                 pm_max: e.pm_max,
+                pa_joueur: ej.pa_restants,
+                pa_joueur_max: ej.pa_max,
+                pm_joueur: ej.pm_restants,
+                pm_joueur_max: ej.pm_max,
                 pos_heros: p.pos_heros,
                 pos_monstre: p.pos_monstre,
+                pos_heros_depart: p.pos_heros_depart,
+                pos_monstre_depart: p.pos_monstre_depart,
                 nom_heros: p.nom_heros.clone(),
                 nom_monstre: p.nom_monstre.clone(),
                 pv_heros: p.pv_heros,
@@ -115,6 +134,8 @@ impl EtatSim {
                 placement_termine: p.placement_termine,
                 combat_termine: p.combat_termine,
                 message: p.message.clone(),
+                po_bonus: p.po_bonus,
+                sort_courant: p.sort.nom.clone(),
             })
         } else {
             None
@@ -147,6 +168,52 @@ impl EtatSim {
         sim.message_jeu = self.message_jeu.clone();
         sim.heros = self.heros.clone();
         if let Some(combat) = self.combat.as_ref() {
+            // Reconstruit la `Partie` à partir du héros synchronisé pour
+            // conserver sorts, sort courant et métadonnées, puis projette
+            // l'état de combat autoritaire reçu du serveur.
+            let message_seq = sim.partie.message_seq;
+            let mut partie = Partie::avec_heros(&sim.heros);
+            partie.etat.camp_actif = combat.camp_actif;
+            partie.etat.num_tour = combat.tour;
+            partie.etat.pa_restants = combat.pa;
+            partie.etat.pa_max = combat.pa_max;
+            partie.etat.pm_restants = combat.pm;
+            partie.etat.pm_max = combat.pm_max;
+            partie.etat_joueur.camp_actif = crate::combat::Camp::Joueur;
+            partie.etat_joueur.num_tour = combat.tour;
+            partie.etat_joueur.pa_restants = combat.pa_joueur;
+            partie.etat_joueur.pa_max = combat.pa_joueur_max;
+            partie.etat_joueur.pm_restants = combat.pm_joueur;
+            partie.etat_joueur.pm_max = combat.pm_joueur_max;
+            partie.pos_heros = combat.pos_heros;
+            partie.pos_monstre = combat.pos_monstre;
+            partie.pos_heros_depart = combat.pos_heros_depart;
+            partie.pos_monstre_depart = combat.pos_monstre_depart;
+            partie.nom_heros = combat.nom_heros.clone();
+            partie.nom_monstre = combat.nom_monstre.clone();
+            partie.pv_heros = combat.pv_heros;
+            partie.pv_heros_max = combat.pv_heros_max;
+            partie.pv_monstre = combat.pv_monstre;
+            partie.pv_monstre_max = combat.pv_monstre_max;
+            partie.placement_termine = combat.placement_termine;
+            partie.combat_termine = combat.combat_termine;
+            partie.message = combat.message.clone();
+            partie.message_seq = message_seq;
+            partie.po_bonus = combat.po_bonus;
+            if let Some(sort) = partie
+                .sorts
+                .iter()
+                .find(|s| s.nom == combat.sort_courant)
+                .cloned()
+            {
+                partie.sort = sort;
+                partie.carac_lanceur = sim
+                    .heros
+                    .stats()
+                    .caracteristiques
+                    .get(partie.sort.caracteristique);
+            }
+            sim.partie = partie;
             sim.monstre_pos = Some(combat.pos_monstre);
             sim.monstre_visuel = (combat.pos_monstre.x as f32, combat.pos_monstre.y as f32);
         } else {
@@ -266,6 +333,119 @@ mod tests {
         assert_eq!(local.hero_visuel, serveur.hero_visuel);
         assert_eq!(local.monstre_pos, Some(Position::nouveau(4, 2)));
         assert_eq!(local.monstre_visuel, (4.0, 2.0));
+        assert_eq!(local.mode, Mode::Multijoueur);
+    }
+
+    #[test]
+    fn etat_sim_depuis_combat_projette_etat_combat() {
+        use crate::combat::Camp;
+        let heros = Heros::par_defaut();
+        let mut sim = SimState::nouveau(
+            heros.clone(),
+            Grille::nouvelle(6, 6, TypeCase::Herbe),
+            Box::new(PersistanceMemoire::nouvelle()),
+        );
+        sim.mode = Mode::Combat;
+        sim.partie.placement_termine = true;
+        sim.partie.pos_heros = Position::nouveau(1, 2);
+        sim.partie.pos_monstre = Position::nouveau(3, 4);
+        sim.partie.pv_heros = 10;
+        sim.partie.pv_monstre = 5;
+        sim.partie.po_bonus = 2;
+        sim.partie.set_message("msg combat".to_string());
+        sim.partie.etat.camp_actif = Camp::Joueur;
+        sim.partie.etat.num_tour = 3;
+        sim.partie.etat.pa_restants = 4;
+        sim.partie.etat.pa_max = 6;
+        sim.partie.etat.pm_restants = 2;
+        sim.partie.etat.pm_max = 3;
+
+        let etat = EtatSim::depuis(&sim);
+        assert_eq!(etat.mode, Mode::Combat);
+        let c = etat.combat.expect("combat present");
+        assert_eq!(c.camp_actif, Camp::Joueur);
+        assert_eq!(c.tour, 3);
+        assert_eq!(c.pa, 4);
+        assert_eq!(c.pa_max, 6);
+        assert_eq!(c.pm, 2);
+        assert_eq!(c.pm_max, 3);
+        assert_eq!(c.pos_heros, Position::nouveau(1, 2));
+        assert_eq!(c.pos_monstre, Position::nouveau(3, 4));
+        assert_eq!(c.pv_heros, 10);
+        assert_eq!(c.pv_monstre, 5);
+        assert!(c.placement_termine);
+        assert_eq!(c.po_bonus, 2);
+        assert_eq!(c.message, "msg combat");
+    }
+
+    #[test]
+    fn etat_sim_appliquer_sur_projette_combat_en_multijoueur() {
+        use crate::combat::Camp;
+        let heros = Heros::par_defaut();
+        let mut serveur = SimState::nouveau(
+            heros.clone(),
+            Grille::nouvelle(6, 6, TypeCase::Herbe),
+            Box::new(PersistanceMemoire::nouvelle()),
+        );
+        serveur.mode = Mode::Combat;
+        serveur.partie.placement_termine = true;
+        serveur.partie.pos_heros = Position::nouveau(2, 3);
+        serveur.partie.pos_monstre = Position::nouveau(4, 5);
+        serveur.partie.pv_heros = 7;
+        serveur.partie.pv_monstre = 9;
+        serveur.partie.po_bonus = 1;
+        serveur.partie.set_message("combat".to_string());
+        serveur.partie.etat.camp_actif = Camp::Monstre;
+        serveur.partie.etat.num_tour = 2;
+        serveur.partie.etat.pa_restants = 1;
+        serveur.partie.etat.pa_max = 6;
+        serveur.partie.etat.pm_restants = 0;
+        serveur.partie.etat.pm_max = 3;
+
+        let etat = EtatSim::depuis(&serveur);
+
+        let mut local = SimState::nouveau(
+            heros,
+            Grille::nouvelle(2, 2, TypeCase::Herbe),
+            Box::new(PersistanceMemoire::nouvelle()),
+        );
+        local.mode = Mode::Multijoueur;
+        etat.appliquer_sur(&mut local);
+
+        assert_eq!(local.mode, Mode::Multijoueur);
+        assert_eq!(local.partie.pos_heros, Position::nouveau(2, 3));
+        assert_eq!(local.partie.pos_monstre, Position::nouveau(4, 5));
+        assert_eq!(local.partie.pv_heros, 7);
+        assert_eq!(local.partie.pv_monstre, 9);
+        assert_eq!(local.partie.po_bonus, 1);
+        assert_eq!(local.partie.message, "combat");
+        assert_eq!(local.partie.etat.camp_actif, Camp::Monstre);
+        assert_eq!(local.partie.etat.num_tour, 2);
+        assert_eq!(local.partie.etat.pa_restants, 1);
+        assert_eq!(local.monstre_pos, Some(Position::nouveau(4, 5)));
+    }
+
+    #[test]
+    fn etat_sim_sans_combat_retour_exploration() {
+        let heros = Heros::par_defaut();
+        let mut serveur = SimState::nouveau(
+            heros.clone(),
+            Grille::nouvelle(6, 6, TypeCase::Herbe),
+            Box::new(PersistanceMemoire::nouvelle()),
+        );
+        serveur.mode = Mode::Exploration;
+        serveur.monstre_pos = None;
+        let etat = EtatSim::depuis(&serveur);
+        assert!(etat.combat.is_none());
+
+        let mut local = SimState::nouveau(
+            heros,
+            Grille::nouvelle(2, 2, TypeCase::Herbe),
+            Box::new(PersistanceMemoire::nouvelle()),
+        );
+        local.mode = Mode::Multijoueur;
+        etat.appliquer_sur(&mut local);
+        assert!(local.monstre_pos.is_none());
         assert_eq!(local.mode, Mode::Multijoueur);
     }
 }

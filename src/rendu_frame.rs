@@ -227,7 +227,14 @@ impl App {
             }
             // Modules de combat : visibles uniquement pendant un combat.
             for module_combat in [Module::OrdreCombattants, Module::FinDeTour] {
-                if self.sim.mode == Mode::Combat {
+                if self.sim.mode == Mode::Combat
+                    || (self.sim.mode == Mode::Multijoueur
+                        && self
+                            .client
+                            .as_ref()
+                            .and_then(|c| c.etat.as_ref())
+                            .is_some_and(|e| e.combat.is_some()))
+                {
                     let m = self.modules.get_mut(module_combat);
                     if !m.actif {
                         m.actif = true;
@@ -2433,7 +2440,13 @@ impl App {
             // Case survolée par la souris (destination PM / cible de sort).
             let mut survol: Vec<(i32, i32)> = Vec::new();
             let mut couleur_survol = [1.0, 1.0, 1.0];
-            if self.sim.mode == Mode::Combat
+            if (self.sim.mode == Mode::Combat
+                || (self.sim.mode == Mode::Multijoueur
+                    && self
+                        .client
+                        .as_ref()
+                        .and_then(|c| c.etat.as_ref())
+                        .is_some_and(|e| e.combat.is_some())))
                 && !self.sim.partie.combat_termine
                 && !self.sim.partie.placement_termine
             {
@@ -2445,7 +2458,13 @@ impl App {
                     surbrillance2.push((p.x, (h - 1) - p.y));
                 }
                 couleur_surbrillance2 = [0.90, 0.20, 0.20];
-            } else if self.sim.mode == Mode::Combat
+            } else if (self.sim.mode == Mode::Combat
+                || (self.sim.mode == Mode::Multijoueur
+                    && self
+                        .client
+                        .as_ref()
+                        .and_then(|c| c.etat.as_ref())
+                        .is_some_and(|e| e.combat.is_some())))
                 && !self.sim.partie.combat_termine
                 && self.sim.partie.placement_termine
                 && self.sim.partie.etat.est_tour_joueur()
@@ -2475,7 +2494,13 @@ impl App {
                 let pos =
                     Position::nouveau(pos_brut.x, self.sim.carte.hauteur as i32 - 1 - pos_brut.y);
                 if self.sim.carte.est_dans(&pos) {
-                    let dans_zone = if self.sim.mode == Mode::Combat
+                    let dans_zone = if (self.sim.mode == Mode::Combat
+                        || (self.sim.mode == Mode::Multijoueur
+                            && self
+                                .client
+                                .as_ref()
+                                .and_then(|c| c.etat.as_ref())
+                                .is_some_and(|e| e.combat.is_some())))
                         && !self.sim.partie.combat_termine
                         && !self.sim.partie.placement_termine
                     {
@@ -2483,7 +2508,13 @@ impl App {
                             .partie
                             .cases_de_placement_heros(&self.sim.carte)
                             .contains(&pos)
-                    } else if self.sim.mode == Mode::Combat
+                    } else if (self.sim.mode == Mode::Combat
+                        || (self.sim.mode == Mode::Multijoueur
+                            && self
+                                .client
+                                .as_ref()
+                                .and_then(|c| c.etat.as_ref())
+                                .is_some_and(|e| e.combat.is_some())))
                         && !self.sim.partie.combat_termine
                         && self.sim.partie.placement_termine
                         && self.sim.partie.etat.est_tour_joueur()
@@ -2503,7 +2534,13 @@ impl App {
                         false
                     };
                     if dans_zone {
-                        if self.sim.mode == Mode::Combat
+                        if (self.sim.mode == Mode::Combat
+                            || (self.sim.mode == Mode::Multijoueur
+                                && self
+                                    .client
+                                    .as_ref()
+                                    .and_then(|c| c.etat.as_ref())
+                                    .is_some_and(|e| e.combat.is_some())))
                             && !self.sim.partie.combat_termine
                             && !self.sim.partie.placement_termine
                         {

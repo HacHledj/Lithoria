@@ -14,6 +14,7 @@ RPG tactique tour par tour en Rust (**Lithoria**), avec moteur 3D maison (`wgpu`
 - [x] **0.31.0** : serveur piloté par `SimState` (`PersistanceMemoire`), suppression de l'ancien salon PvP 2 joueurs, connexion client sur `127.0.0.1:7878`.
 - [x] **0.32.0** : sorties de carte décidées par `SimState::verifier_sortie` et diffusées par le serveur ; persistance serveur configurable (`sauvegarde_serveur.json`).
 - [x] **0.33.0** : visibilité monstre/combat et sorties en multijoueur, interpolation de déplacement, gestion explicite de la déconnexion serveur.
+- [x] **0.34.0** : synchronisation complète du combat en `Mode::Multijoueur` (`EtatSim.combat` → `SimState.partie`), affichage fidèle des cases de placement, timeline, cibles de sorts et PA/PM/PO, masquage/désactivation des actions non autorisées hors phase ou hors tour.
 - [ ] **États isolés & comptes** : un `SimState` / héros chargé et sauvegardé par joueur côté serveur.
 
 ## Contenu & monde (étapes 5–6)

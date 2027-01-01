@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.34.0] - 2027-01-01
+
+### Added
+
+- `EtatCombatReseau` transporte désormais l'état de combat complet consommé par le rendu et le HUD : budget PA/PM sauvegardé du héros, positions et zones de placement de départ, bonus de portée (+PO) et sort courant.
+- `EtatSim::appliquer_sur` projette `EtatSim.combat` dans `SimState.partie` (positions, PV, PA/PM/PO, phase de placement, tour actif, message, sort) et le monstre, en `Mode::Multijoueur`, sans changer le mode.
+- Affichage en `Mode::Multijoueur` : cases de placement, timeline, cibles de sorts et modules de combat suivent `EtatSim.combat` ; actions locales non autorisées hors phase ou hors tour sont masquées/désactivées.
+
+### Changed
+
+- `rendu_frame.rs` : modules `OrdreCombattants` et `FinDeTour` et surbrillance des cases actives sont traités comme combat quand `EtatSim.combat` est présent en `Mode::Multijoueur`.
+
 ## [0.33.0] - 2027-01-01
 
 ### Added
