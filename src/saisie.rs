@@ -549,6 +549,13 @@ impl App {
             self.texte_champ.clear();
             self.champ_nouveau = false;
         }
+        // Écran d'entrée : clics sur les boutons Titre/Serveurs.
+        if self.etat_ecran.ecran != Ecran::EnJeu {
+            if matches!(button, winit::event::MouseButton::Left) {
+                self.gerer_clic_ecran_entree(mx, my);
+            }
+            return;
+        }
         self.gerer_deselection_sort(button, mx, my);
         if self.traiter_clic_menu_principal(button, mx, my, event_loop) {
             return;
@@ -561,6 +568,64 @@ impl App {
         }
         self.traiter_clic_moteur(button, mx, my);
     }
+
+    fn gerer_clic_ecran_entree(&mut self, mx: f32, my: f32) {
+        let sw = self
+            .moteur
+            .as_ref()
+            .map(|m| m.size.width as f32)
+            .unwrap_or(1280.0);
+        let sh = self
+            .moteur
+            .as_ref()
+            .map(|m| m.size.height as f32)
+            .unwrap_or(720.0);
+        match self.etat_ecran.ecran {
+            Ecran::Titre => {
+                // Bouton Jouer centré.
+                let bw = 200.0_f32;
+                let bh = 50.0_f32;
+                let bx = (sw - bw) / 2.0;
+                let by = sh / 2.0 + 60.0;
+                if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
+                    self.etat_ecran.jouer();
+                }
+            }
+            Ecran::Serveurs => {
+                // Bouton Se connecter.
+                let bw = 200.0_f32;
+                let bh = 44.0_f32;
+                let bx = (sw - bw) / 2.0;
+                let by = sh / 2.0 + 40.0;
+                if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
+                    self.etat_ecran.connecter();
+                    if let Some(addr) = self.etat_ecran.adresse_selectionnee() {
+                        match ClientReseau::connecter(&addr, &self.sim.heros.nom) {
+                            Ok(client) => {
+                                self.client = Some(client);
+                            }
+                            Err(e) => {
+                                self.etat_ecran.connexion_echouee(e.to_string());
+                            }
+                        }
+                    }
+                }
+                // Bouton Retour.
+                let rbw = 120.0_f32;
+                let rbh = 36.0_f32;
+                let rbx = (sw - rbw) / 2.0;
+                let rby = sh / 2.0 + 100.0;
+                if mx >= rbx && mx <= rbx + rbw && my >= rby && my <= rby + rbh {
+                    self.etat_ecran.retour_titre();
+                    if let Some(c) = self.client.as_mut() {
+                        c.quitter();
+                    }
+                    self.client = None;
+                }
+            }
+            Ecran::EnJeu => {}
+        }
+    }
     fn gerer_deselection_sort(&mut self, button: winit::event::MouseButton, mx: f32, my: f32) {
         if matches!(button, winit::event::MouseButton::Left) && self.sort_selectionne {
             let mut case_valide = false;
@@ -568,7 +633,7 @@ impl App {
                 || self.options_ouvert
                 || self.menu_principal_ouvert;
             if !sur_panneau
-                && (self.sim.mode == Mode::Combat || self.sim.mode == Mode::Multijoueur)
+                && (self.sim.mode == Mode::Combat)
                 && !self.sim.partie.combat_termine
                 && self.sim.partie.placement_termine
                 && self.sim.partie.etat.est_tour_joueur()
@@ -1553,7 +1618,7 @@ impl App {
                 return true;
             }
             // Bouton du module « Fin de tour » (Prêt / Fin de tour).
-            if (self.sim.mode == Mode::Combat || self.sim.mode == Mode::Multijoueur)
+            if (self.sim.mode == Mode::Combat)
                 && matches!(button, winit::event::MouseButton::Left)
                 && self.modules.get(Module::FinDeTour).visible
             {
@@ -1565,10 +1630,8 @@ impl App {
                 let bw = (w - 24.0).max(40.0);
                 let bh = 32.0;
                 if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
-                    if self.sim.mode == Mode::Multijoueur {
-                        if let Some(c) = self.client.as_mut() {
-                            let _ = c.envoyer_commande(Commande::FinDeTour);
-                        }
+                    if let Some(c) = self.client.as_mut() {
+                        let _ = c.envoyer_commande(Commande::FinDeTour);
                     } else if !self.sim.partie.combat_termine
                         && let Err(refus) = self.sim.appliquer(Commande::FinDeTour)
                     {
@@ -2084,7 +2147,11 @@ impl App {
                     {
                         // Phase de placement : repositionnement du héros sans coût.
                         if matches!(button, winit::event::MouseButton::Left) {
-                            if self.sim.partie.placer_heros(&self.sim.carte, &pos) {
+                            if let Some(c) = self.client.as_mut() {
+                                if let Err(e) = c.envoyer_commande(Commande::Deplacer(pos)) {
+                                    eprintln!("Envoi de commande impossible : {}", e);
+                                }
+                            } else if self.sim.partie.placer_heros(&self.sim.carte, &pos) {
                                 self.sim.hero_visuel = (
                                     self.sim.partie.pos_heros.x as f32,
                                     self.sim.partie.pos_heros.y as f32,
@@ -2111,7 +2178,13 @@ impl App {
                             if self.sort_selectionne {
                                 let valides = self.sim.partie.cases_de_sort(&self.sim.carte);
                                 if valides.contains(&pos) {
-                                    if let Err(refus) =
+                                    if let Some(c) = self.client.as_mut() {
+                                        if let Err(e) =
+                                            c.envoyer_commande(Commande::LancerSort(pos))
+                                        {
+                                            eprintln!("Envoi de commande impossible : {}", e);
+                                        }
+                                    } else if let Err(refus) =
                                         self.sim.appliquer(Commande::LancerSort(pos))
                                     {
                                         eprintln!("Commande refusée : {}", refus);
@@ -2122,40 +2195,13 @@ impl App {
                                     self.sort_selectionne = false;
                                 }
                                 self.mettre_a_jour_titre();
+                            } else if let Some(c) = self.client.as_mut() {
+                                if let Err(e) = c.envoyer_commande(Commande::Deplacer(pos)) {
+                                    eprintln!("Envoi de commande impossible : {}", e);
+                                }
                             } else if let Err(refus) = self.sim.appliquer(Commande::Deplacer(pos)) {
                                 eprintln!("Commande refusée : {}", refus);
                             }
-                        }
-                    } else if self.sim.mode == Mode::Multijoueur
-                        && let Some(c) = self.client.as_mut()
-                    {
-                        let mut commande: Option<Commande> = None;
-                        if matches!(button, winit::event::MouseButton::Left) {
-                            if self.sim.partie.combat_termine {
-                                commande = Some(Commande::Deplacer(pos));
-                            } else if !self.sim.partie.placement_termine {
-                                let valides =
-                                    self.sim.partie.cases_de_placement_heros(&self.sim.carte);
-                                if valides.contains(&pos) {
-                                    commande = Some(Commande::Deplacer(pos));
-                                }
-                            } else if !self.sim.partie.etat.est_tour_joueur() {
-                                // Pas notre tour : aucune action.
-                            } else if self.sort_selectionne {
-                                let valides = self.sim.partie.cases_de_sort(&self.sim.carte);
-                                if valides.contains(&pos) {
-                                    commande = Some(Commande::LancerSort(pos));
-                                } else {
-                                    self.sort_selectionne = false;
-                                }
-                            } else {
-                                commande = Some(Commande::Deplacer(pos));
-                            }
-                        }
-                        if let Some(commande) = commande
-                            && let Err(e) = c.envoyer_commande(commande)
-                        {
-                            eprintln!("Envoi de commande impossible : {}", e);
                         }
                     }
                 }
@@ -2165,9 +2211,14 @@ impl App {
     }
 
     fn traiter_clic_deplacement(&mut self, button: winit::event::MouseButton, pos: Position) {
-        if matches!(button, winit::event::MouseButton::Left)
-            && let Err(refus) = self.sim.appliquer(Commande::Deplacer(pos))
-        {
+        if !matches!(button, winit::event::MouseButton::Left) {
+            return;
+        }
+        if let Some(c) = self.client.as_mut() {
+            if let Err(e) = c.envoyer_commande(Commande::Deplacer(pos)) {
+                eprintln!("Envoi de commande impossible : {}", e);
+            }
+        } else if let Err(refus) = self.sim.appliquer(Commande::Deplacer(pos)) {
             eprintln!("Commande refusée : {}", refus);
         }
     }
@@ -2215,7 +2266,7 @@ impl App {
                         .unwrap_or(0);
                     let canal = CANAUX_CHAT[canal_idx];
                     // En multijoueur, diffuse Global/Map via le réseau.
-                    if self.sim.mode == Mode::Multijoueur
+                    if self.client.is_some()
                         && (canal == CanalChat::Global || canal == CanalChat::Map)
                     {
                         if let Some(c) = self.client.as_mut() {
@@ -2359,14 +2410,14 @@ impl App {
                 self.fermer_panneaux();
                 return true;
             }
-            if self.sim.mode == Mode::Multijoueur {
+            if self.client.is_some() {
                 if let Some(c) = self.client.as_mut() {
                     c.quitter();
                 }
                 self.client = None;
                 self.deconnexion_serveur = None;
                 self.sim.mode = Mode::Exploration;
-                self.sim.message_jeu = "Multijoueur quitté.".to_string();
+                self.sim.message_jeu = "Serveur quitté.".to_string();
                 self.mettre_a_jour_titre();
                 return true;
             }
@@ -2828,8 +2879,8 @@ impl App {
                 }
             }
 
-            // Multijoueur
-            if self.sim.mode == Mode::Multijoueur {
+            // Réseau
+            if self.client.is_some() || self.deconnexion_serveur.is_some() {
                 if self.deconnexion_serveur.is_some() {
                     // État explicite de déconnexion : R tente la reconnexion,
                     // Échap (traité plus haut) revient en mode local.

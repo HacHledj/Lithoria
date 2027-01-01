@@ -11,8 +11,8 @@ impl App {
         self.dernier_instant = Some(now);
         self.update(dt);
 
-        // Multijoueur : mise à jour réseau chaque frame.
-        if self.sim.mode == Mode::Multijoueur {
+        // Réseau : mise à jour réseau chaque frame.
+        if self.client.is_some() {
             let mut perte: Option<String> = None;
             if let Some(c) = self.client.as_mut() {
                 c.mettre_a_jour();
@@ -42,10 +42,9 @@ impl App {
                 }
             }
             if let Some(raison) = perte {
-                // Pas de repli solo silencieux : on affiche un état explicite
-                // de déconnexion (R = reconnecter, Échap = revenir en local).
                 self.client = None;
                 self.deconnexion_serveur = Some(raison.clone());
+                self.etat_ecran.deconnexion(raison.clone());
                 self.sim.message_jeu = format!(
                     "Connexion au serveur perdue : {}. R : se reconnecter | Échap : revenir en local.",
                     raison
@@ -58,6 +57,132 @@ impl App {
     }
 
     pub fn dessiner_hud(&mut self) {
+        // Écran d'entrée (titre / connexion) : on n'affiche pas le HUD de jeu.
+        if self.etat_ecran.ecran != Ecran::EnJeu {
+            if let Some(m) = self.moteur.as_mut() {
+                let sw = m.size.width as f32;
+                let sh = m.size.height as f32;
+                m.ui_rect(0.0, 0.0, sw, sh, [0.05, 0.05, 0.1, 1.0]);
+                match self.etat_ecran.ecran {
+                    Ecran::Titre => {
+                        m.ui_rect(
+                            sw / 2.0 - 40.0,
+                            sh / 2.0 - 130.0,
+                            80.0,
+                            80.0,
+                            [0.8, 0.6, 0.2, 1.0],
+                        );
+                        let title = "LITHORIA";
+                        let tw = m.ui_text_largeur(title, 48.0);
+                        m.ui_text(
+                            (sw - tw) / 2.0,
+                            sh / 2.0 - 30.0,
+                            title,
+                            48.0,
+                            [1.0, 0.9, 0.5, 1.0],
+                        );
+                        let bw = 200.0_f32;
+                        let bh = 50.0_f32;
+                        let bx = (sw - bw) / 2.0;
+                        let by = sh / 2.0 + 60.0;
+                        m.ui_rect(bx, by, bw, bh, [0.2, 0.3, 0.5, 1.0]);
+                        let pt = "Jouer";
+                        let tp = m.ui_text_largeur(pt, 20.0);
+                        m.ui_text(
+                            bx + (bw - tp) / 2.0,
+                            by + 15.0,
+                            pt,
+                            20.0,
+                            [1.0, 1.0, 1.0, 1.0],
+                        );
+                    }
+                    Ecran::Serveurs => {
+                        let title = "Serveurs";
+                        let tw = m.ui_text_largeur(title, 32.0);
+                        m.ui_text(
+                            (sw - tw) / 2.0,
+                            sh / 2.0 - 120.0,
+                            title,
+                            32.0,
+                            [1.0, 0.9, 0.5, 1.0],
+                        );
+                        // Liste (un seul serveur local).
+                        for (i, (label, addr)) in self.etat_ecran.serveurs.iter().enumerate() {
+                            let ly = sh / 2.0 - 40.0 + i as f32 * 40.0;
+                            let sel = i == self.etat_ecran.selection;
+                            let bg = if sel {
+                                [0.25, 0.35, 0.55, 1.0]
+                            } else {
+                                [0.18, 0.18, 0.28, 1.0]
+                            };
+                            m.ui_rect(sw / 2.0 - 200.0, ly, 400.0, 32.0, bg);
+                            m.ui_text(
+                                sw / 2.0 - 190.0,
+                                ly + 8.0,
+                                label,
+                                16.0,
+                                [1.0, 1.0, 1.0, 1.0],
+                            );
+                            m.ui_text(
+                                sw / 2.0 - 190.0 + 200.0,
+                                ly + 8.0,
+                                addr,
+                                14.0,
+                                [0.7, 0.7, 0.7, 1.0],
+                            );
+                        }
+                        if let Some(err) = self.etat_ecran.erreur.as_ref() {
+                            m.ui_text(
+                                sw / 2.0 - 200.0,
+                                sh / 2.0 + 10.0,
+                                err,
+                                14.0,
+                                [1.0, 0.4, 0.4, 1.0],
+                            );
+                        }
+                        if self.etat_ecran.en_connexion {
+                            m.ui_text(
+                                sw / 2.0 - 80.0,
+                                sh / 2.0 + 10.0,
+                                "Connexion...",
+                                16.0,
+                                [0.8, 0.8, 1.0, 1.0],
+                            );
+                        }
+                        let bw = 200.0_f32;
+                        let bh = 44.0_f32;
+                        let bx = (sw - bw) / 2.0;
+                        let by = sh / 2.0 + 40.0;
+                        m.ui_rect(bx, by, bw, bh, [0.2, 0.5, 0.3, 1.0]);
+                        let pt = "Se connecter";
+                        let tp = m.ui_text_largeur(pt, 18.0);
+                        m.ui_text(
+                            bx + (bw - tp) / 2.0,
+                            by + 12.0,
+                            pt,
+                            18.0,
+                            [1.0, 1.0, 1.0, 1.0],
+                        );
+                        let rbw = 120.0_f32;
+                        let rbh = 36.0_f32;
+                        let rbx = (sw - rbw) / 2.0;
+                        let rby = sh / 2.0 + 100.0;
+                        m.ui_rect(rbx, rby, rbw, rbh, [0.3, 0.2, 0.2, 1.0]);
+                        let rt = "Retour";
+                        let tr = m.ui_text_largeur(rt, 16.0);
+                        m.ui_text(
+                            rbx + (rbw - tr) / 2.0,
+                            rby + 10.0,
+                            rt,
+                            16.0,
+                            [1.0, 1.0, 1.0, 1.0],
+                        );
+                    }
+                    Ecran::EnJeu => {}
+                }
+            }
+            return;
+        }
         // Queue UI
         let apercu_drag = self.modules.apercu_glissement();
         let sorts_panneau_lignes = {
@@ -124,8 +249,8 @@ impl App {
                     [0.83, 0.83, 0.83, 1.0],
                 );
             }
-            if self.sim.mode == Mode::Multijoueur {
-                m.ui_text(20.0, 40.0, "MULTIJOUEUR", 24.0, [1.0, 0.65, 0.0, 1.0]);
+            if self.client.is_some() || self.deconnexion_serveur.is_some() {
+                m.ui_text(20.0, 40.0, "EN LIGNE", 24.0, [1.0, 0.65, 0.0, 1.0]);
                 let mut y = 66.0;
                 if let Some(raison) = self.deconnexion_serveur.as_ref() {
                     let sw = m.size.width as f32;
@@ -164,7 +289,6 @@ impl App {
                             let mode = match etat.mode {
                                 Mode::Exploration => "Exploration",
                                 Mode::Combat => "Combat",
-                                Mode::Multijoueur => "Multijoueur",
                             };
                             let lignes = [
                                 format!(
@@ -228,7 +352,7 @@ impl App {
             // Modules de combat : visibles uniquement pendant un combat.
             for module_combat in [Module::OrdreCombattants, Module::FinDeTour] {
                 if self.sim.mode == Mode::Combat
-                    || (self.sim.mode == Mode::Multijoueur
+                    || (self.client.is_some()
                         && self
                             .client
                             .as_ref()
@@ -2403,25 +2527,6 @@ impl App {
                     self.sim.monstre_visuel.0,
                     (h - 1) as f32 - self.sim.monstre_visuel.1,
                 )),
-                Mode::Multijoueur => {
-                    // En mode connecté, le monstre vient de l'état autoritaire
-                    // reçu : position interpolée en combat, case en exploration.
-                    let en_combat = self
-                        .client
-                        .as_ref()
-                        .and_then(|c| c.etat.as_ref())
-                        .is_some_and(|e| e.combat.is_some());
-                    if en_combat {
-                        Some((
-                            self.sim.monstre_visuel.0,
-                            (h - 1) as f32 - self.sim.monstre_visuel.1,
-                        ))
-                    } else {
-                        self.sim
-                            .monstre_pos
-                            .map(|p| (p.x as f32, (h - 1) as f32 - p.y as f32))
-                    }
-                }
             };
             // extra cubes: editor cursor
             let mut extra: Vec<(f32, f32, [f32; 3])> = Vec::new();
@@ -2440,13 +2545,7 @@ impl App {
             // Case survolée par la souris (destination PM / cible de sort).
             let mut survol: Vec<(i32, i32)> = Vec::new();
             let mut couleur_survol = [1.0, 1.0, 1.0];
-            if (self.sim.mode == Mode::Combat
-                || (self.sim.mode == Mode::Multijoueur
-                    && self
-                        .client
-                        .as_ref()
-                        .and_then(|c| c.etat.as_ref())
-                        .is_some_and(|e| e.combat.is_some())))
+            if (self.sim.mode == Mode::Combat)
                 && !self.sim.partie.combat_termine
                 && !self.sim.partie.placement_termine
             {
@@ -2458,13 +2557,7 @@ impl App {
                     surbrillance2.push((p.x, (h - 1) - p.y));
                 }
                 couleur_surbrillance2 = [0.90, 0.20, 0.20];
-            } else if (self.sim.mode == Mode::Combat
-                || (self.sim.mode == Mode::Multijoueur
-                    && self
-                        .client
-                        .as_ref()
-                        .and_then(|c| c.etat.as_ref())
-                        .is_some_and(|e| e.combat.is_some())))
+            } else if (self.sim.mode == Mode::Combat)
                 && !self.sim.partie.combat_termine
                 && self.sim.partie.placement_termine
                 && self.sim.partie.etat.est_tour_joueur()
@@ -2494,13 +2587,7 @@ impl App {
                 let pos =
                     Position::nouveau(pos_brut.x, self.sim.carte.hauteur as i32 - 1 - pos_brut.y);
                 if self.sim.carte.est_dans(&pos) {
-                    let dans_zone = if (self.sim.mode == Mode::Combat
-                        || (self.sim.mode == Mode::Multijoueur
-                            && self
-                                .client
-                                .as_ref()
-                                .and_then(|c| c.etat.as_ref())
-                                .is_some_and(|e| e.combat.is_some())))
+                    let dans_zone = if (self.sim.mode == Mode::Combat)
                         && !self.sim.partie.combat_termine
                         && !self.sim.partie.placement_termine
                     {
@@ -2508,13 +2595,7 @@ impl App {
                             .partie
                             .cases_de_placement_heros(&self.sim.carte)
                             .contains(&pos)
-                    } else if (self.sim.mode == Mode::Combat
-                        || (self.sim.mode == Mode::Multijoueur
-                            && self
-                                .client
-                                .as_ref()
-                                .and_then(|c| c.etat.as_ref())
-                                .is_some_and(|e| e.combat.is_some())))
+                    } else if (self.sim.mode == Mode::Combat)
                         && !self.sim.partie.combat_termine
                         && self.sim.partie.placement_termine
                         && self.sim.partie.etat.est_tour_joueur()
@@ -2534,13 +2615,7 @@ impl App {
                         false
                     };
                     if dans_zone {
-                        if (self.sim.mode == Mode::Combat
-                            || (self.sim.mode == Mode::Multijoueur
-                                && self
-                                    .client
-                                    .as_ref()
-                                    .and_then(|c| c.etat.as_ref())
-                                    .is_some_and(|e| e.combat.is_some())))
+                        if (self.sim.mode == Mode::Combat)
                             && !self.sim.partie.combat_termine
                             && !self.sim.partie.placement_termine
                         {

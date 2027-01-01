@@ -16,6 +16,7 @@ RPG tactique tour par tour en Rust (**Lithoria**), avec moteur 3D maison (`wgpu`
 - [x] **0.33.0** : visibilité monstre/combat et sorties en multijoueur, interpolation de déplacement, gestion explicite de la déconnexion serveur.
 - [x] **0.34.0** : synchronisation complète du combat en `Mode::Multijoueur` (`EtatSim.combat` → `SimState.partie`), affichage fidèle des cases de placement, timeline, cibles de sorts et PA/PM/PO, masquage/désactivation des actions non autorisées hors phase ou hors tour.
 - [x] **0.35.0** : purge des résidus de l'ancien mode multijoueur ; clic gauche aligné sur le mode local (placement, sorts, déplacement) ; clic droit retiré pour les sorts ; boutons `FinDeTour` envoient `Commande::FinDeTour` au serveur ; animation fluide du monstre via `monstre_visuel` interpolé.
+- [x] **0.36.0** : architecture Always-Online pure (suppression de `Mode::Multijoueur` et du mode solo, serveur source de vérité, client via `client.envoyer_commande`) ; correction du déplacement bloqué à 3 cases en exploration ; écran-titre et écran de connexion au serveur (`Ecran::Titre/Serveurs/EnJeu`).
 - [ ] **États isolés & comptes** : un `SimState` / héros chargé et sauvegardé par joueur côté serveur.
 
 ## Contenu & monde (étapes 5–6)

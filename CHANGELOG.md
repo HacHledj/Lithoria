@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.0] - 2027-01-01
+
+### Added
+
+- Architecture Always-Online pure : suppression de `Mode::Multijoueur` et du mode solo ; le serveur (`SimState`) est l'unique source de vérité, le client n'appelle plus `self.sim.appliquer(...)` pour la gameplay (tout passe par `client.envoyer_commande(...)`).
+- Écran d'entrée : `Ecran::Titre`, `Ecran::Serveurs`, `Ecran::EnJeu` (titre LITHORIA, bouton Jouer, liste des serveurs dont « Serveur local — 127.0.0.1:7878 », connexion/reconnexion, retour).
+- `EtatSim::appliquer_sur` met désormais à jour `sim.mode` depuis le serveur.
+- Tests : déplacement en exploration au-delà de 3 cases (jusqu'à l'arrivée via `tick()`), y compris après `EtatSim::appliquer_sur` ; transition d'écran (Titre → Serveurs → EnJeu / déconnexion).
+
+### Changed
+
+- `rendu_frame.rs`, `saisie.rs`, `main.rs` : suppression des branches dupliquées `if mode == Mode::Multijoueur` ; la saisie et le rendu lisent directement `self.sim` hydraté par `EtatSim::appliquer_sur`.
+- Correction du blocage du déplacement à 3 cases en exploration (aucune garde de combat/placement ne tronque le chemin).
+
 ## [0.35.0] - 2027-01-01
 
 ### Added

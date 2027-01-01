@@ -4,7 +4,9 @@
 //! du serveur dans un fil séparé. La boucle de jeu consulte `mettre_a_jour()`
 //! à chaque image (sans bloquer) : l'état affiché vient toujours du serveur.
 
-use crate::reseau::{EtatSim, MessageClient, MessageServeur, ecrire_message, lire_message};
+use crate::reseau::{
+    ADRESSE_LOCALE, EtatSim, MessageClient, MessageServeur, ecrire_message, lire_message,
+};
 use crate::sim::Commande;
 use std::io::BufReader;
 use std::net::{Shutdown, TcpStream};
@@ -258,5 +260,114 @@ mod tests {
         let etat = client.etat.as_ref().unwrap();
         assert!(etat.monstre_pos.is_some());
         assert!(client.envoyer_commande(Commande::FinDeTour).is_err());
+    }
+}
+
+// ============================================================
+//  ÉCRAN D'ENTRÉE (titre, connexion serveur, jeu)
+// ============================================================
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ecran {
+    Titre,
+    Serveurs,
+    EnJeu,
+}
+
+#[derive(Debug, Clone)]
+pub struct EtatEntree {
+    pub ecran: Ecran,
+    pub serveurs: Vec<(String, String)>,
+    pub selection: usize,
+    pub en_connexion: bool,
+    pub erreur: Option<String>,
+    pub deconnecte: bool,
+}
+
+impl Default for EtatEntree {
+    fn default() -> Self {
+        Self {
+            ecran: Ecran::Titre,
+            serveurs: vec![("Serveur local".to_string(), ADRESSE_LOCALE.to_string())],
+            selection: 0,
+            en_connexion: false,
+            erreur: None,
+            deconnecte: false,
+        }
+    }
+}
+
+impl EtatEntree {
+    pub fn jouer(&mut self) {
+        self.ecran = Ecran::Serveurs;
+        self.erreur = None;
+        self.en_connexion = false;
+        self.deconnecte = false;
+    }
+
+    pub fn retour_titre(&mut self) {
+        self.ecran = Ecran::Titre;
+        self.erreur = None;
+        self.en_connexion = false;
+        self.deconnecte = false;
+    }
+
+    pub fn selectionner(&mut self, index: usize) {
+        if index < self.serveurs.len() {
+            self.selection = index;
+        }
+    }
+
+    pub fn adresse_selectionnee(&self) -> Option<String> {
+        self.serveurs.get(self.selection).map(|s| s.1.clone())
+    }
+
+    pub fn connecter(&mut self) {
+        self.en_connexion = true;
+        self.erreur = None;
+        self.deconnecte = false;
+    }
+
+    pub fn connexion_reussie(&mut self) {
+        self.en_connexion = false;
+        self.erreur = None;
+        self.deconnecte = false;
+        self.ecran = Ecran::EnJeu;
+    }
+
+    pub fn connexion_echouee(&mut self, raison: String) {
+        self.en_connexion = false;
+        self.erreur = Some(raison);
+        self.deconnecte = true;
+        self.ecran = Ecran::Serveurs;
+    }
+
+    pub fn deconnexion(&mut self, raison: String) {
+        self.en_connexion = false;
+        self.erreur = Some(raison);
+        self.deconnecte = true;
+        self.ecran = Ecran::Serveurs;
+    }
+}
+
+#[cfg(test)]
+mod tests_ecran {
+    use super::*;
+
+    #[test]
+    fn transition_titre_serveurs_enjeu_deconnexion() {
+        let mut e = EtatEntree::default();
+        assert_eq!(e.ecran, Ecran::Titre);
+        e.jouer();
+        assert_eq!(e.ecran, Ecran::Serveurs);
+        e.connecter();
+        assert!(e.en_connexion);
+        e.connexion_reussie();
+        assert_eq!(e.ecran, Ecran::EnJeu);
+        assert!(!e.en_connexion);
+        e.deconnexion("perdu".to_string());
+        assert_eq!(e.ecran, Ecran::Serveurs);
+        assert!(e.deconnecte);
+        assert_eq!(e.erreur.as_deref(), Some("perdu"));
     }
 }

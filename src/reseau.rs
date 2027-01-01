@@ -159,6 +159,7 @@ impl EtatSim {
     /// carte, chemin de carte, position, position visuelle interpolée et
     /// monstre (exploration ou combat) sont recopiés tels quels.
     pub fn appliquer_sur(&self, sim: &mut SimState) {
+        sim.mode = self.mode;
         if sim.carte != self.carte {
             sim.carte = self.carte.clone();
         }
@@ -326,14 +327,14 @@ mod tests {
             Grille::nouvelle(2, 2, TypeCase::Herbe),
             Box::new(PersistanceMemoire::nouvelle()),
         );
-        local.mode = Mode::Multijoueur;
+        local.mode = Mode::Exploration;
         etat.appliquer_sur(&mut local);
         assert_eq!(local.carte, carte);
         assert_eq!(local.pos_joueur, serveur.pos_joueur);
         assert_eq!(local.hero_visuel, serveur.hero_visuel);
         assert_eq!(local.monstre_pos, Some(Position::nouveau(4, 2)));
         assert_eq!(local.monstre_visuel, (4.0, 2.0));
-        assert_eq!(local.mode, Mode::Multijoueur);
+        assert_eq!(local.mode, Mode::Exploration);
     }
 
     #[test]
@@ -409,10 +410,10 @@ mod tests {
             Grille::nouvelle(2, 2, TypeCase::Herbe),
             Box::new(PersistanceMemoire::nouvelle()),
         );
-        local.mode = Mode::Multijoueur;
+        local.mode = Mode::Exploration;
         etat.appliquer_sur(&mut local);
 
-        assert_eq!(local.mode, Mode::Multijoueur);
+        assert_eq!(local.mode, Mode::Combat);
         assert_eq!(local.partie.pos_heros, Position::nouveau(2, 3));
         assert_eq!(local.partie.pos_monstre, Position::nouveau(4, 5));
         assert_eq!(local.partie.pv_heros, 7);
@@ -446,11 +447,51 @@ mod tests {
             Grille::nouvelle(2, 2, TypeCase::Herbe),
             Box::new(PersistanceMemoire::nouvelle()),
         );
-        local.mode = Mode::Multijoueur;
+        local.mode = Mode::Exploration;
         local.monstre_visuel = (0.0, 0.0);
         etat.appliquer_sur(&mut local);
         assert_eq!(local.monstre_visuel, (4.5, 5.25));
         assert_eq!(local.monstre_pos, Some(Position::nouveau(4, 5)));
+    }
+
+    #[test]
+    fn etat_sim_appliquer_sur_conserve_deplacement_exploration_au_dela_de_3_cases() {
+        use crate::TypeCase;
+        let mut serveur = SimState::nouveau(
+            Heros::par_defaut(),
+            Grille::nouvelle(8, 8, TypeCase::Herbe),
+            Box::new(PersistanceMemoire::nouvelle()),
+        );
+        serveur.mode = Mode::Exploration;
+        serveur.monstre_pos = None;
+        assert!(
+            serveur
+                .appliquer(Commande::Deplacer(Position::nouveau(6, 0)))
+                .is_ok()
+        );
+        for _ in 0..1000 {
+            serveur.tick(0.016);
+            if !serveur.anim_en_cours {
+                break;
+            }
+        }
+        assert!(!serveur.anim_en_cours);
+        assert_eq!(serveur.pos_joueur, Position::nouveau(6, 0));
+        let etat = EtatSim::depuis(&serveur);
+
+        let mut local = SimState::nouveau(
+            Heros::par_defaut(),
+            Grille::nouvelle(2, 2, TypeCase::Herbe),
+            Box::new(PersistanceMemoire::nouvelle()),
+        );
+        local.mode = Mode::Exploration;
+        etat.appliquer_sur(&mut local);
+        assert_eq!(local.pos_joueur, Position::nouveau(6, 0));
+        assert_eq!(local.hero_visuel, (6.0, 0.0));
+        for _ in 0..10 {
+            local.tick(0.016);
+        }
+        assert_eq!(local.pos_joueur, Position::nouveau(6, 0));
     }
 
     #[test]
@@ -471,9 +512,9 @@ mod tests {
             Grille::nouvelle(2, 2, TypeCase::Herbe),
             Box::new(PersistanceMemoire::nouvelle()),
         );
-        local.mode = Mode::Multijoueur;
+        local.mode = Mode::Exploration;
         etat.appliquer_sur(&mut local);
         assert!(local.monstre_pos.is_none());
-        assert_eq!(local.mode, Mode::Multijoueur);
+        assert_eq!(local.mode, Mode::Exploration);
     }
 }

@@ -2,7 +2,7 @@
 //! Règles de combat dans `partie.rs`, données dans `donnees.rs`.
 
 use glam::Vec3;
-use mon_jeu_dragon::client::ClientReseau;
+use mon_jeu_dragon::client::{ClientReseau, Ecran, EtatEntree};
 use mon_jeu_dragon::donnees::{Emplacement, charger_objets};
 use mon_jeu_dragon::editeur::{charger_map, lister_cartes, sauvegarder_map};
 use mon_jeu_dragon::formes;
@@ -142,7 +142,9 @@ struct App {
     chat_track_x: f32,
     chat_track_y: f32,
     chat_track_h: f32,
-    // Multijoueur.
+    // Écran d'entrée (titre, connexion, jeu).
+    etat_ecran: EtatEntree,
+    // Réseau.
     client: Option<ClientReseau>,
     // Raison explicite de la déconnexion serveur (R = reconnecter, Échap = local).
     deconnexion_serveur: Option<String>,
@@ -393,10 +395,12 @@ impl App {
         // En mode connecté, le client se contente d'afficher la carte, les
         // sorties, le monstre et la position visuelle reçus du serveur dans
         // EtatSim (aucune autorité locale).
-        if self.sim.mode == Mode::Multijoueur
-            && let Some(etat) = self.client.as_ref().and_then(|c| c.etat.as_ref())
-        {
+        if let Some(etat) = self.client.as_ref().and_then(|c| c.etat.as_ref()) {
             etat.appliquer_sur(&mut self.sim);
+            // Transition d'écran : connexion réussie.
+            if self.etat_ecran.ecran != Ecran::EnJeu {
+                self.etat_ecran.connexion_reussie();
+            }
         }
         if let Some(m) = self.moteur.as_mut() {
             let px = self.sim.hero_visuel.0;
@@ -734,6 +738,7 @@ fn main() {
         chat_track_y: 0.0,
         chat_track_h: 0.0,
         sort_selectionne: false,
+        etat_ecran: EtatEntree::default(),
         client: None,
         deconnexion_serveur: None,
         dernier_instant: None,
@@ -793,14 +798,6 @@ fn main() {
         options_raccourci_nouveau: false,
         curseur_taille_badges_actif: false,
     };
-    // Connexion au serveur local s'il tourne (127.0.0.1:7878).
-    if let Ok(client) =
-        ClientReseau::connecter(mon_jeu_dragon::reseau::ADRESSE_LOCALE, &app.sim.heros.nom)
-    {
-        app.client = Some(client);
-        app.sim.mode = Mode::Multijoueur;
-        app.sim.message_jeu = "Connecté au serveur local.".to_string();
-    }
     if let Err(err) = event_loop.run_app(&mut app) {
         eprintln!(
             "Erreur lors de l'exécution de la boucle d'événements : {}",

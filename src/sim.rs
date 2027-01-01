@@ -97,7 +97,6 @@ impl PersistanceHeros for PersistanceMemoire {
 pub enum Mode {
     Exploration,
     Combat,
-    Multijoueur,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -361,7 +360,6 @@ impl SimState {
                     }
                 }
             }
-            Mode::Multijoueur => Err("Commande indisponible en multijoueur.".to_string()),
         }
     }
 
@@ -591,7 +589,6 @@ impl SimState {
         match self.mode {
             Mode::Exploration => self.avancer_exploration(dt),
             Mode::Combat => self.avancer_combat(dt),
-            Mode::Multijoueur => {}
         }
     }
 
@@ -1142,6 +1139,24 @@ mod tests {
         assert_eq!(sim.pos_joueur, Position::nouveau(0, 0));
         assert!(sim.monstre_pos.is_some());
         assert_eq!(sim.heros, Heros::par_defaut());
+    }
+
+    #[test]
+    fn deplacement_exploration_au_dela_de_3_cases() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.mode = Mode::Exploration;
+        sim.monstre_pos = None;
+        let cible = Position::nouveau(6, 0);
+        assert!(sim.appliquer(Commande::Deplacer(cible)).is_ok());
+        for _ in 0..1000 {
+            sim.tick(0.016);
+            if !sim.anim_en_cours {
+                break;
+            }
+        }
+        assert!(!sim.anim_en_cours);
+        assert_eq!(sim.pos_joueur, cible);
+        assert_eq!(sim.hero_visuel, (6.0, 0.0));
     }
 
     #[test]
