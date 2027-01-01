@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.38.0] - 2027-01-01
+
+### Added
+
+- `chargement.rs` : écran de chargement affiché dès l'ouverture de la fenêtre, pendant la préparation de la carte graphique.
+
 ## [0.37.1] - 2027-01-01
 
 ### Changed

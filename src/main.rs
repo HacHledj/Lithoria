@@ -28,6 +28,7 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::Window;
 mod carte;
+mod chargement;
 mod fenetre;
 mod mise_a_jour;
 mod raccourcis;
@@ -460,13 +461,14 @@ impl ApplicationHandler for App {
                     return;
                 }
             };
+            window.set_visible(true);
+            if let Err(e) = chargement::afficher(&window) {
+                eprintln!("Écran de chargement indisponible : {e}");
+            }
             let moteur = pollster::block_on(Moteur3D::nouveau(window.clone()));
             self.window = Some(window.clone());
             self.moteur = Some(moteur);
-            // Dessine une première image avant d'afficher la fenêtre.
             self.traiter_redimensionnement(window.inner_size());
-            self.traiter_redraw();
-            window.set_visible(true);
             window.request_redraw();
         }
     }
