@@ -1565,20 +1565,8 @@ impl App {
                 let bw = (w - 24.0).max(40.0);
                 let bh = 32.0;
                 if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
-                    if !self.sim.partie.placement_termine {
-                        self.sim.partie.placement_termine = true;
-                        self.sim
-                            .partie
-                            .set_message("Prêt ! Le combat commence.".to_string());
-                    } else if !self.sim.partie.combat_termine
-                        && self.sim.partie.etat.est_tour_joueur()
-                    {
-                        if self.sim.anim_en_cours {
-                            self.sim.fin_tour_demandee = true;
-                        } else {
-                            self.sim.partie.terminer_tour_joueur();
-                            self.sim.monstre_attente = 0.0;
-                        }
+                    if !self.sim.partie.combat_termine {
+                        let _ = self.sim.appliquer(Commande::FinDeTour);
                     }
                     self.mettre_a_jour_titre();
                     return true;
@@ -2133,45 +2121,8 @@ impl App {
                                     self.sort_selectionne = false;
                                 }
                                 self.mettre_a_jour_titre();
-                            } else if !self.sim.carte.est_dans(&pos) {
-                                self.sim
-                                    .partie
-                                    .set_message("Clic hors de la carte !".to_string());
                             } else {
-                                // Si un déplacement est en cours, on mémorise la nouvelle cible :
-                                // le changement de chemin attend l'arrivée à la prochaine case.
-                                if self.sim.anim_en_cours {
-                                    if self
-                                        .sim
-                                        .partie
-                                        .cases_de_deplacement(&self.sim.carte)
-                                        .contains(&pos)
-                                    {
-                                        self.sim.cible_en_attente = Some(pos);
-                                    } else {
-                                        self.sim
-                                            .partie
-                                            .set_message("Case inaccessible.".to_string());
-                                    }
-                                } else {
-                                    let chemin =
-                                        self.sim.partie.demander_deplacement(&self.sim.carte, &pos);
-                                    let path = self.sim.partie.chemin.clone();
-                                    if path.len() >= 2 {
-                                        self.sim.chemin_anim = path;
-                                        self.sim.etape_anim = 0;
-                                        self.sim.progression_anim = 0.0;
-                                        self.sim.anim_en_cours = true;
-                                        self.sim.partie.set_message(format!(
-                                            "Déplacement vers ({}, {}).",
-                                            pos.x, pos.y
-                                        ));
-                                    } else if !chemin && pos != self.sim.partie.pos_heros {
-                                        self.sim
-                                            .partie
-                                            .set_message("Case inaccessible.".to_string());
-                                    }
-                                }
+                                let _ = self.sim.appliquer(Commande::Deplacer(pos));
                             }
                         }
                     } else if self.sim.mode == Mode::Multijoueur
@@ -2196,33 +2147,7 @@ impl App {
 
     fn traiter_clic_deplacement(&mut self, button: winit::event::MouseButton, pos: Position) {
         if matches!(button, winit::event::MouseButton::Left) {
-            if !self.sim.carte.est_dans(&pos) {
-                self.sim.message_jeu = "Hors de la carte.".to_string();
-            } else {
-                // Si un déplacement est en cours, on mémorise la nouvelle cible :
-                // le changement de chemin attend l'arrivée à la prochaine case
-                // pour éviter un retour visuel à la case précédente.
-                if self.sim.anim_en_cours {
-                    self.sim.cible_en_attente = Some(pos);
-                } else {
-                    let chemin = pathfinding_a_star(
-                        &self.sim.carte,
-                        &self.sim.pos_joueur,
-                        &pos,
-                        &Contexte::Exploration,
-                    )
-                    .unwrap_or_default();
-                    if chemin.is_empty() {
-                        self.sim.message_jeu = "Case inaccessible (mur/eau).".to_string();
-                    } else if chemin.len() >= 2 {
-                        self.sim.chemin_anim = chemin;
-                        self.sim.etape_anim = 0;
-                        self.sim.progression_anim = 0.0;
-                        self.sim.anim_en_cours = true;
-                        self.sim.message_jeu = format!("Déplacement vers ({}, {}).", pos.x, pos.y);
-                    }
-                }
-            }
+            let _ = self.sim.appliquer(Commande::Deplacer(pos));
         }
     }
 
@@ -2563,26 +2488,10 @@ impl App {
         if self.sim.mode == Mode::Combat
             && !self.sim.partie.combat_termine
             && self.est_raccourci_fin_de_tour(code, text.as_deref())
+            && self.sim.appliquer(Commande::FinDeTour).is_ok()
         {
-            if !self.sim.partie.placement_termine {
-                self.sim.partie.placement_termine = true;
-                self.sim
-                    .partie
-                    .set_message("Prêt ! Le combat commence.".to_string());
-                self.mettre_a_jour_titre();
-                return;
-            }
-            if self.sim.partie.etat.est_tour_joueur() {
-                if self.sim.anim_en_cours {
-                    // On laisse le déplacement se terminer avant de passer le tour.
-                    self.sim.fin_tour_demandee = true;
-                } else {
-                    self.sim.partie.terminer_tour_joueur();
-                    self.sim.monstre_attente = 0.0;
-                }
-                self.mettre_a_jour_titre();
-                return;
-            }
+            self.mettre_a_jour_titre();
+            return;
         }
 
         // En combat, les raccourcis restent actifs même si un panneau est ouvert.
@@ -2885,14 +2794,7 @@ impl App {
                     return;
                 }
                 if code == KeyCode::Space && self.sim.partie.etat.est_tour_joueur() {
-                    if self.sim.anim_en_cours {
-                        // On laisse le déplacement se terminer avant de passer le tour.
-                        self.sim.fin_tour_demandee = true;
-                    } else {
-                        self.sim.cible_en_attente = None;
-                        self.sim.partie.terminer_tour_joueur();
-                        self.sim.monstre_attente = 0.0;
-                    }
+                    let _ = self.sim.appliquer(Commande::FinDeTour);
                     self.mettre_a_jour_titre();
                     return;
                 }

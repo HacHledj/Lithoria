@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.0] - 2027-01-01
+
+### Added
+
+- `Commande` : enum sérialisable (`Deplacer(Position)`, `FinDeTour`) dans `sim`, réexporté par la bibliothèque.
+- `SimState::appliquer(&mut self, commande: Commande) -> Result<(), String>` : logique de déplacement (exploration et combat) et de fin de tour (validation de la phase de placement, passage de main, report si une animation est en cours) extraite de `saisie.rs`.
+
+### Changed
+
+- `saisie.rs` et `main.rs` : les clics de déplacement, le bouton et le raccourci de fin de tour, ainsi que le report de fin de tour après animation passent par `SimState::appliquer(Commande::...)` au lieu de modifier directement l'état. `LancerSort`, le rendu 3D et le protocole réseau ne changent pas.
+
 ## [0.28.0] - 2027-01-01
 
 ### Added

@@ -7,8 +7,10 @@
 use crate::donnees::{Objet, monstre_par_defaut};
 use crate::ia::calculer_tour_ia;
 use crate::partie::{DELAI_TOUR_MONSTRE, MESSAGE_JEU, Partie};
+use crate::pathfinding::pathfinding_a_star;
 use crate::personnage::{CHEMIN_SAUVEGARDE, Heros, POINTS_PAR_NIVEAU};
-use crate::{Grille, Position};
+use crate::{Contexte, Grille, Position};
+use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 
 // ============================================================
@@ -126,6 +128,18 @@ pub struct MessageChat {
 }
 
 // ============================================================
+//  Commandes (actions acceptées par la simulation)
+// ============================================================
+
+/// Action demandée par un joueur (ou par le client réseau plus tard).
+/// Sérialisable pour le futur transit réseau.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Commande {
+    Deplacer(Position),
+    FinDeTour,
+}
+
+// ============================================================
 //  SimState
 // ============================================================
 
@@ -173,6 +187,111 @@ pub struct SimState {
 }
 
 impl SimState {
+    /// Applique une commande de jeu et retourne une erreur si elle est refusée.
+    pub fn appliquer(&mut self, commande: Commande) -> Result<(), String> {
+        match commande {
+            Commande::Deplacer(pos) => self.appliquer_deplacement(pos),
+            Commande::FinDeTour => self.appliquer_fin_de_tour(),
+        }
+    }
+
+    fn appliquer_deplacement(&mut self, pos: Position) -> Result<(), String> {
+        match self.mode {
+            Mode::Exploration => {
+                if !self.carte.est_dans(&pos) {
+                    self.message_jeu = "Hors de la carte.".to_string();
+                    return Err("Hors de la carte.".to_string());
+                }
+                // Si un déplacement est en cours, on mémorise la nouvelle cible :
+                // le changement de chemin attend l'arrivée à la prochaine case.
+                if self.anim_en_cours {
+                    self.cible_en_attente = Some(pos);
+                    return Ok(());
+                }
+                let chemin =
+                    pathfinding_a_star(&self.carte, &self.pos_joueur, &pos, &Contexte::Exploration)
+                        .unwrap_or_default();
+                if chemin.is_empty() {
+                    self.message_jeu = "Case inaccessible (mur/eau).".to_string();
+                    return Err("Case inaccessible (mur/eau).".to_string());
+                }
+                if chemin.len() >= 2 {
+                    self.chemin_anim = chemin;
+                    self.etape_anim = 0;
+                    self.progression_anim = 0.0;
+                    self.anim_en_cours = true;
+                    self.message_jeu = format!("Déplacement vers ({}, {}).", pos.x, pos.y);
+                }
+                Ok(())
+            }
+            Mode::Combat => {
+                if self.partie.combat_termine || !self.partie.placement_termine {
+                    return Err("Déplacement indisponible.".to_string());
+                }
+                if !self.partie.etat.est_tour_joueur() {
+                    self.partie.set_message("Attends ton tour !".to_string());
+                    return Err("Attends ton tour !".to_string());
+                }
+                if !self.carte.est_dans(&pos) {
+                    self.partie
+                        .set_message("Clic hors de la carte !".to_string());
+                    return Err("Clic hors de la carte !".to_string());
+                }
+                if self.anim_en_cours {
+                    if self.partie.cases_de_deplacement(&self.carte).contains(&pos) {
+                        self.cible_en_attente = Some(pos);
+                        Ok(())
+                    } else {
+                        self.partie.set_message("Case inaccessible.".to_string());
+                        Err("Case inaccessible.".to_string())
+                    }
+                } else {
+                    let chemin_ok = self.partie.demander_deplacement(&self.carte, &pos);
+                    let path = self.partie.chemin.clone();
+                    if path.len() >= 2 {
+                        self.chemin_anim = path;
+                        self.etape_anim = 0;
+                        self.progression_anim = 0.0;
+                        self.anim_en_cours = true;
+                        self.partie
+                            .set_message(format!("Déplacement vers ({}, {}).", pos.x, pos.y));
+                        Ok(())
+                    } else if !chemin_ok && pos != self.partie.pos_heros {
+                        self.partie.set_message("Case inaccessible.".to_string());
+                        Err("Case inaccessible.".to_string())
+                    } else {
+                        Ok(())
+                    }
+                }
+            }
+            Mode::Multijoueur => Err("Commande indisponible en multijoueur.".to_string()),
+        }
+    }
+
+    fn appliquer_fin_de_tour(&mut self) -> Result<(), String> {
+        if self.mode != Mode::Combat || self.partie.combat_termine {
+            return Err("Aucun combat en cours.".to_string());
+        }
+        if !self.partie.placement_termine {
+            self.partie.placement_termine = true;
+            self.partie
+                .set_message("Prêt ! Le combat commence.".to_string());
+            return Ok(());
+        }
+        if !self.partie.etat.est_tour_joueur() {
+            return Err("Attends ton tour !".to_string());
+        }
+        if self.anim_en_cours {
+            // On laisse le déplacement se terminer avant de passer le tour.
+            self.fin_tour_demandee = true;
+        } else {
+            self.cible_en_attente = None;
+            self.partie.terminer_tour_joueur();
+            self.monstre_attente = 0.0;
+        }
+        Ok(())
+    }
+
     /// Avance la simulation d'un pas de temps (logique pure, sans rendu).
     pub fn tick(&mut self, dt: f32) {
         // Synchronise le dernier message de combat vers l'historique du chat.
@@ -422,5 +541,104 @@ mod tests {
         sim.mettre_a_jour_fin_combat();
         assert_eq!(persistance.nombre_sauvegardes(), 0);
         assert_eq!(sim.mode, Mode::Combat);
+    }
+
+    #[test]
+    fn deplacer_exploration_valide() {
+        let persistance = PersistanceMemoire::nouvelle();
+        let mut sim = sim_pour_test(persistance.clone());
+        sim.mode = Mode::Exploration;
+        sim.partie.combat_termine = false;
+
+        let cible = Position::nouveau(2, 0);
+        let resultat = sim.appliquer(Commande::Deplacer(cible));
+        assert!(resultat.is_ok());
+        assert!(sim.anim_en_cours);
+        assert!(sim.chemin_anim.len() >= 2);
+        assert_eq!(sim.chemin_anim.first(), Some(&Position::nouveau(0, 0)));
+        assert_eq!(sim.chemin_anim.last(), Some(&cible));
+        assert_eq!(sim.message_jeu, "Déplacement vers (2, 0).");
+        assert_eq!(persistance.nombre_sauvegardes(), 0);
+    }
+
+    #[test]
+    fn deplacer_exploration_hors_carte_invalide() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.mode = Mode::Exploration;
+
+        let resultat = sim.appliquer(Commande::Deplacer(Position::nouveau(99, 99)));
+        assert!(resultat.is_err());
+        assert!(!sim.anim_en_cours);
+        assert_eq!(sim.message_jeu, "Hors de la carte.");
+    }
+
+    #[test]
+    fn deplacer_exploration_case_inaccessible() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.mode = Mode::Exploration;
+        let mur = Position::nouveau(1, 0);
+        sim.carte.set_case(&mur, TypeCase::Mur);
+
+        let resultat = sim.appliquer(Commande::Deplacer(mur));
+        assert!(resultat.is_err());
+        assert!(!sim.anim_en_cours);
+        assert_eq!(sim.message_jeu, "Case inaccessible (mur/eau).");
+    }
+
+    #[test]
+    fn fin_de_tour_valide_la_phase_de_placement() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.partie.placement_termine = false;
+
+        let resultat = sim.appliquer(Commande::FinDeTour);
+        assert!(resultat.is_ok());
+        assert!(sim.partie.placement_termine);
+        assert_eq!(sim.partie.message, "Prêt ! Le combat commence.");
+    }
+
+    #[test]
+    fn fin_de_tour_passe_la_main_au_monstre() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.partie.placement_termine = true;
+        assert!(sim.partie.etat.est_tour_joueur());
+
+        let resultat = sim.appliquer(Commande::FinDeTour);
+        assert!(resultat.is_ok());
+        assert_eq!(sim.partie.etat.camp_actif, crate::combat::Camp::Monstre);
+        assert!(!sim.fin_tour_demandee);
+        assert_eq!(sim.monstre_attente, 0.0);
+        assert_eq!(sim.partie.message, "Tour du monstre...");
+    }
+
+    #[test]
+    fn fin_de_tour_differee_pendant_une_animation() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.partie.placement_termine = true;
+        sim.anim_en_cours = true;
+
+        let resultat = sim.appliquer(Commande::FinDeTour);
+        assert!(resultat.is_ok());
+        assert!(sim.fin_tour_demandee);
+        assert!(sim.partie.etat.est_tour_joueur());
+    }
+
+    #[test]
+    fn fin_de_tour_hors_combat_invalide() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.mode = Mode::Exploration;
+
+        let resultat = sim.appliquer(Commande::FinDeTour);
+        assert!(resultat.is_err());
+    }
+
+    #[test]
+    fn deplacer_combat_hors_tour_invalide() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.partie.placement_termine = true;
+        sim.partie.etat.camp_actif = crate::combat::Camp::Monstre;
+
+        let resultat = sim.appliquer(Commande::Deplacer(Position::nouveau(1, 0)));
+        assert!(resultat.is_err());
+        assert!(!sim.anim_en_cours);
     }
 }

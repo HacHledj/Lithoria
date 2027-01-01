@@ -15,7 +15,9 @@ use mon_jeu_dragon::pathfinding::pathfinding_a_star;
 use mon_jeu_dragon::personnage::{CHEMIN_SAUVEGARDE, Heros};
 use mon_jeu_dragon::reseau::Action;
 use mon_jeu_dragon::sort::cases_dans_zone;
-use mon_jeu_dragon::{CANAUX_CHAT, CanalChat, MessageChat, Mode, PersistanceFichier, SimState};
+use mon_jeu_dragon::{
+    CANAUX_CHAT, CanalChat, Commande, MessageChat, Mode, PersistanceFichier, SimState,
+};
 
 use mon_jeu_dragon::{Contexte, Grille, Position, TypeCase};
 use serde::{Deserialize, Serialize};
@@ -562,8 +564,7 @@ impl App {
                             if self.sim.fin_tour_demandee {
                                 self.sim.fin_tour_demandee = false;
                                 self.sim.cible_en_attente = None;
-                                self.sim.partie.terminer_tour_joueur();
-                                self.sim.monstre_attente = 0.0;
+                                let _ = self.sim.appliquer(Commande::FinDeTour);
                             }
                         }
                     }
