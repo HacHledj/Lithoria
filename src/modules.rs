@@ -1111,11 +1111,12 @@ impl ModulesHud {
 
     /// Arrête le glissement en cours et applique l'emplacement magnétique.
     pub fn fin_glissement(&mut self) {
-        if let Some((i, _)) = self.glissage
-            && let Some((x, y, _, _)) = self.apercu_glissement
-        {
-            self.modules[i].position = (x, y);
+        if let Some((i, _)) = self.glissage {
+            if let Some((x, y, _, _)) = self.apercu_glissement {
+                self.modules[i].position = (x, y);
+            }
             self.modules[i].deplace = true;
+            self.modules[i].positionnee = true;
         }
         self.glissage = None;
         self.apercu_glissement = None;

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.7] - 2027-01-01
+
+### Fixed
+
+- `modules.rs` : `fin_glissement` n'enregistrait pas le déplacement magnétique (position snapée) : le drapeau `positionnee` n'était pas mis à `true`, ce qui faisait réinitialiser la position du module par défaut à la frame suivante et empêchait la sauvegarde après redémarrage.
+
 ## [0.36.6] - 2027-01-01
 
 ### Fixed
