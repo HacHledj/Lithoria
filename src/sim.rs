@@ -8,7 +8,7 @@ use crate::donnees::{Emplacement, Objet, monstre_par_defaut};
 use crate::ia::calculer_tour_ia;
 use crate::partie::{DELAI_TOUR_MONSTRE, MESSAGE_JEU, Partie};
 use crate::pathfinding::pathfinding_a_star;
-use crate::personnage::{CHEMIN_SAUVEGARDE, Caracteristiques, Heros, POINTS_PAR_NIVEAU};
+use crate::personnage::{Caracteristiques, Heros, POINTS_PAR_NIVEAU};
 use crate::{Contexte, Grille, Position};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -19,49 +19,14 @@ use std::sync::{Arc, Mutex};
 
 /// Abstraction de la sauvegarde du héros.
 ///
-/// `SimState` ne connaît plus le chemin disque : il appelle ce trait.
-/// Le client utilise l'adaptateur fichier ; les tests et le serveur
-/// peuvent utiliser l'adaptateur mémoire.
+/// `SimState` ne connaît pas le chemin disque : il appelle ce trait. Le serveur
+/// écrit dans le compte du joueur ; le client et les tests gardent en mémoire.
 pub trait PersistanceHeros: Send {
     fn sauvegarder(&self, heros: &Heros) -> Result<(), String>;
 }
 
-/// Adaptateur fichier : écrit le héros dans un fichier JSON configurable.
-/// Par défaut, `sauvegarde.json` (`CHEMIN_SAUVEGARDE`). Le serveur peut
-/// utiliser un chemin dédié (ex. `PersistanceFichier::nouveau("sauvegarde_serveur.json")`).
-#[derive(Debug, Clone)]
-pub struct PersistanceFichier {
-    chemin: String,
-}
-
-impl PersistanceFichier {
-    /// Crée un adaptateur qui écrit le héros dans `chemin`.
-    pub fn nouveau(chemin: impl Into<String>) -> Self {
-        PersistanceFichier {
-            chemin: chemin.into(),
-        }
-    }
-
-    /// Chemin du fichier de sauvegarde.
-    pub fn chemin(&self) -> &str {
-        &self.chemin
-    }
-}
-
-impl Default for PersistanceFichier {
-    fn default() -> Self {
-        PersistanceFichier::nouveau(CHEMIN_SAUVEGARDE)
-    }
-}
-
-impl PersistanceHeros for PersistanceFichier {
-    fn sauvegarder(&self, heros: &Heros) -> Result<(), String> {
-        heros.sauvegarder(&self.chemin)
-    }
-}
-
 /// Adaptateur mémoire : conserve les appels en mémoire, sans disque.
-/// Sert de no-op pour le serveur et de double de test pour compter les appels.
+/// Sert de no-op pour le client et de double de test pour compter les appels.
 #[derive(Debug, Default, Clone)]
 pub struct PersistanceMemoire {
     sauvegardes: Arc<Mutex<Vec<Heros>>>,
@@ -184,8 +149,6 @@ pub struct SimState {
     pub anim_en_cours: bool,
     pub cible_en_attente: Option<Position>,
     pub monstre_pos: Option<Position>,
-    /// Secondes écoulées depuis la mort du monstre de la carte.
-    pub absence_monstre: f32,
     pub pos_spawn: Position,
     pub monstre_visuel: (f32, f32),
     pub monstre_chemin_anim: Vec<Position>,
@@ -208,9 +171,6 @@ pub struct SimState {
     pub chat_saisie_active: bool,
     pub chat_notif: [u32; 4],
     pub mode: Mode,
-    /// Vrai si cette simulation fait autorité (solo / serveur). Faux pour un
-    /// client réseau : l'IA du monstre et les timers sont pilotés par le serveur.
-    pub autorite_locale: bool,
     pub monstre_attente: f32,
     pub combat_retourne: bool,
     pub message_jeu: String,
@@ -223,8 +183,6 @@ pub struct SimState {
 
 /// Vitesse des animations de déplacement (cases par seconde).
 pub const VITESSE_ANIMATION: f32 = 4.0;
-/// Délai (secondes) avant le retour d'un monstre vaincu.
-pub const DELAI_REAPPARITION_MONSTRE: f32 = 30.0;
 
 impl SimState {
     /// État de jeu neuf en exploration : héros et carte donnés, monstre sur la
@@ -248,7 +206,6 @@ impl SimState {
             anim_en_cours: false,
             cible_en_attente: None,
             monstre_pos,
-            absence_monstre: 0.0,
             pos_spawn,
             monstre_visuel: (0.0, 0.0),
             monstre_chemin_anim: Vec::new(),
@@ -268,7 +225,6 @@ impl SimState {
             chat_saisie_active: false,
             chat_notif: [0; 4],
             mode: Mode::Exploration,
-            autorite_locale: true,
             monstre_attente: 0.0,
             combat_retourne: false,
             message_jeu: "Explore la carte. Approche le monstre pour combattre !".to_string(),
@@ -564,9 +520,8 @@ impl SimState {
 
     /// Avance la simulation d'un pas de temps (logique pure, sans rendu).
     pub fn tick(&mut self, dt: f32) {
-        // Compte à rebours de la phase de placement (autorité locale uniquement).
-        if self.autorite_locale
-            && self.mode == Mode::Combat
+        // Compte à rebours de la phase de placement.
+        if self.mode == Mode::Combat
             && !self.partie.combat_termine
             && !self.partie.placement_termine
             && self.placement_timer_actif
@@ -589,8 +544,7 @@ impl SimState {
             self.partie.etat_joueur = self.partie.etat.clone();
         }
 
-        if self.autorite_locale
-            && self.mode == Mode::Combat
+        if self.mode == Mode::Combat
             && !self.partie.combat_termine
             && self.partie.placement_termine
             && !self.partie.etat.est_tour_joueur()
@@ -641,31 +595,14 @@ impl SimState {
             self.combat_retourne = true;
         }
         self.avancer_animations(dt);
-        // Le changement de carte sur une sortie est décidé par la simulation
-        // (serveur comme client local), après l'arrivée sur la case.
+        // Le changement de carte sur une sortie est décidé après l'arrivée sur
+        // la case.
         if self.mode == Mode::Exploration {
             self.verifier_sortie();
         }
-        self.faire_reapparaitre_monstre(dt);
         // Synchronise le chat de combat en fin de tick (capture aussi les
         // messages posés pendant le tick : IA monstre, timer, animations).
         self.synchroniser_chat_combat();
-    }
-
-    /// Le monstre vaincu revient sur sa case après un délai, dès que le héros
-    /// n'est pas à côté de celle-ci.
-    fn faire_reapparaitre_monstre(&mut self, dt: f32) {
-        if self.monstre_pos.is_some() {
-            self.absence_monstre = 0.0;
-        } else if self.autorite_locale && self.mode == Mode::Exploration {
-            self.absence_monstre += dt;
-            let spawn = self.carte.position_spawn_monstre();
-            if self.absence_monstre >= DELAI_REAPPARITION_MONSTRE
-                && self.pos_joueur.distance_chebyshev(&spawn) > 1
-            {
-                self.monstre_pos = Some(spawn);
-            }
-        }
     }
 
     /// Ajoute un message à l'historique du chat (borné) et signale le canal
@@ -746,8 +683,7 @@ impl SimState {
             self.pos_joueur = suivant;
             self.etape_anim += 1;
             self.progression_anim -= 1.0;
-            if self.autorite_locale
-                && let Some(mp) = self.monstre_pos
+            if let Some(mp) = self.monstre_pos
                 && self.pos_joueur.distance_chebyshev(&mp) <= 1
             {
                 self.partie
@@ -946,10 +882,8 @@ impl SimState {
 
     /// Gère le retour automatique après la fin d'un combat (butin, XP, sauvegarde).
     pub fn mettre_a_jour_fin_combat(&mut self) {
-        // Un client connecté ne distribue ni XP ni butin : le serveur le fait.
         // La défaite n'est traitée qu'une fois le monstre arrivé à l'écran.
-        if self.autorite_locale
-            && self.mode == Mode::Combat
+        if self.mode == Mode::Combat
             && self.partie.combat_termine
             && self.combat_retourne
             && !self.monstre_anim_en_cours
@@ -1029,7 +963,6 @@ mod tests {
             cible_en_attente: None,
             monstre_pos: None,
             pos_spawn: Position::nouveau(0, 0),
-            absence_monstre: 0.0,
             monstre_visuel: (0.0, 0.0),
             monstre_chemin_anim: Vec::new(),
             fin_tour_demandee: false,
@@ -1048,7 +981,6 @@ mod tests {
             chat_saisie_active: false,
             chat_notif: [0; 4],
             mode: Mode::Combat,
-            autorite_locale: true,
             monstre_attente: 0.0,
             combat_retourne: true,
             message_jeu: String::new(),
@@ -1056,19 +988,6 @@ mod tests {
             placement_timer_actif: true,
             persistance: Box::new(persistance),
         }
-    }
-
-    #[test]
-    fn client_connecte_ne_distribue_ni_xp_ni_sauvegarde() {
-        let persistance = PersistanceMemoire::nouvelle();
-        let mut sim = sim_pour_test(persistance.clone());
-        sim.autorite_locale = false;
-        sim.partie.combat_termine = true;
-        sim.partie.pv_monstre = 0;
-
-        sim.mettre_a_jour_fin_combat();
-        assert_eq!(persistance.nombre_sauvegardes(), 0);
-        assert_eq!(sim.heros.experience, 0);
     }
 
     #[test]
@@ -1140,17 +1059,6 @@ mod tests {
             sim.appliquer(Commande::ChoisirSort("Inconnu".to_string()))
                 .is_err()
         );
-    }
-
-    #[test]
-    fn monstre_reapparait_apres_le_delai() {
-        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
-        sim.mode = Mode::Exploration;
-        sim.monstre_pos = None;
-        sim.tick(DELAI_REAPPARITION_MONSTRE - 1.0);
-        assert_eq!(sim.monstre_pos, None);
-        sim.tick(2.0);
-        assert_eq!(sim.monstre_pos, Some(sim.carte.position_spawn_monstre()));
     }
 
     #[test]
@@ -1446,22 +1354,6 @@ mod tests {
         assert!(!sim.verifier_sortie());
         assert_eq!(sim.carte, carte);
         assert_eq!(sim.pos_joueur, Position::nouveau(0, 0));
-    }
-
-    #[test]
-    fn persistance_fichier_ecrit_au_chemin_configure() {
-        let chemin = std::env::temp_dir().join(format!(
-            "lithoria_test_persistance_{}.json",
-            std::process::id()
-        ));
-        let chemin_str = chemin.to_string_lossy().to_string();
-        let persistance = PersistanceFichier::nouveau(chemin_str.clone());
-        assert_eq!(persistance.chemin(), chemin_str);
-        let heros = Heros::par_defaut();
-        persistance.sauvegarder(&heros).unwrap();
-        let relu = Heros::charger(&chemin_str).unwrap();
-        assert_eq!(relu, heros);
-        let _ = std::fs::remove_file(&chemin);
     }
 
     #[test]

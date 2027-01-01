@@ -15,6 +15,10 @@ impl App {
         code: winit::keyboard::KeyCode,
         text: Option<winit::keyboard::SmolStr>,
     ) {
+        if self.etat_ecran.ecran != Ecran::EnJeu {
+            self.traiter_clavier_ecran_entree(code, text.as_deref());
+            return;
+        }
         if self.traiter_clavier_chat(code, text.clone()) {
             return;
         }
@@ -587,17 +591,7 @@ impl App {
                 let bx = (sw - bw) / 2.0;
                 let by = sh / 2.0 + 40.0;
                 if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
-                    self.etat_ecran.connecter();
-                    if let Some(addr) = self.etat_ecran.adresse_selectionnee() {
-                        match ClientReseau::connecter(&addr, &self.sim.heros.nom) {
-                            Ok(client) => {
-                                self.client = Some(client);
-                            }
-                            Err(e) => {
-                                self.etat_ecran.connexion_echouee(e.to_string());
-                            }
-                        }
-                    }
+                    self.etat_ecran.choisir_serveur();
                 }
                 // Bouton Retour.
                 let rbw = 120.0_f32;
@@ -606,13 +600,83 @@ impl App {
                 let rby = sh / 2.0 + 100.0;
                 if mx >= rbx && mx <= rbx + rbw && my >= rby && my <= rby + rbh {
                     self.etat_ecran.retour_titre();
-                    if let Some(c) = self.client.as_mut() {
-                        c.quitter();
-                    }
-                    self.client = None;
+                }
+            }
+            Ecran::Identification => {
+                let [pseudo, mot_de_passe, connexion, creation, retour] =
+                    Self::zones_identification(sw, sh);
+                let dans =
+                    |[x, y, w, h]: [f32; 4]| mx >= x && mx <= x + w && my >= y && my <= y + h;
+                if dans(pseudo) {
+                    self.etat_ecran.champ = Champ::Pseudo;
+                } else if dans(mot_de_passe) {
+                    self.etat_ecran.champ = Champ::MotDePasse;
+                } else if dans(connexion) {
+                    self.s_identifier(false);
+                } else if dans(creation) {
+                    self.s_identifier(true);
+                } else if dans(retour) {
+                    self.abandonner_identification();
                 }
             }
             Ecran::EnJeu => {}
+        }
+    }
+
+    /// Zones (x, y, largeur, hauteur) de l'écran d'identification : pseudo, mot
+    /// de passe, « Se connecter », « Créer un compte », « Retour ».
+    pub fn zones_identification(sw: f32, sh: f32) -> [[f32; 4]; 5] {
+        let cx = sw / 2.0;
+        let cy = sh / 2.0;
+        [
+            [cx - 150.0, cy - 90.0, 300.0, 36.0],
+            [cx - 150.0, cy - 20.0, 300.0, 36.0],
+            [cx - 205.0, cy + 70.0, 200.0, 44.0],
+            [cx + 5.0, cy + 70.0, 200.0, 44.0],
+            [cx - 60.0, cy + 130.0, 120.0, 36.0],
+        ]
+    }
+
+    fn s_identifier(&mut self, creer: bool) {
+        let Some(adresse) = self.etat_ecran.adresse_selectionnee() else {
+            return;
+        };
+        let Some(identification) = self.etat_ecran.identifiants(creer) else {
+            return;
+        };
+        match ClientReseau::connecter(&adresse, &identification) {
+            Ok(client) => self.client = Some(client),
+            Err(e) => self
+                .etat_ecran
+                .connexion_echouee(format!("Serveur injoignable ({}).", e.kind())),
+        }
+    }
+
+    fn abandonner_identification(&mut self) {
+        self.quitter_serveur();
+        self.etat_ecran.jouer();
+    }
+
+    /// Clavier hors du jeu : saisie du compte et navigation entre les écrans.
+    fn traiter_clavier_ecran_entree(&mut self, code: KeyCode, text: Option<&str>) {
+        match (self.etat_ecran.ecran, code) {
+            (Ecran::Titre, KeyCode::Enter | KeyCode::NumpadEnter) => self.etat_ecran.jouer(),
+            (Ecran::Serveurs, KeyCode::Enter | KeyCode::NumpadEnter) => {
+                self.etat_ecran.choisir_serveur()
+            }
+            (Ecran::Serveurs, KeyCode::Escape) => self.etat_ecran.retour_titre(),
+            (Ecran::Identification, KeyCode::Escape) => self.abandonner_identification(),
+            (Ecran::Identification, KeyCode::Tab) => self.etat_ecran.champ_suivant(),
+            (Ecran::Identification, KeyCode::Backspace) => self.etat_ecran.effacer(),
+            (Ecran::Identification, KeyCode::Enter | KeyCode::NumpadEnter) => {
+                self.s_identifier(false)
+            }
+            (Ecran::Identification, _) => {
+                if let Some(t) = text {
+                    self.etat_ecran.saisir(t);
+                }
+            }
+            _ => {}
         }
     }
     fn gerer_deselection_sort(&mut self, button: winit::event::MouseButton, mx: f32, my: f32) {
@@ -697,16 +761,22 @@ impl App {
                                 self.sauvegarder_preferences();
                                 event_loop.exit();
                             }
+                            "Changer de personnage" => {
+                                // Un personnage par compte : retour à l'identification.
+                                self.quitter_serveur();
+                                self.etat_ecran.choisir_serveur();
+                            }
+                            "Changer de serveur" => {
+                                self.quitter_serveur();
+                                self.etat_ecran.jouer();
+                            }
                             "Options" => {
                                 self.options_ouvert = true;
                                 self.options_onglet = 0;
                                 self.menu_principal_ouvert = false;
                                 self.sim.chat_saisie_active = false;
                             }
-                            _ => {
-                                self.sim.message_jeu = format!("{} : bientôt disponible", label);
-                                self.menu_principal_ouvert = false;
-                            }
+                            _ => {}
                         }
                         break;
                     }
@@ -1619,11 +1689,7 @@ impl App {
                 let bw = (w - 24.0).max(40.0);
                 let bh = 32.0;
                 if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
-                    if let Some(c) = self.client.as_mut() {
-                        let _ = c.envoyer_commande(Commande::FinDeTour);
-                    } else if !self.sim.partie.combat_termine
-                        && let Err(refus) = self.sim.appliquer(Commande::FinDeTour)
-                    {
+                    if let Err(refus) = self.envoyer(Commande::FinDeTour) {
                         eprintln!("Commande refusée : {}", refus);
                     }
                     self.mettre_a_jour_titre();
@@ -1779,13 +1845,8 @@ impl App {
                             vitalite,
                             sagesse,
                         };
-                        let resultat = match self.client.as_mut() {
-                            Some(c) => c
-                                .envoyer_commande(Commande::RepartirPoints(points))
-                                .map_err(|e| e.to_string()),
-                            None => self.sim.repartir_points(points),
-                        };
-                        self.message_panneau = match resultat {
+                        self.message_panneau = match self.envoyer(Commande::RepartirPoints(points))
+                        {
                             Ok(()) => "Caractéristiques mises à jour.".to_string(),
                             Err(e) => e,
                         };
@@ -1828,14 +1889,10 @@ impl App {
                             && my <= sy + slot_size
                             && self.sim.heros.equipement.lire(empl).is_some()
                         {
-                            self.message_panneau = match self.client.as_mut() {
-                                Some(c) => c
-                                    .envoyer_commande(Commande::Retirer(empl))
-                                    .err()
-                                    .map(|e| e.to_string())
-                                    .unwrap_or_default(),
-                                None => self.sim.retirer(empl).unwrap_or_else(|e| e),
-                            };
+                            self.message_panneau = self
+                                .envoyer(Commande::Retirer(empl))
+                                .err()
+                                .unwrap_or_default();
                             self.mettre_a_jour_titre();
                             return true;
                         }
@@ -1852,14 +1909,8 @@ impl App {
                         let cx = grid_x + col as f32 * (cell + gap);
                         let cy = grid_y + row as f32 * (cell + gap);
                         if mx >= cx && mx <= cx + cell && my >= cy && my <= cy + cell {
-                            self.message_panneau = match self.client.as_mut() {
-                                Some(c) => c
-                                    .envoyer_commande(Commande::Equiper(i))
-                                    .err()
-                                    .map(|e| e.to_string())
-                                    .unwrap_or_default(),
-                                None => self.sim.equiper(i).unwrap_or_else(|e| e),
-                            };
+                            self.message_panneau =
+                                self.envoyer(Commande::Equiper(i)).err().unwrap_or_default();
                             self.mettre_a_jour_titre();
                             return true;
                         }
@@ -2094,15 +2145,13 @@ impl App {
         false
     }
 
-    /// Sélectionne un sort, ici et sur le serveur quand on est connecté.
+    /// Sélectionne un sort, à l'écran et sur le serveur.
     fn choisir_sort(&mut self, nom: &str) {
         if self.sim.choisir_sort(nom).is_err() {
             return;
         }
-        if let Some(c) = self.client.as_mut()
-            && let Err(e) = c.envoyer_commande(Commande::ChoisirSort(nom.to_string()))
-        {
-            self.sim.message_jeu = e.to_string();
+        if let Err(e) = self.envoyer(Commande::ChoisirSort(nom.to_string())) {
+            self.sim.message_jeu = e;
         }
         self.sort_selectionne = true;
     }
@@ -2124,48 +2173,25 @@ impl App {
                         && !self.sim.partie.placement_termine
                     {
                         // Phase de placement : repositionnement du héros sans coût.
-                        if matches!(button, winit::event::MouseButton::Left) {
-                            if let Some(c) = self.client.as_mut() {
-                                if let Err(e) = c.envoyer_commande(Commande::Deplacer(pos)) {
-                                    eprintln!("Envoi de commande impossible : {}", e);
-                                }
-                            } else if self.sim.partie.placer_heros(&self.sim.carte, &pos) {
-                                self.sim.hero_visuel = (
-                                    self.sim.partie.pos_heros.x as f32,
-                                    self.sim.partie.pos_heros.y as f32,
-                                );
-                                self.sim
-                                    .partie
-                                    .set_message("Position de départ mise à jour.".to_string());
-                            } else {
-                                self.sim
-                                    .partie
-                                    .set_message("Case de placement invalide.".to_string());
-                            }
+                        if matches!(button, winit::event::MouseButton::Left)
+                            && let Err(e) = self.envoyer(Commande::Deplacer(pos))
+                        {
+                            eprintln!("Envoi de commande impossible : {}", e);
                         }
                     } else if self.sim.mode == Mode::Combat
                         && !self.sim.partie.combat_termine
                         && self.sim.partie.placement_termine
                     {
                         if !self.sim.partie.etat.est_tour_joueur() {
-                            self.sim
-                                .partie
-                                .set_message("Attends ton tour !".to_string());
+                            self.sim.message_jeu = "Attends ton tour !".to_string();
+                            self.mettre_a_jour_titre();
                         } else if matches!(button, winit::event::MouseButton::Left) {
                             // Mode lancement de sort : clic sur une case valide lance le sort.
                             if self.sort_selectionne {
                                 let valides = self.sim.partie.cases_de_sort(&self.sim.carte);
                                 if valides.contains(&pos) {
-                                    if let Some(c) = self.client.as_mut() {
-                                        if let Err(e) =
-                                            c.envoyer_commande(Commande::LancerSort(pos))
-                                        {
-                                            eprintln!("Envoi de commande impossible : {}", e);
-                                        }
-                                    } else if let Err(refus) =
-                                        self.sim.appliquer(Commande::LancerSort(pos))
-                                    {
-                                        eprintln!("Commande refusée : {}", refus);
+                                    if let Err(e) = self.envoyer(Commande::LancerSort(pos)) {
+                                        eprintln!("Envoi de commande impossible : {}", e);
                                     }
                                     // On garde la sélection pour permettre le spam du sort.
                                 } else {
@@ -2173,12 +2199,8 @@ impl App {
                                     self.sort_selectionne = false;
                                 }
                                 self.mettre_a_jour_titre();
-                            } else if let Some(c) = self.client.as_mut() {
-                                if let Err(e) = c.envoyer_commande(Commande::Deplacer(pos)) {
-                                    eprintln!("Envoi de commande impossible : {}", e);
-                                }
-                            } else if let Err(refus) = self.sim.appliquer(Commande::Deplacer(pos)) {
-                                eprintln!("Commande refusée : {}", refus);
+                            } else if let Err(e) = self.envoyer(Commande::Deplacer(pos)) {
+                                eprintln!("Envoi de commande impossible : {}", e);
                             }
                         }
                     }
@@ -2192,12 +2214,8 @@ impl App {
         if !matches!(button, winit::event::MouseButton::Left) {
             return;
         }
-        if let Some(c) = self.client.as_mut() {
-            if let Err(e) = c.envoyer_commande(Commande::Deplacer(pos)) {
-                eprintln!("Envoi de commande impossible : {}", e);
-            }
-        } else if let Err(refus) = self.sim.appliquer(Commande::Deplacer(pos)) {
-            eprintln!("Commande refusée : {}", refus);
+        if let Err(e) = self.envoyer(Commande::Deplacer(pos)) {
+            eprintln!("Envoi de commande impossible : {}", e);
         }
     }
 
@@ -2379,19 +2397,11 @@ impl App {
                 self.fermer_panneaux();
                 return true;
             }
-            if self.client.is_some() {
-                if let Some(c) = self.client.as_mut() {
-                    c.quitter();
-                }
-                self.client = None;
-                self.deconnexion_serveur = None;
-                self.sim.mode = Mode::Exploration;
-                self.sim.message_jeu = "Serveur quitté.".to_string();
-                self.mettre_a_jour_titre();
-                return true;
-            }
+            self.menu_principal_ouvert = true;
+            self.sim.chat_saisie_active = false;
+            self.mettre_a_jour_titre();
+            return true;
         }
-        if code == KeyCode::ControlLeft || code == KeyCode::ControlRight { /* handled */ }
 
         // Panneaux
         if self.sim.mode == Mode::Exploration {
@@ -2541,15 +2551,8 @@ impl App {
         if self.sim.mode == Mode::Combat
             && !self.sim.partie.combat_termine
             && self.est_raccourci_fin_de_tour(code, text.as_deref())
-            && self.deconnexion_serveur.is_none()
         {
-            let resultat = match self.client.as_mut() {
-                Some(c) => c
-                    .envoyer_commande(Commande::FinDeTour)
-                    .map_err(|e| e.to_string()),
-                None => self.sim.appliquer(Commande::FinDeTour),
-            };
-            match resultat {
+            match self.envoyer(Commande::FinDeTour) {
                 Ok(()) => {
                     self.mettre_a_jour_titre();
                     return;
@@ -2596,40 +2599,6 @@ impl App {
                     self.mettre_a_jour_titre();
                     return;
                 }
-            }
-
-            // Réseau
-            if self.client.is_some() || self.deconnexion_serveur.is_some() {
-                if self.deconnexion_serveur.is_some() {
-                    // État explicite de déconnexion : R tente la reconnexion,
-                    // Échap (traité plus haut) revient en mode local.
-                    if code == KeyCode::KeyR {
-                        self.tenter_reconnexion();
-                    }
-                    self.mettre_a_jour_titre();
-                    return;
-                }
-                let mut perte: Option<String> = None;
-                if let Some(c) = self.client.as_mut() {
-                    c.mettre_a_jour();
-                    if !c.connecte {
-                        perte = Some(
-                            c.refus
-                                .clone()
-                                .unwrap_or_else(|| "Connexion perdue.".to_string()),
-                        );
-                    }
-                }
-                if let Some(raison) = perte {
-                    self.client = None;
-                    self.deconnexion_serveur = Some(raison.clone());
-                    self.sim.message_jeu = format!(
-                        "Connexion au serveur perdue : {}. R : se reconnecter | Échap : revenir en local.",
-                        raison
-                    );
-                }
-                self.mettre_a_jour_titre();
-                return;
             }
         }
         self.mettre_a_jour_titre();

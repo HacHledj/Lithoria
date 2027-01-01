@@ -3,7 +3,7 @@
 
 use glam::Vec3;
 use mon_jeu_dragon::cartes::{CARTE_DEPART, charger_map};
-use mon_jeu_dragon::client::{ClientReseau, Ecran, EtatEntree};
+use mon_jeu_dragon::client::{Champ, ClientReseau, Ecran, EtatEntree};
 use mon_jeu_dragon::donnees::{Emplacement, charger_objets};
 use mon_jeu_dragon::formes;
 use mon_jeu_dragon::modules::{
@@ -11,10 +11,10 @@ use mon_jeu_dragon::modules::{
 };
 use mon_jeu_dragon::moteur3d::Moteur3D;
 use mon_jeu_dragon::partie::Partie;
-use mon_jeu_dragon::personnage::{CHEMIN_SAUVEGARDE, Caracteristiques, Heros};
+use mon_jeu_dragon::personnage::{Caracteristiques, Heros};
 use mon_jeu_dragon::sort::cases_dans_zone;
 use mon_jeu_dragon::{
-    CANAUX_CHAT, CanalChat, Commande, MessageChat, Mode, PersistanceFichier, SimState,
+    CANAUX_CHAT, CanalChat, Commande, MessageChat, Mode, PersistanceMemoire, SimState,
 };
 use mon_jeu_dragon::{Grille, Position, TypeCase};
 use serde::{Deserialize, Serialize};
@@ -100,8 +100,6 @@ struct App {
     alt_down: bool,
     // Vrai si un sort est sélectionné (mode lancement de sort).
     sort_selectionne: bool,
-    /// Héros solo, conservé pendant la connexion à un serveur.
-    heros_local: Option<Heros>,
     // Modules du HUD (micro menu et panneaux fiche / sorts / inventaire).
     modules: ModulesHud,
     // Modifications en attente dans la fiche (points a ajouter par caracteristique).
@@ -131,8 +129,6 @@ struct App {
     etat_ecran: EtatEntree,
     // Réseau.
     client: Option<ClientReseau>,
-    // Raison explicite de la déconnexion serveur (R = reconnecter, Échap = local).
-    deconnexion_serveur: Option<String>,
     // Temps.
     dernier_instant: Option<Instant>,
     mouse_pos: (f32, f32),
@@ -356,35 +352,30 @@ impl App {
                 m.taille.1 = min.1;
             }
         }
-        // Le héros local est mis de côté pendant la connexion : celui du serveur
-        // le remplace et ne doit jamais finir dans la sauvegarde locale.
-        if self.client.is_some() {
-            if self.heros_local.is_none() {
-                self.heros_local = Some(self.sim.heros.clone());
+        // Le serveur fait autorité : le client affiche l'état reçu.
+        if let Some(etat) = self.client.as_ref().and_then(|c| c.etat.as_ref()) {
+            let avant = self.resume_titre();
+            let etait_en_combat = self.sim.mode == Mode::Combat;
+            etat.appliquer_sur(&mut self.sim);
+            self.sim.synchroniser_chat_combat();
+            // Issue du combat (victoire, butin, défaite).
+            if etait_en_combat && self.sim.mode == Mode::Exploration {
+                let message = self.sim.message_jeu.clone();
+                self.sim
+                    .ajouter_message_chat(CanalChat::Combat, String::new(), message);
             }
-        } else if let Some(heros) = self.heros_local.take() {
-            self.sim.heros = heros;
-            self.sim.mode = Mode::Exploration;
+            let connexion = self.etat_ecran.ecran != Ecran::EnJeu;
+            if connexion {
+                self.etat_ecran.connexion_reussie();
+            }
+            if connexion || avant != self.resume_titre() {
+                self.mettre_a_jour_titre();
+            }
         }
-        // En mode connecté, le serveur fait autorité : l'IA du monstre et les
-        // timers de placement ne doivent pas être rejoués localement.
-        self.sim.autorite_locale = self.client.is_none();
-        // Avance la simulation headless (chat combat, placement, tour monstre).
-        self.sim.tick(dt);
         // Si le sort sélectionné n'est plus lançable (grisé), on le désélectionne.
         if self.sort_selectionne && !self.sim.partie.sort_lancable(&self.sim.partie.sort) {
             self.sort_selectionne = false;
             self.mettre_a_jour_titre();
-        }
-        // En mode connecté, le client se contente d'afficher la carte, les
-        // sorties, le monstre et la position visuelle reçus du serveur dans
-        // EtatSim (aucune autorité locale).
-        if let Some(etat) = self.client.as_ref().and_then(|c| c.etat.as_ref()) {
-            etat.appliquer_sur(&mut self.sim);
-            // Transition d'écran : connexion réussie.
-            if self.etat_ecran.ecran != Ecran::EnJeu {
-                self.etat_ecran.connexion_reussie();
-            }
         }
         if let Some(m) = self.moteur.as_mut() {
             let px = self.sim.hero_visuel.0;
@@ -396,18 +387,42 @@ impl App {
         }
     }
 
-    /// Tente de rétablir la connexion au serveur local après une déconnexion.
-    fn tenter_reconnexion(&mut self) {
-        match ClientReseau::connecter(mon_jeu_dragon::reseau::ADRESSE_LOCALE, &self.sim.heros.nom) {
-            Ok(client) => {
-                self.client = Some(client);
-                self.deconnexion_serveur = None;
-                self.sim.message_jeu = "Reconnecté au serveur local.".to_string();
-            }
-            Err(e) => {
-                self.deconnexion_serveur = Some(format!("Reconnexion impossible : {}", e));
-            }
+    /// Éléments de l'état affichés dans le titre de la fenêtre.
+    fn resume_titre(&self) -> (Mode, String, u32, u64) {
+        (
+            self.sim.mode,
+            self.sim.message_jeu.clone(),
+            self.sim.placement_timer as u32,
+            self.sim.partie.message_seq,
+        )
+    }
+
+    /// Envoie une commande au serveur.
+    fn envoyer(&mut self, commande: Commande) -> Result<(), String> {
+        match self.client.as_mut() {
+            Some(c) => c.envoyer_commande(commande).map_err(|e| e.to_string()),
+            None => Err("Aucune connexion au serveur.".to_string()),
         }
+    }
+
+    /// Ferme la connexion et oublie l'état de la partie.
+    fn quitter_serveur(&mut self) {
+        if let Some(mut c) = self.client.take() {
+            c.quitter();
+        }
+        let canaux = self.sim.chat_canaux_actifs;
+        self.sim = nouvelle_sim_affichage();
+        self.sim.chat_canaux_actifs = canaux;
+        for m in Module::PANNEAUX {
+            self.modules.afficher(m, false);
+        }
+        self.message_panneau.clear();
+        self.menu_principal_ouvert = false;
+        self.options_ouvert = false;
+        self.sort_selectionne = false;
+        self.drag_sort = None;
+        self.sort_dragging = false;
+        self.mettre_a_jour_titre();
     }
 
     /// Avance ou recule la camera sur le personnage (molette de la souris).
@@ -521,19 +536,24 @@ impl ApplicationHandler for App {
     }
 }
 
-fn main() {
+/// `SimState` du client : copie d'affichage de l'état reçu du serveur.
+fn nouvelle_sim_affichage() -> SimState {
     let carte = charger_map(CARTE_DEPART).unwrap_or_else(|e| {
         eprintln!("{CARTE_DEPART} : {e}");
         Grille::nouvelle(8, 8, TypeCase::Herbe)
     });
-    let heros = Heros::charger(CHEMIN_SAUVEGARDE).unwrap_or_else(|_| Heros::nouveau_joueur());
     let mut sim = SimState::nouveau(
-        heros.clone(),
+        Heros::nouveau_joueur(),
         carte,
-        Box::new(PersistanceFichier::default()),
+        Box::new(PersistanceMemoire::nouvelle()),
     );
     sim.carte_chemin = CARTE_DEPART.to_string();
     sim.objets = charger_objets();
+    sim
+}
+
+fn main() {
+    let sim = nouvelle_sim_affichage();
     let mut modules = ModulesHud::nouveau();
     modules.ajouter_module(Module::BarreSortsObjets2);
     modules.afficher(Module::MicroMenu, true);
@@ -632,7 +652,7 @@ fn main() {
     }
     if !barre_sorts_charge {
         // Par défaut : remplir avec les premiers sorts du héros.
-        for (i, s) in heros.sorts.iter().take(36).enumerate() {
+        for (i, s) in sim.heros.sorts.iter().take(36).enumerate() {
             let row = i / 12;
             let idx = i % 12;
             match row {
@@ -684,10 +704,8 @@ fn main() {
         chat_track_y: 0.0,
         chat_track_h: 0.0,
         sort_selectionne: false,
-        heros_local: None,
         etat_ecran: EtatEntree::default(),
         client: None,
-        deconnexion_serveur: None,
         dernier_instant: None,
         mouse_pos: (0.0, 0.0),
         zoom_camera: 1.0,

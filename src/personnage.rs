@@ -473,20 +473,25 @@ impl Heros {
         let json = fs::read_to_string(chemin).map_err(|e| format!("Erreur de lecture : {}", e))?;
         let mut heros: Heros = serde_json::from_str(&json)
             .map_err(|e| format!("Erreur de désérialisation : {}", e))?;
+        heros.migrer();
+        Ok(heros)
+    }
+
+    /// Met à niveau une fiche relue d'une sauvegarde.
+    pub(crate) fn migrer(&mut self) {
         // Migration orthographique : ancienne valeur « Héro » -> « Héros ».
-        if heros.nom == "Héro" {
-            heros.nom = "Héros".to_string();
+        if self.nom == "Héro" {
+            self.nom = "Héros".to_string();
         }
-        if heros.classe == "Héro" {
-            heros.classe = "Héros".to_string();
+        if self.classe == "Héro" {
+            self.classe = "Héros".to_string();
         }
         // Une sauvegarde « Dev » redevient normale hors version développeur.
-        if !cfg!(feature = "dev") && heros.classe == CLASSE_DEV {
-            heros.classe = classe_par_defaut().nom;
-            heros.sorts.clear();
+        if !cfg!(feature = "dev") && self.classe == CLASSE_DEV {
+            self.classe = classe_par_defaut().nom;
+            self.sorts.clear();
         }
-        heros.completer_sorts();
-        Ok(heros)
+        self.completer_sorts();
     }
 }
 

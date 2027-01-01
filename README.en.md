@@ -64,21 +64,27 @@ Feedback and tests are welcome.
 
 ## Run the game
 
+The game runs through a server: start it first, in one terminal.
+
+```bash
+cd mon-jeu-dragon
+cargo run --bin serveur          # 127.0.0.1:7878
+```
+
+Then, in a second terminal:
+
 ```bash
 cd mon-jeu-dragon
 cargo run --bin mon-jeu-dragon
 ```
 
-## Other binaries
+On first launch, create an account on the login screen.
+
+Developer build ("Dev" class with every spell, separate accounts in `comptes_dev/`): add `--features dev` to both commands.
 
 ```bash
-cargo run --bin serveur          # multiplayer server (127.0.0.1:7878)
-```
-
-Developer build ("Dev" class with every spell, separate `sauvegarde_dev.json` save):
-
-```bash
-cargo run --features dev
+cargo run --features dev --bin serveur
+cargo run --features dev --bin mon-jeu-dragon
 ```
 
 ## Check

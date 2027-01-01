@@ -9,44 +9,40 @@ impl App {
             .unwrap_or(0.016)
             .clamp(0.0, 0.1);
         self.dernier_instant = Some(now);
+        self.traiter_reseau();
         self.update(dt);
+    }
 
-        // Réseau : mise à jour réseau chaque frame.
-        if self.client.is_some() {
-            let mut perte: Option<String> = None;
-            if let Some(c) = self.client.as_mut() {
-                c.mettre_a_jour();
-                // Intègre les messages de chat reçus du serveur.
-                let recus = std::mem::take(&mut c.chat_recus);
-                for (canal_nom, expediteur, texte, _seq) in recus {
-                    if let Some(canal) = CanalChat::depuis_nom(&canal_nom) {
-                        self.sim.ajouter_message_chat(canal, expediteur, texte);
-                    }
-                }
-                if !c.connecte {
-                    perte = Some(
-                        c.refus
-                            .clone()
-                            .unwrap_or_else(|| "Connexion perdue.".to_string()),
-                    );
-                }
-            }
-            if let Some(raison) = perte {
-                self.client = None;
-                self.deconnexion_serveur = Some(raison.clone());
-                self.etat_ecran.deconnexion(raison.clone());
-                self.sim.message_jeu = format!(
-                    "Connexion au serveur perdue : {}. R : se reconnecter | Échap : revenir en local.",
-                    raison
-                );
+    /// Reçoit les messages du serveur et gère refus et déconnexion.
+    fn traiter_reseau(&mut self) {
+        let Some(c) = self.client.as_mut() else {
+            return;
+        };
+        c.mettre_a_jour();
+        let recus = std::mem::take(&mut c.chat_recus);
+        let connecte = c.connecte;
+        // Avant le jeu, un refus met fin à la tentative d'identification.
+        let refus = c.refus.clone();
+        for (canal_nom, expediteur, texte, _seq) in recus {
+            if let Some(canal) = CanalChat::depuis_nom(&canal_nom) {
+                self.sim.ajouter_message_chat(canal, expediteur, texte);
             }
         }
-
-        // Auto retour combat (logique déplacée dans SimState).
-        self.sim.mettre_a_jour_fin_combat();
+        if self.etat_ecran.ecran == Ecran::EnJeu {
+            if !connecte {
+                self.quitter_serveur();
+                self.etat_ecran
+                    .deconnexion("Connexion au serveur perdue.".to_string());
+            }
+        } else if refus.is_some() || !connecte {
+            self.quitter_serveur();
+            self.etat_ecran
+                .connexion_echouee(refus.unwrap_or_else(|| "Connexion perdue.".to_string()));
+        }
     }
 
     pub fn dessiner_hud(&mut self) {
+        let curseur_visible_entree = (self.temps_ui * 2.0).floor() as i32 % 2 == 0;
         // Écran d'entrée (titre / connexion) : on n'affiche pas le HUD de jeu.
         if self.etat_ecran.ecran != Ecran::EnJeu {
             if let Some(m) = self.moteur.as_mut() {
@@ -85,6 +81,16 @@ impl App {
                             20.0,
                             [1.0, 1.0, 1.0, 1.0],
                         );
+                        if let Some(err) = self.etat_ecran.erreur.as_ref() {
+                            let te = m.ui_text_largeur(err, 16.0);
+                            m.ui_text(
+                                (sw - te) / 2.0,
+                                sh / 2.0 + 130.0,
+                                err,
+                                16.0,
+                                [1.0, 0.4, 0.4, 1.0],
+                            );
+                        }
                     }
                     Ecran::Serveurs => {
                         let title = "Serveurs";
@@ -121,30 +127,12 @@ impl App {
                                 [0.7, 0.7, 0.7, 1.0],
                             );
                         }
-                        if let Some(err) = self.etat_ecran.erreur.as_ref() {
-                            m.ui_text(
-                                sw / 2.0 - 200.0,
-                                sh / 2.0 + 10.0,
-                                err,
-                                14.0,
-                                [1.0, 0.4, 0.4, 1.0],
-                            );
-                        }
-                        if self.etat_ecran.en_connexion {
-                            m.ui_text(
-                                sw / 2.0 - 80.0,
-                                sh / 2.0 + 10.0,
-                                "Connexion...",
-                                16.0,
-                                [0.8, 0.8, 1.0, 1.0],
-                            );
-                        }
                         let bw = 200.0_f32;
                         let bh = 44.0_f32;
                         let bx = (sw - bw) / 2.0;
                         let by = sh / 2.0 + 40.0;
                         m.ui_rect(bx, by, bw, bh, [0.2, 0.5, 0.3, 1.0]);
-                        let pt = "Se connecter";
+                        let pt = "Continuer";
                         let tp = m.ui_text_largeur(pt, 18.0);
                         m.ui_text(
                             bx + (bw - tp) / 2.0,
@@ -167,6 +155,73 @@ impl App {
                             16.0,
                             [1.0, 1.0, 1.0, 1.0],
                         );
+                    }
+                    Ecran::Identification => {
+                        let e = &self.etat_ecran;
+                        let [pseudo, mot_de_passe, connexion, creation, retour] =
+                            App::zones_identification(sw, sh);
+                        let titre = "Ton compte";
+                        let tw = m.ui_text_largeur(titre, 32.0);
+                        m.ui_text(
+                            (sw - tw) / 2.0,
+                            sh / 2.0 - 170.0,
+                            titre,
+                            32.0,
+                            [1.0, 0.9, 0.5, 1.0],
+                        );
+                        let masque = "*".repeat(e.mot_de_passe.chars().count());
+                        for ([x, y, w, h], libelle, valeur, champ) in [
+                            (pseudo, "Pseudo", e.pseudo.as_str(), Champ::Pseudo),
+                            (
+                                mot_de_passe,
+                                "Mot de passe",
+                                masque.as_str(),
+                                Champ::MotDePasse,
+                            ),
+                        ] {
+                            let actif = e.champ == champ;
+                            m.ui_text(x, y - 20.0, libelle, 14.0, [0.8, 0.8, 0.8, 1.0]);
+                            let fond = if actif {
+                                [0.25, 0.35, 0.55, 1.0]
+                            } else {
+                                [0.18, 0.18, 0.28, 1.0]
+                            };
+                            m.ui_rect(x, y, w, h, fond);
+                            let curseur = if actif && curseur_visible_entree {
+                                "|"
+                            } else {
+                                ""
+                            };
+                            m.ui_text(
+                                x + 10.0,
+                                y + (h - 16.0) / 2.0,
+                                &format!("{}{}", valeur, curseur),
+                                16.0,
+                                [1.0, 1.0, 1.0, 1.0],
+                            );
+                        }
+                        for ([x, y, w, h], libelle, fond) in [
+                            (connexion, "Se connecter", [0.2, 0.5, 0.3, 1.0]),
+                            (creation, "Créer un compte", [0.2, 0.3, 0.5, 1.0]),
+                            (retour, "Retour", [0.3, 0.2, 0.2, 1.0]),
+                        ] {
+                            m.ui_rect(x, y, w, h, fond);
+                            let tl = m.ui_text_largeur(libelle, 16.0);
+                            m.ui_text(
+                                x + (w - tl) / 2.0,
+                                y + (h - 16.0) / 2.0,
+                                libelle,
+                                16.0,
+                                [1.0, 1.0, 1.0, 1.0],
+                            );
+                        }
+                        let (message, couleur) = if e.en_connexion {
+                            ("Connexion...", [0.8, 0.8, 1.0, 1.0])
+                        } else {
+                            (e.erreur.as_deref().unwrap_or(""), [1.0, 0.4, 0.4, 1.0])
+                        };
+                        let tm = m.ui_text_largeur(message, 16.0);
+                        m.ui_text((sw - tm) / 2.0, sh / 2.0 + 35.0, message, 16.0, couleur);
                     }
                     Ecran::EnJeu => {}
                 }
@@ -211,116 +266,18 @@ impl App {
         };
         let curseur_visible = (self.temps_ui * 2.0).floor() as i32 % 2 == 0;
         if let Some(m) = self.moteur.as_mut() {
-            if self.client.is_some() || self.deconnexion_serveur.is_some() {
-                m.ui_text(20.0, 40.0, "EN LIGNE", 24.0, [1.0, 0.65, 0.0, 1.0]);
-                let mut y = 66.0;
-                if let Some(raison) = self.deconnexion_serveur.as_ref() {
-                    let sw = m.size.width as f32;
-                    let sh = m.size.height as f32;
-                    let pw = 620.0_f32;
-                    let ph = 190.0_f32;
-                    let px = ((sw - pw) / 2.0).max(0.0);
-                    let py = ((sh - ph) / 2.0).max(0.0);
-                    m.ui_rect(px, py, pw, ph, [0.08, 0.06, 0.1, 0.95]);
-                    m.ui_rect(px, py, pw, 2.0, [1.0, 0.4, 0.4, 1.0]);
-                    m.ui_text(
-                        px + 20.0,
-                        py + 18.0,
-                        "CONNEXION AU SERVEUR PERDUE",
-                        24.0,
-                        [1.0, 0.4, 0.4, 1.0],
-                    );
-                    m.ui_text(px + 20.0, py + 58.0, raison, 18.0, [1.0, 1.0, 1.0, 1.0]);
-                    m.ui_text(
-                        px + 20.0,
-                        py + 100.0,
-                        "R : se reconnecter au serveur local",
-                        18.0,
-                        [0.83, 0.88, 1.0, 1.0],
-                    );
-                    m.ui_text(
-                        px + 20.0,
-                        py + 130.0,
-                        "Échap : revenir en mode local",
-                        18.0,
-                        [0.83, 0.88, 1.0, 1.0],
-                    );
-                } else if let Some(c) = self.client.as_ref() {
-                    match c.etat.as_ref() {
-                        Some(etat) => {
-                            let mode = match etat.mode {
-                                Mode::Exploration => "Exploration",
-                                Mode::Combat => "Combat",
-                            };
-                            let lignes = [
-                                format!(
-                                    "{} | position ({}, {})",
-                                    mode, etat.pos_joueur.x, etat.pos_joueur.y
-                                ),
-                                format!(
-                                    "Héros : {} niveau {} | {} XP",
-                                    etat.heros.nom, etat.heros.niveau, etat.heros.experience
-                                ),
-                                etat.message_jeu.clone(),
-                            ];
-                            for ligne in &lignes {
-                                m.ui_text(20.0, y, ligne, 18.0, [0.83, 0.83, 0.83, 1.0]);
-                                y += 20.0;
-                            }
-                            if let Some(combat) = etat.combat.as_ref() {
-                                let infos = [
-                                    format!(
-                                        "Combat tour {} | PA {}/{} PM {}/{}",
-                                        combat.tour,
-                                        combat.pa,
-                                        combat.pa_max,
-                                        combat.pm,
-                                        combat.pm_max
-                                    ),
-                                    format!(
-                                        "Héros {} PV | {} {} PV",
-                                        combat.pv_heros, combat.nom_monstre, combat.pv_monstre
-                                    ),
-                                    combat.message.clone(),
-                                ];
-                                for ligne in &infos {
-                                    m.ui_text(20.0, y, ligne, 18.0, [1.0, 0.8, 0.6, 1.0]);
-                                    y += 20.0;
-                                }
-                            }
-                        }
-                        None => {
-                            m.ui_text(
-                                20.0,
-                                y,
-                                "Connexion au serveur...",
-                                18.0,
-                                [0.83, 0.83, 0.83, 1.0],
-                            );
-                            y += 20.0;
-                        }
-                    }
-                    if let Some(refus) = c.refus.as_ref() {
-                        m.ui_text(
-                            20.0,
-                            y,
-                            &format!("Refus : {}", refus),
-                            18.0,
-                            [1.0, 0.4, 0.4, 1.0],
-                        );
-                    }
-                }
+            if let Some(refus) = self.client.as_ref().and_then(|c| c.refus.as_ref()) {
+                m.ui_text(
+                    20.0,
+                    40.0,
+                    &format!("Refus : {}", refus),
+                    18.0,
+                    [1.0, 0.4, 0.4, 1.0],
+                );
             }
             // Modules de combat : visibles uniquement pendant un combat.
             for module_combat in [Module::OrdreCombattants, Module::FinDeTour] {
-                if self.sim.mode == Mode::Combat
-                    || (self.client.is_some()
-                        && self
-                            .client
-                            .as_ref()
-                            .and_then(|c| c.etat.as_ref())
-                            .is_some_and(|e| e.combat.is_some()))
-                {
+                if self.sim.mode == Mode::Combat {
                     let m = self.modules.get_mut(module_combat);
                     if !m.actif {
                         m.actif = true;

@@ -29,7 +29,9 @@ impl App {
 
     pub fn mettre_a_jour_titre(&self) {
         if let Some(w) = self.window.as_ref() {
-            let titre = if self.panneau_ouvert() {
+            let titre = if self.etat_ecran.ecran != Ecran::EnJeu {
+                "Lithoria 3D".to_string()
+            } else if self.panneau_ouvert() {
                 format!("Lithoria 3D | {}", self.message_panneau)
             } else if self.sim.mode == Mode::Combat {
                 if !self.sim.partie.placement_termine && self.sim.placement_timer_actif {

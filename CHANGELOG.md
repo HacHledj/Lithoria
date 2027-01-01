@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.40.0] - 2027-01-01
+
+### Added
+
+- Comptes avec mot de passe : écran d'identification après le choix du serveur (créer un compte ou se connecter). Le mot de passe est enregistré haché (Argon2) dans le dossier `comptes/` du serveur.
+- Chaque compte a son propre héros, sauvegardé sur le serveur. Le premier compte créé reprend la sauvegarde existante la plus avancée.
+- Le monstre d'une carte est partagé : il disparaît pour les autres joueurs pendant un combat et jusqu'à sa réapparition.
+
+### Changed
+
+- Le jeu passe entièrement par le serveur : il faut le lancer avant de jouer. Quitter ou perdre la connexion ramène à l'écran-titre.
+- « Changer de personnage » ramène à l'identification.
+- Le client n'envoie le mot de passe qu'à un serveur situé sur la même machine, la connexion n'étant pas encore chiffrée.
+
+### Removed
+
+- Mode hors ligne et sauvegarde côté client.
+- Ancien message « Mode JEU » hérité du prototype, remplacé par une consigne de placement.
+
+### Fixed
+
+- Le dernier message d'un combat n'est plus écrasé dans le Chat.
+
 ## [0.39.1] - 2027-01-01
 
 ### Fixed

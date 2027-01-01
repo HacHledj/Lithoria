@@ -25,8 +25,16 @@ pub const ADRESSE_LOCALE: &str = "127.0.0.1:7878";
 /// Message envoyé par un client au serveur.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MessageClient {
-    /// Entrer sur le serveur.
-    Rejoindre { nom: String },
+    /// Entrer sur le serveur avec un compte existant.
+    Connexion {
+        pseudo: String,
+        mot_de_passe: String,
+    },
+    /// Créer un compte puis entrer sur le serveur.
+    Inscription {
+        pseudo: String,
+        mot_de_passe: String,
+    },
     /// Demander une commande de jeu (le serveur décide si elle est valide).
     Commande(Commande),
     /// Envoyer un message de chat sur un canal (Global ou Map).
@@ -90,6 +98,8 @@ pub struct EtatCombatReseau {
     pub sort_courant: String,
     /// Dernier sort lancé (numéro, case visée), pour orienter le héros.
     pub dernier_sort: Option<(u32, Position)>,
+    /// Secondes restantes de la phase de placement.
+    pub placement_restant: u32,
 }
 
 /// Instantané autoritaire du `SimState` du serveur.
@@ -149,6 +159,7 @@ impl EtatSim {
                 po_bonus: p.po_bonus,
                 sort_courant: p.sort.nom.clone(),
                 dernier_sort: p.dernier_sort,
+                placement_restant: sim.placement_timer.max(0.0).ceil() as u32,
             })
         } else {
             None
@@ -231,6 +242,7 @@ impl EtatSim {
                     .get(partie.sort.caracteristique);
             }
             sim.partie = partie;
+            sim.placement_timer = combat.placement_restant as f32;
             sim.monstre_pos = Some(combat.pos_monstre);
             sim.monstre_visuel = self.monstre_visuel;
             // Évite qu'une animation d'exploration résiduelle ne fasse
@@ -258,8 +270,12 @@ pub fn ecrire_message<W: Write, T: Serialize>(sortie: &mut W, message: &T) -> st
 
 /// Longueur maximale d'un message de chat (caractères).
 pub const LONGUEUR_MAX_CHAT: usize = 200;
-/// Longueur maximale d'un nom de joueur (caractères).
+/// Longueurs autorisées d'un pseudo (caractères).
+pub const LONGUEUR_MIN_PSEUDO: usize = 3;
 pub const LONGUEUR_MAX_NOM: usize = 20;
+/// Longueurs autorisées d'un mot de passe (caractères).
+pub const LONGUEUR_MIN_MOT_DE_PASSE: usize = 6;
+pub const LONGUEUR_MAX_MOT_DE_PASSE: usize = 64;
 /// Taille maximale d'une ligne envoyée par un client au serveur.
 pub const TAILLE_MAX_MESSAGE_CLIENT: u64 = 4 * 1024;
 /// Taille maximale d'une ligne envoyée par le serveur (la carte en fait partie).

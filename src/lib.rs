@@ -10,6 +10,8 @@
 pub mod cartes;
 pub mod client;
 pub mod combat;
+#[cfg(feature = "server")]
+pub mod comptes;
 pub mod donnees;
 pub mod formes;
 pub mod ia;

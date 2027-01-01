@@ -29,21 +29,27 @@ Les règles, les données et le réseau ne dépendent pas du rendu.
 
 ## Lancer le jeu
 
+Le jeu passe par un serveur : lance-le d'abord, dans un premier terminal.
+
+```bash
+cd mon-jeu-dragon
+cargo run --bin serveur          # 127.0.0.1:7878
+```
+
+Puis, dans un second terminal :
+
 ```bash
 cd mon-jeu-dragon
 cargo run --bin mon-jeu-dragon
 ```
 
-## Autres binaires
+Au premier lancement, crée un compte sur l'écran d'identification.
+
+Version développeur (classe « Dev » avec tous les sorts, comptes séparés dans `comptes_dev/`) : ajoute `--features dev` aux deux commandes.
 
 ```bash
-cargo run --bin serveur          # serveur multijoueur (127.0.0.1:7878)
-```
-
-Version développeur (classe « Dev » avec tous les sorts, sauvegarde séparée `sauvegarde_dev.json`) :
-
-```bash
-cargo run --features dev
+cargo run --features dev --bin serveur
+cargo run --features dev --bin mon-jeu-dragon
 ```
 
 ## Vérifier

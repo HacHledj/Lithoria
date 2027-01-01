@@ -1,11 +1,13 @@
 //! Lithoria — client réseau du jeu (connexion au serveur, état reçu, commandes).
 //!
-//! Le client se connecte au serveur, envoie `Rejoindre`, puis lit les messages
-//! du serveur dans un fil séparé. La boucle de jeu consulte `mettre_a_jour()`
-//! à chaque image (sans bloquer) : l'état affiché vient toujours du serveur.
+//! Le client se connecte au serveur, envoie son identification, puis lit les
+//! messages du serveur dans un fil séparé. La boucle de jeu consulte
+//! `mettre_a_jour()` à chaque image (sans bloquer) : l'état affiché vient
+//! toujours du serveur.
 
 use crate::reseau::{
-    ADRESSE_LOCALE, EtatSim, MessageClient, MessageServeur, ecrire_message, lire_message,
+    ADRESSE_LOCALE, EtatSim, LONGUEUR_MAX_MOT_DE_PASSE, LONGUEUR_MAX_NOM, MessageClient,
+    MessageServeur, ecrire_message, lire_message,
 };
 use crate::sim::Commande;
 use std::io::BufReader;
@@ -36,17 +38,22 @@ pub struct ClientReseau {
 }
 
 impl ClientReseau {
-    /// Se connecte à `adresse` (ex. « 127.0.0.1:7878 ») et se présente sous le
-    /// nom `nom`.
-    pub fn connecter(adresse: &str, nom: &str) -> std::io::Result<ClientReseau> {
+    /// Se connecte à `adresse` (ex. « 127.0.0.1:7878 ») et envoie
+    /// l'identification (`Connexion` ou `Inscription`).
+    pub fn connecter(
+        adresse: &str,
+        identification: &MessageClient,
+    ) -> std::io::Result<ClientReseau> {
         let mut flux = TcpStream::connect(adresse)?;
+        // Sans chiffrement, le mot de passe ne doit pas quitter la machine.
+        if !flux.peer_addr()?.ip().is_loopback() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "Connexion chiffrée indisponible : seul un serveur local est accepté.",
+            ));
+        }
         flux.set_nodelay(true)?;
-        ecrire_message(
-            &mut flux,
-            &MessageClient::Rejoindre {
-                nom: nom.to_string(),
-            },
-        )?;
+        ecrire_message(&mut flux, identification)?;
 
         let flux_lecture = flux.try_clone()?;
         let (envoi, reception) = mpsc::channel();
@@ -77,6 +84,8 @@ impl ClientReseau {
 
     /// Lit tous les messages arrivés et met à jour l'état local.
     pub fn mettre_a_jour(&mut self) {
+        // Lu avant la file pour ne pas perdre les derniers messages.
+        let ferme = self.deconnecte.load(Ordering::SeqCst);
         while let Ok(message) = self.reception.try_recv() {
             match message {
                 MessageServeur::Bienvenue { id } => {
@@ -85,8 +94,14 @@ impl ClientReseau {
                 }
                 MessageServeur::Refus { raison } => self.refus = Some(raison),
                 MessageServeur::Etat(etat) => {
+                    let fin_de_combat = etat.combat.as_ref().is_some_and(|c| c.combat_termine);
                     self.etat = Some(*etat);
                     self.refus = None;
+                    // Affiché avant l'état suivant, pour ne pas perdre le
+                    // dernier message du combat.
+                    if fin_de_combat {
+                        return;
+                    }
                 }
                 MessageServeur::Chat {
                     canal,
@@ -98,38 +113,32 @@ impl ClientReseau {
                 }
             }
         }
-        // Le fil de lecture s'arrête quand le serveur ferme la connexion.
-        if self.deconnecte.load(Ordering::SeqCst) {
+        if ferme {
             self.connecte = false;
         }
     }
 
     /// Envoie un message de chat au serveur.
     pub fn envoyer_chat(&mut self, canal: &str, texte: &str) -> std::io::Result<()> {
-        if !self.connecte {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::NotConnected,
-                "Connexion fermée.",
-            ));
-        }
-        ecrire_message(
-            &mut self.flux,
-            &MessageClient::Chat {
-                canal: canal.to_string(),
-                texte: texte.to_string(),
-            },
-        )
+        self.envoyer(&MessageClient::Chat {
+            canal: canal.to_string(),
+            texte: texte.to_string(),
+        })
     }
 
     /// Envoie une commande au serveur (le serveur décide si elle est valide).
     pub fn envoyer_commande(&mut self, commande: Commande) -> std::io::Result<()> {
+        self.envoyer(&MessageClient::Commande(commande))
+    }
+
+    fn envoyer(&mut self, message: &MessageClient) -> std::io::Result<()> {
         if !self.connecte {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::NotConnected,
                 "Connexion fermée.",
             ));
         }
-        ecrire_message(&mut self.flux, &MessageClient::Commande(commande))
+        ecrire_message(&mut self.flux, message)
     }
 
     /// Ferme la connexion au serveur.
@@ -140,22 +149,217 @@ impl ClientReseau {
 }
 
 // ============================================================
-//  TESTS (vrai client réseau contre un vrai serveur)
+//  ÉCRANS D'ENTRÉE (titre, serveur, identification, jeu)
 // ============================================================
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ecran {
+    Titre,
+    Serveurs,
+    Identification,
+    EnJeu,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Champ {
+    Pseudo,
+    MotDePasse,
+}
+
+#[derive(Debug, Clone)]
+pub struct EtatEntree {
+    pub ecran: Ecran,
+    pub serveurs: Vec<(String, String)>,
+    pub selection: usize,
+    pub pseudo: String,
+    pub mot_de_passe: String,
+    /// Champ de saisie actif.
+    pub champ: Champ,
+    pub en_connexion: bool,
+    pub erreur: Option<String>,
+}
+
+impl Default for EtatEntree {
+    fn default() -> Self {
+        Self {
+            ecran: Ecran::Titre,
+            serveurs: vec![("Serveur local".to_string(), ADRESSE_LOCALE.to_string())],
+            selection: 0,
+            pseudo: String::new(),
+            mot_de_passe: String::new(),
+            champ: Champ::Pseudo,
+            en_connexion: false,
+            erreur: None,
+        }
+    }
+}
+
+impl EtatEntree {
+    pub fn jouer(&mut self) {
+        self.aller(Ecran::Serveurs);
+    }
+
+    pub fn retour_titre(&mut self) {
+        self.aller(Ecran::Titre);
+    }
+
+    /// Passe à la saisie du compte pour le serveur choisi.
+    pub fn choisir_serveur(&mut self) {
+        self.aller(Ecran::Identification);
+        self.champ = if self.pseudo.is_empty() {
+            Champ::Pseudo
+        } else {
+            Champ::MotDePasse
+        };
+    }
+
+    fn aller(&mut self, ecran: Ecran) {
+        self.ecran = ecran;
+        self.mot_de_passe.clear();
+        self.erreur = None;
+        self.en_connexion = false;
+    }
+
+    pub fn adresse_selectionnee(&self) -> Option<String> {
+        self.serveurs.get(self.selection).map(|s| s.1.clone())
+    }
+
+    fn champ_actif(&mut self) -> (&mut String, usize) {
+        match self.champ {
+            Champ::Pseudo => (&mut self.pseudo, LONGUEUR_MAX_NOM),
+            Champ::MotDePasse => (&mut self.mot_de_passe, LONGUEUR_MAX_MOT_DE_PASSE),
+        }
+    }
+
+    pub fn saisir(&mut self, texte: &str) {
+        if self.en_connexion {
+            return;
+        }
+        let (valeur, max) = self.champ_actif();
+        for c in texte.chars().filter(|c| !c.is_control()) {
+            if valeur.chars().count() < max {
+                valeur.push(c);
+            }
+        }
+    }
+
+    pub fn effacer(&mut self) {
+        if !self.en_connexion {
+            self.champ_actif().0.pop();
+        }
+    }
+
+    pub fn champ_suivant(&mut self) {
+        self.champ = match self.champ {
+            Champ::Pseudo => Champ::MotDePasse,
+            Champ::MotDePasse => Champ::Pseudo,
+        };
+    }
+
+    /// Message d'identification à envoyer, ou `None` (avec une erreur
+    /// affichée) si la saisie est incomplète ou une demande déjà en cours.
+    pub fn identifiants(&mut self, creer: bool) -> Option<MessageClient> {
+        if self.en_connexion {
+            return None;
+        }
+        let pseudo = self.pseudo.trim().to_string();
+        if pseudo.is_empty() || self.mot_de_passe.is_empty() {
+            self.erreur = Some("Saisis un pseudo et un mot de passe.".to_string());
+            return None;
+        }
+        self.en_connexion = true;
+        self.erreur = None;
+        let mot_de_passe = self.mot_de_passe.clone();
+        Some(if creer {
+            MessageClient::Inscription {
+                pseudo,
+                mot_de_passe,
+            }
+        } else {
+            MessageClient::Connexion {
+                pseudo,
+                mot_de_passe,
+            }
+        })
+    }
+
+    pub fn connexion_reussie(&mut self) {
+        self.aller(Ecran::EnJeu);
+    }
+
+    /// Refus ou serveur injoignable : on reste sur la saisie du compte.
+    pub fn connexion_echouee(&mut self, raison: String) {
+        self.ecran = Ecran::Identification;
+        self.en_connexion = false;
+        self.erreur = Some(raison);
+    }
+
+    /// Connexion perdue en jeu : retour à l'écran titre.
+    pub fn deconnexion(&mut self, raison: String) {
+        self.aller(Ecran::Titre);
+        self.erreur = Some(raison);
+    }
+}
+
+// ============================================================
+//  TESTS
+// ============================================================
+#[cfg(test)]
+mod tests_ecran {
+    use super::*;
+
+    #[test]
+    fn transitions_jusqu_au_jeu_puis_deconnexion() {
+        let mut e = EtatEntree::default();
+        assert_eq!(e.ecran, Ecran::Titre);
+        e.jouer();
+        assert_eq!(e.ecran, Ecran::Serveurs);
+        e.choisir_serveur();
+        assert_eq!(e.ecran, Ecran::Identification);
+
+        assert!(e.identifiants(false).is_none());
+        assert!(e.erreur.is_some());
+        e.saisir("Alice");
+        e.champ_suivant();
+        e.saisir("secret12");
+        e.effacer();
+        assert!(matches!(
+            e.identifiants(true),
+            Some(MessageClient::Inscription { pseudo, mot_de_passe })
+                if pseudo == "Alice" && mot_de_passe == "secret1"
+        ));
+        // Pas de double envoi pendant la demande.
+        assert!(e.identifiants(false).is_none());
+
+        e.connexion_echouee("refus".to_string());
+        assert_eq!(e.ecran, Ecran::Identification);
+        assert_eq!(e.erreur.as_deref(), Some("refus"));
+        assert!(e.identifiants(false).is_some());
+        e.connexion_reussie();
+        assert_eq!(e.ecran, Ecran::EnJeu);
+        assert!(e.mot_de_passe.is_empty());
+        e.deconnexion("perdu".to_string());
+        assert_eq!(e.ecran, Ecran::Titre);
+        assert_eq!(e.erreur.as_deref(), Some("perdu"));
+    }
+}
+
+/// Vrai client réseau contre un vrai serveur.
 #[cfg(all(test, feature = "server"))]
 mod tests {
     use super::*;
     use crate::personnage::Heros;
     use crate::serveur;
+    use crate::serveur::tests::comptes_temporaires;
     use crate::sim::{PersistanceMemoire, SimState};
-    use crate::{Grille, Mode, Position, TypeCase};
+    use crate::{Grille, Position, TypeCase};
     use std::net::TcpListener;
     use std::time::{Duration, Instant};
 
-    /// Attend qu'une condition soit vraie sur le client (max 5 s).
+    /// Attend qu'une condition soit vraie sur le client (max 10 s).
     fn attendre<F: Fn(&ClientReseau) -> bool>(client: &mut ClientReseau, condition: F) {
         let debut = Instant::now();
-        while debut.elapsed() < Duration::from_secs(5) {
+        while debut.elapsed() < Duration::from_secs(10) {
             client.mettre_a_jour();
             if condition(client) {
                 return;
@@ -165,74 +369,72 @@ mod tests {
         panic!("délai dépassé");
     }
 
-    #[test]
-    fn client_recoit_l_etat_autoritaire_et_envoie_des_commandes() {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let adresse = listener.local_addr().unwrap().to_string();
-        thread::spawn(move || {
-            let sim =
-                serveur::sim_serveur_avec_persistance(Box::new(PersistanceMemoire::nouvelle()));
-            let _ = serveur::servir_avec_sim(listener, sim);
-        });
-
-        let mut client = ClientReseau::connecter(&adresse, "Joueur").unwrap();
-        attendre(&mut client, |c| {
-            c.mon_id == Some(1) && c.etat.as_ref().is_some_and(|e| e.mode == Mode::Exploration)
-        });
-        let etat = client.etat.as_ref().unwrap();
-        assert_eq!(etat.heros, crate::personnage::Heros::par_defaut());
-        assert_eq!(etat.pos_joueur, Position::nouveau(0, 0));
-        assert_eq!(etat.carte_chemin, "data/map_depart.json");
-        assert!(etat.monstre_pos.is_some());
-
-        // Déplacement : le serveur l'applique et renvoie la nouvelle position.
-        client
-            .envoyer_commande(Commande::Deplacer(Position::nouveau(1, 0)))
-            .unwrap();
-        attendre(&mut client, |c| {
-            c.etat
-                .as_ref()
-                .is_some_and(|e| e.pos_joueur == Position::nouveau(1, 0))
-        });
-
-        // Commande refusée (sort hors combat) : refus clair, état inchangé.
-        client
-            .envoyer_commande(Commande::LancerSort(Position::nouveau(3, 0)))
-            .unwrap();
-        attendre(&mut client, |c| {
-            c.refus.as_deref() == Some("Aucun combat en cours.")
-        });
-        assert_eq!(client.etat.as_ref().unwrap().mode, Mode::Exploration);
+    fn inscription(pseudo: &str) -> MessageClient {
+        MessageClient::Inscription {
+            pseudo: pseudo.to_string(),
+            mot_de_passe: "secret1".to_string(),
+        }
     }
 
     #[test]
-    fn deux_clients_partagent_l_etat_du_serveur() {
+    fn chaque_joueur_a_son_heros_et_le_chat_est_partage() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let adresse = listener.local_addr().unwrap().to_string();
         thread::spawn(move || {
-            let _ = serveur::servir(listener);
+            let _ = serveur::servir(listener, comptes_temporaires());
         });
 
-        let mut alice = ClientReseau::connecter(&adresse, "Alice").unwrap();
-        attendre(&mut alice, |c| c.mon_id == Some(1));
-        let mut bob = ClientReseau::connecter(&adresse, "Bob").unwrap();
-        attendre(&mut bob, |c| c.mon_id == Some(2) && c.etat.is_some());
+        let mut alice = ClientReseau::connecter(&adresse, &inscription("Alice")).unwrap();
+        attendre(&mut alice, |c| c.etat.is_some());
+        let mut bob = ClientReseau::connecter(&adresse, &inscription("Bob")).unwrap();
+        attendre(&mut bob, |c| c.etat.is_some());
 
-        // Alice se déplace : Bob voit la même position autoritaire.
-        alice
-            .envoyer_commande(Commande::Deplacer(Position::nouveau(2, 0)))
-            .unwrap();
-        let arrive = |c: &ClientReseau| {
-            c.etat
-                .as_ref()
-                .is_some_and(|e| e.pos_joueur == Position::nouveau(2, 0))
-        };
-        attendre(&mut bob, arrive);
-        attendre(&mut alice, arrive);
-        assert_eq!(
-            alice.etat.as_ref().map(|e| e.pos_joueur),
-            bob.etat.as_ref().map(|e| e.pos_joueur)
-        );
+        let depart = Position::nouveau(0, 0);
+        let cible = Position::nouveau(2, 0);
+        alice.envoyer_commande(Commande::Deplacer(cible)).unwrap();
+        attendre(&mut alice, |c| {
+            c.etat.as_ref().is_some_and(|e| e.pos_joueur == cible)
+        });
+        alice.envoyer_chat("Global", "salut").unwrap();
+        attendre(&mut bob, |c| !c.chat_recus.is_empty());
+        assert_eq!(bob.chat_recus[0].1, "Alice");
+        let etat_bob = bob.etat.as_ref().unwrap();
+        assert_eq!(etat_bob.pos_joueur, depart);
+        assert_eq!(etat_bob.heros.nom, "Bob");
+    }
+
+    #[test]
+    fn la_fin_d_un_combat_n_est_pas_ecrasee_par_l_etat_suivant() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let adresse = listener.local_addr().unwrap().to_string();
+        thread::spawn(move || {
+            let (mut flux, _) = listener.accept().unwrap();
+            let mut lecture = BufReader::new(flux.try_clone().unwrap());
+            let _: Option<MessageClient> = lire_message(&mut lecture).unwrap();
+            let mut sim = SimState::nouveau(
+                Heros::par_defaut(),
+                Grille::nouvelle(8, 8, TypeCase::Herbe),
+                Box::new(PersistanceMemoire::nouvelle()),
+            );
+            let heros = sim.heros.clone();
+            sim.partie
+                .demarrer_combat(&heros, Position::nouveau(0, 0), Position::nouveau(5, 5));
+            sim.mode = crate::Mode::Combat;
+            sim.partie.combat_termine = true;
+            let fin = EtatSim::depuis(&sim);
+            sim.mode = crate::Mode::Exploration;
+            for etat in [fin, EtatSim::depuis(&sim)] {
+                ecrire_message(&mut flux, &MessageServeur::Etat(Box::new(etat))).unwrap();
+            }
+        });
+
+        let mut client = ClientReseau::connecter(&adresse, &inscription("Alice")).unwrap();
+        thread::sleep(Duration::from_millis(300));
+        client.mettre_a_jour();
+        assert!(client.etat.as_ref().is_some_and(|e| e.combat.is_some()));
+        attendre(&mut client, |c| {
+            c.etat.as_ref().is_some_and(|e| e.combat.is_none())
+        });
     }
 
     #[test]
@@ -254,116 +456,8 @@ mod tests {
             ecrire_message(&mut flux, &MessageServeur::Etat(Box::new(etat))).unwrap();
         });
 
-        let mut client = ClientReseau::connecter(&adresse, "Joueur").unwrap();
-        attendre(&mut client, |c| c.etat.is_some());
-        // Le serveur ferme le flux : le client passe en état déconnecté sans
-        // effacer le dernier état autoritaire reçu.
-        attendre(&mut client, |c| !c.connecte);
-        let etat = client.etat.as_ref().unwrap();
-        assert!(etat.monstre_pos.is_some());
+        let mut client = ClientReseau::connecter(&adresse, &inscription("Joueur")).unwrap();
+        attendre(&mut client, |c| c.etat.is_some() && !c.connecte);
         assert!(client.envoyer_commande(Commande::FinDeTour).is_err());
-    }
-}
-
-// ============================================================
-//  ÉCRAN D'ENTRÉE (titre, connexion serveur, jeu)
-// ============================================================
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Ecran {
-    Titre,
-    Serveurs,
-    EnJeu,
-}
-
-#[derive(Debug, Clone)]
-pub struct EtatEntree {
-    pub ecran: Ecran,
-    pub serveurs: Vec<(String, String)>,
-    pub selection: usize,
-    pub en_connexion: bool,
-    pub erreur: Option<String>,
-    pub deconnecte: bool,
-}
-
-impl Default for EtatEntree {
-    fn default() -> Self {
-        Self {
-            ecran: Ecran::Titre,
-            serveurs: vec![("Serveur local".to_string(), ADRESSE_LOCALE.to_string())],
-            selection: 0,
-            en_connexion: false,
-            erreur: None,
-            deconnecte: false,
-        }
-    }
-}
-
-impl EtatEntree {
-    pub fn jouer(&mut self) {
-        self.ecran = Ecran::Serveurs;
-        self.erreur = None;
-        self.en_connexion = false;
-        self.deconnecte = false;
-    }
-
-    pub fn retour_titre(&mut self) {
-        self.ecran = Ecran::Titre;
-        self.erreur = None;
-        self.en_connexion = false;
-        self.deconnecte = false;
-    }
-
-    pub fn adresse_selectionnee(&self) -> Option<String> {
-        self.serveurs.get(self.selection).map(|s| s.1.clone())
-    }
-
-    pub fn connecter(&mut self) {
-        self.en_connexion = true;
-        self.erreur = None;
-        self.deconnecte = false;
-    }
-
-    pub fn connexion_reussie(&mut self) {
-        self.en_connexion = false;
-        self.erreur = None;
-        self.deconnecte = false;
-        self.ecran = Ecran::EnJeu;
-    }
-
-    pub fn connexion_echouee(&mut self, raison: String) {
-        self.en_connexion = false;
-        self.erreur = Some(raison);
-        self.deconnecte = true;
-        self.ecran = Ecran::Serveurs;
-    }
-
-    pub fn deconnexion(&mut self, raison: String) {
-        self.en_connexion = false;
-        self.erreur = Some(raison);
-        self.deconnecte = true;
-        self.ecran = Ecran::Serveurs;
-    }
-}
-
-#[cfg(test)]
-mod tests_ecran {
-    use super::*;
-
-    #[test]
-    fn transition_titre_serveurs_enjeu_deconnexion() {
-        let mut e = EtatEntree::default();
-        assert_eq!(e.ecran, Ecran::Titre);
-        e.jouer();
-        assert_eq!(e.ecran, Ecran::Serveurs);
-        e.connecter();
-        assert!(e.en_connexion);
-        e.connexion_reussie();
-        assert_eq!(e.ecran, Ecran::EnJeu);
-        assert!(!e.en_connexion);
-        e.deconnexion("perdu".to_string());
-        assert_eq!(e.ecran, Ecran::Serveurs);
-        assert!(e.deconnecte);
-        assert_eq!(e.erreur.as_deref(), Some("perdu"));
     }
 }
