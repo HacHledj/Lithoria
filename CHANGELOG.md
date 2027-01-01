@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.6] - 2027-01-01
+
+### Fixed
+
+- `ia.rs` : le déplacement de l'IA du monstre ne tourne plus autour du héros (orbite). La sélection globale de la « meilleure case atteignable » (0.36.5) est remplacée par le suivi du chemin A* direct vers le héros, qui consomme les PM le long du plus court chemin. Le mob avance en ligne droite vers le héros sur chemin libre, façon Dofus.
+
+### Added
+
+- Test de non-régression : vérification qu'en ligne dégagée le mob avance en ligne droite (sans oscillation latérale).
+
 ## [0.36.5] - 2027-01-01
 
 ### Fixed

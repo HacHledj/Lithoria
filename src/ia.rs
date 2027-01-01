@@ -1,11 +1,15 @@
 //! Lithoria — IA minimale du monstre (approche + coup de poing).
 //!
-//! L'IA suit 2 phases par tour :
-//! 1. Déplacement vers la case atteignable la plus proche du héros avec le
-//!    budget PM (SANS marcher sur le héros, sans traverser d'obstacle).
-//! 2. Si adjacent au héros après déplacement, attaque au corps à corps.
+//! L'IA suit 3 phases par tour :
+//! 1. Calcul du chemin A* vers le héros.
+//! 2. Avance le long du chemin tant qu'il a des PM (SANS marcher sur le héros).
+//! 3. Si adjacent au héros après déplacement, attaque au corps à corps.
+//!
+//! Note : si le premier pas du chemin A* coûte plus que les PM restants,
+//! le monstre ne bouge pas ce tour-ci (comportement Dofus : il avance
+//! le long du chemin le plus court jusqu'à épuisement des PM).
 
-use crate::pathfinding::{cases_atteignables_avec_obstacles, pathfinding_a_star_avec_obstacles};
+use crate::pathfinding::pathfinding_a_star_avec_obstacles;
 use crate::{Contexte, Grille, Position};
 
 /// Résultat d'un tour d'IA.
@@ -29,81 +33,38 @@ pub fn calculer_tour_ia(
     pm_monstre: u32,
     degats_coup_de_poing: u32,
 ) -> TourIA {
-    // Phase 2 : consommer les PM de façon cohérente. On cherche, parmi les
-    // cases atteignables avec le budget PM, celle qui rapproche le plus du
-    // héros (distance de Manhattan minimale), sans jamais marcher sur lui ni
-    // traverser d'obstacle. On s'y déplace via le chemin A* correspondant,
-    // ce qui évite de gaspiller les PM restants sur un pas trop cher.
+    // Phase 1 : calcul du chemin A* vers le héros (héros considéré comme bloqué).
+    let chemin = pathfinding_a_star_avec_obstacles(
+        grille,
+        pos_monstre,
+        pos_heros,
+        &Contexte::Combat,
+        &[*pos_heros],
+    );
+
+    // Phase 2 : avancer le long du chemin avec le budget PM.
     let mut pos_courante = *pos_monstre;
     let mut pm_restants = pm_monstre;
     // Chemin réellement parcouru par le monstre (sans la case du héros).
     let mut chemin_parcouru: Vec<Position> = vec![*pos_monstre];
 
-    if pm_monstre > 0 {
-        let atteignables = cases_atteignables_avec_obstacles(
-            grille,
-            pos_monstre,
-            pm_monstre,
-            &Contexte::Combat,
-            &[*pos_heros],
-        );
-        // Case atteignable la plus proche du héros : distance de Manhattan
-        // minimale, départagée par la distance de Chebyshev puis par les
-        // coordonnées (choix déterministe, indépendant de l'ordre des cases).
-        let cle = |p: &Position| {
-            (
-                p.distance_manhattan(pos_heros),
-                p.distance_chebyshev(pos_heros),
-                p.x,
-                p.y,
-            )
-        };
-        let mut meilleure_case: Option<Position> = None;
-        let mut meilleure_cle = cle(pos_monstre);
-        for cell in &atteignables {
-            if *cell == *pos_monstre || *cell == *pos_heros {
-                continue;
+    if let Some(ref c) = chemin {
+        // On parcourt le chemin SANS le premier élément (= position actuelle).
+        for etape in c.iter().skip(1) {
+            // Règle : le monstre ne monte JAMAIS sur le héros.
+            if etape == pos_heros {
+                break;
             }
-            let c = cle(cell);
-            if c < meilleure_cle {
-                meilleure_cle = c;
-                meilleure_case = Some(*cell);
-            }
-        }
-        if let Some(cible) = meilleure_case {
-            // Chemin vers cette case (le héros reste bloqué).
-            if let Some(chemin_cible) = pathfinding_a_star_avec_obstacles(
-                grille,
-                pos_monstre,
-                &cible,
-                &Contexte::Combat,
-                &[*pos_heros],
-            ) {
-                // Consomme les PM le long de ce chemin.
-                let mut pos_tmp = *pos_monstre;
-                let mut pm_tmp = pm_monstre;
-                let mut chemin_tmp: Vec<Position> = vec![*pos_monstre];
-                for etape in chemin_cible.iter().skip(1) {
-                    if *etape == *pos_heros {
-                        break;
-                    }
-                    let Some(cout) = grille.cout_deplacement(&pos_tmp, etape, &Contexte::Combat)
-                    else {
-                        break;
-                    };
-                    if cout <= pm_tmp {
-                        pm_tmp -= cout;
-                        pos_tmp = *etape;
-                        chemin_tmp.push(*etape);
-                    } else {
-                        break;
-                    }
-                }
-                if chemin_tmp.len() >= 2 {
-                    pos_courante = pos_tmp;
-                    pm_restants = pm_tmp;
-                    chemin_parcouru = chemin_tmp;
-                }
+            let Some(cout) = grille.cout_deplacement(&pos_courante, etape, &Contexte::Combat)
+            else {
+                break; // pas invalide : on s'arrête
+            };
+            if cout <= pm_restants {
+                pm_restants -= cout;
+                pos_courante = *etape;
+                chemin_parcouru.push(*etape);
+            } else {
+                break; // PM insuffisants pour ce pas
             }
         }
     }
