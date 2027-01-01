@@ -15,6 +15,10 @@ impl App {
         {
             return;
         }
+        if let Some(w) = self.window.as_ref() {
+            self.etat_fenetre
+                .noter((size.width, size.height), w.is_maximized());
+        }
         let old = self
             .moteur
             .as_ref()

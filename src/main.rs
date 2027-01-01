@@ -28,6 +28,7 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::Window;
 mod carte;
+mod fenetre;
 mod mise_a_jour;
 mod raccourcis;
 mod rendu;
@@ -92,6 +93,7 @@ impl Default for OptionsGenerales {
 struct App {
     moteur: Option<Moteur3D>,
     window: Option<Arc<Window>>,
+    etat_fenetre: fenetre::EtatFenetre,
     sim: SimState,
     // Carte et exploration.
     carte_chemin: String,
@@ -450,10 +452,7 @@ impl App {
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_none() {
-            let attrs = Window::default_attributes()
-                .with_title("Lithoria 3D")
-                .with_maximized(true);
-            let window = match event_loop.create_window(attrs) {
+            let window = match event_loop.create_window(self.etat_fenetre.attributs()) {
                 Ok(w) => Arc::new(w),
                 Err(e) => {
                     eprintln!("Impossible de créer la fenêtre : {e}");
@@ -462,8 +461,13 @@ impl ApplicationHandler for App {
                 }
             };
             let moteur = pollster::block_on(Moteur3D::nouveau(window.clone()));
-            self.window = Some(window);
+            self.window = Some(window.clone());
             self.moteur = Some(moteur);
+            // Dessine une première image avant d'afficher la fenêtre.
+            self.traiter_redimensionnement(window.inner_size());
+            self.traiter_redraw();
+            window.set_visible(true);
+            window.request_redraw();
         }
     }
 
@@ -674,6 +678,7 @@ fn main() {
     let mut app = App {
         moteur: None,
         window: None,
+        etat_fenetre: fenetre::EtatFenetre::charger(),
         sim: SimState {
             carte,
             carte_chemin: carte_chemin.clone(),

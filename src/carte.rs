@@ -70,5 +70,6 @@ impl App {
         if let Ok(contenu) = serde_json::to_string_pretty(&prefs) {
             let _ = std::fs::write("preferences.json", contenu);
         }
+        self.etat_fenetre.sauvegarder();
     }
 }

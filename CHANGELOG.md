@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.37.0] - 2027-01-01
+
+### Added
+
+- `fenetre.rs` : la taille de la fenêtre et son état agrandi sont conservés d'un lancement à l'autre (`fenetre.json`). Le premier lancement est agrandi.
+
+### Fixed
+
+- `main.rs` : plus de rectangle blanc pendant le chargement ; la fenêtre n'apparaît qu'une fois la première image dessinée.
+- `modules.rs` : la place d'un module trop large pour une petite fenêtre est conservée dans les préférences après un redémarrage.
+
 ## [0.36.13] - 2027-01-01
 
 ### Fixed

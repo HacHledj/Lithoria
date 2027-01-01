@@ -857,6 +857,8 @@ pub struct ModulePrefs {
     pub taille_badges: f32,
     #[serde(default)]
     pub barre_sorts_seconde: bool,
+    #[serde(default)]
+    pub ancrage: (f32, f32),
 }
 
 /// Préférences complètes du HUD.
@@ -1360,6 +1362,7 @@ impl ModulesHud {
                     barre_reduite: m.barre_reduite,
                     taille_badges: m.taille_badges,
                     barre_sorts_seconde: m.barre_sorts_seconde,
+                    ancrage: m.ancrage,
                 })
                 .collect(),
         }
@@ -1383,6 +1386,7 @@ impl ModulesHud {
                 m.taille = saved.taille;
                 m.regler_taille_badges(saved.taille_badges);
                 m.barre_sorts_seconde = saved.barre_sorts_seconde;
+                m.ancrage = saved.ancrage;
             }
         }
     }
@@ -1943,6 +1947,23 @@ mod tests {
         m.taille = (954.0, 31.0);
         m.repositionner_deplace((3840.0, 1009.0), (800.0, 600.0));
         assert_eq!(m.position.0, 0.0);
+        // La place d'origine survit à un redémarrage en petite fenêtre.
+        let mut hud = ModulesHud::nouveau();
+        let cible = hud
+            .modules
+            .iter_mut()
+            .find(|x| x.module == Module::JaugesExperiences)
+            .unwrap();
+        *cible = m;
+        let prefs = hud.vers_preferences();
+        let mut relance = ModulesHud::nouveau();
+        relance.appliquer_preferences(&prefs);
+        let m = relance
+            .modules
+            .iter_mut()
+            .find(|x| x.module == Module::JaugesExperiences)
+            .unwrap();
+        m.repositionner_deplace((800.0, 600.0), (800.0, 600.0));
         m.repositionner_deplace((800.0, 600.0), (3840.0, 1009.0));
         assert!((m.position.0 - 1442.0).abs() < 0.1);
         assert!((m.position.1 - 861.0).abs() < 0.1);
