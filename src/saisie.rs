@@ -1660,7 +1660,7 @@ impl App {
             }
 
             // Micro menu : boutons, meme si un panneau est ouvert.
-            if !self.mode_editeur && matches!(button, winit::event::MouseButton::Left) {
+            if matches!(button, winit::event::MouseButton::Left) {
                 let boutons = if self.modules.get(Module::MicroMenu).visible {
                     self.modules.get(Module::MicroMenu).boutons()
                 } else {
@@ -2137,9 +2137,7 @@ impl App {
                 let pos =
                     Position::nouveau(pos_brut.x, self.sim.carte.hauteur as i32 - 1 - pos_brut.y);
                 if self.sim.carte.est_dans(&pos) {
-                    if self.mode_editeur {
-                        // handled by keyboard; ignore mouse
-                    } else if self.sim.mode == Mode::Exploration {
+                    if self.sim.mode == Mode::Exploration {
                         self.traiter_clic_deplacement(button, pos);
                     } else if self.sim.mode == Mode::Combat
                         && !self.sim.partie.combat_termine
@@ -2392,9 +2390,6 @@ impl App {
         }
 
         if code == KeyCode::Escape {
-            if self.mode_editeur {
-                // keep editor but maybe exit? keep
-            }
             if self.menu_principal_ouvert {
                 self.menu_principal_ouvert = false;
                 self.mettre_a_jour_titre();
@@ -2424,15 +2419,8 @@ impl App {
         }
         if code == KeyCode::ControlLeft || code == KeyCode::ControlRight { /* handled */ }
 
-        // Editor toggle
-        if code == KeyCode::KeyE && !self.ctrl_down {
-            self.mode_editeur = !self.mode_editeur;
-            self.mettre_a_jour_titre();
-            return true;
-        }
-
         // Panneaux
-        if !self.mode_editeur && self.sim.mode == Mode::Exploration {
+        if self.sim.mode == Mode::Exploration {
             if self.est_raccourci_cfg(code, text, &self.options_raccourci_fiche_carac) {
                 self.basculer_panneau(Module::FicheHeros);
                 return true;
@@ -2451,7 +2439,6 @@ impl App {
 
         // Contenu panneaux
         if panneau_ouvert
-            && !self.mode_editeur
             && self.sim.mode == Mode::Exploration
             && self.modules.get(Module::FicheHeros).visible
         {
@@ -2575,69 +2562,6 @@ impl App {
 
         // En combat, les raccourcis restent actifs même si un panneau est ouvert.
         if !panneau_ouvert || self.sim.mode == Mode::Combat {
-            // Éditeur
-            if self.mode_editeur {
-                if code == KeyCode::Digit1 {
-                    self.type_selectionne = TypeCase::Herbe;
-                    self.mettre_a_jour_titre();
-                    return;
-                }
-                if code == KeyCode::Digit2 {
-                    self.type_selectionne = TypeCase::Mur;
-                    self.mettre_a_jour_titre();
-                    return;
-                }
-                if code == KeyCode::Digit3 {
-                    self.type_selectionne = TypeCase::Eau;
-                    self.mettre_a_jour_titre();
-                    return;
-                }
-                if code == KeyCode::Digit4 {
-                    self.type_selectionne = TypeCase::Menhir;
-                    self.mettre_a_jour_titre();
-                    return;
-                }
-                let delta = match code {
-                    KeyCode::ArrowUp => Some((0, -1)),
-                    KeyCode::ArrowDown => Some((0, 1)),
-                    KeyCode::ArrowLeft => Some((-1, 0)),
-                    KeyCode::ArrowRight => Some((1, 0)),
-                    _ => None,
-                };
-                if let Some((dx, dy)) = delta {
-                    let nx = (self.cursor.x + dx).clamp(0, self.sim.carte.largeur as i32 - 1);
-                    let ny = (self.cursor.y + dy).clamp(0, self.sim.carte.hauteur as i32 - 1);
-                    self.cursor = Position::nouveau(nx, ny);
-                    self.mettre_a_jour_titre();
-                    return;
-                }
-                if code == KeyCode::Enter {
-                    self.sim.carte.set_case(&self.cursor, self.type_selectionne);
-                    self.mettre_a_jour_titre();
-                    return;
-                }
-                if code == KeyCode::KeyS && self.ctrl_down {
-                    match sauvegarder_map(&self.sim.carte, "ma_map.json") {
-                        Ok(_) => self.sim.message_jeu = "Map sauvegardée : ma_map.json".to_string(),
-                        Err(e) => self.sim.message_jeu = format!("Erreur : {}", e),
-                    }
-                    self.mettre_a_jour_titre();
-                    return;
-                }
-                if code == KeyCode::KeyL && self.ctrl_down {
-                    match charger_map("ma_map.json") {
-                        Ok(nc) => {
-                            self.sim.carte = nc;
-                            self.sim.message_jeu = "Map chargée : ma_map.json".to_string();
-                        }
-                        Err(e) => self.sim.message_jeu = format!("Erreur : {}", e),
-                    }
-                    self.mettre_a_jour_titre();
-                    return;
-                }
-                return;
-            }
-
             // Combat
             if self.sim.mode == Mode::Combat
                 && !self.sim.partie.combat_termine

@@ -216,7 +216,7 @@ impl Grille {
         }
     }
 
-    /// Change le type d'une case (utile pour l'éditeur de maps plus tard).
+    /// Change le type d'une case.
     pub fn set_case(&mut self, pos: &Position, valeur: TypeCase) -> bool {
         if self.est_dans(pos) {
             let index = (pos.y as usize) * self.largeur + (pos.x as usize);

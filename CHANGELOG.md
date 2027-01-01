@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.2] - 2027-01-01
+
+### Removed
+
+- `main.rs`, `saisie.rs`, `rendu_frame.rs`, `carte.rs`, `partie.rs` : suppression complète de l'ancien mode éditeur de carte (toggle `KeyCode::KeyE`, touches `Digit1`..`Digit4`, blocage du clic souris, curseur jaune, texte « E = éditeur », champs `mode_editeur` / `type_selectionne` / `cursor` sur `App`).
+- `partie.rs` : le message d'aide par défaut ne mentionne plus « E = éditeur ».
+
 ## [0.36.1] - 2027-01-01
 
 ### Fixed

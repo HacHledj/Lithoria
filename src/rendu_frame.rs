@@ -221,34 +221,6 @@ impl App {
         };
         let curseur_visible = (self.temps_ui * 2.0).floor() as i32 % 2 == 0;
         if let Some(m) = self.moteur.as_mut() {
-            // HUD exploration
-            if !self.mode_editeur && self.sim.mode == Mode::Exploration {
-                m.ui_text(20.0, 40.0, "E = éditeur", 16.0, [0.83, 0.83, 0.83, 1.0]);
-            }
-            if self.mode_editeur {
-                m.ui_text(20.0, 40.0, "MODE ÉDITEUR", 28.0, [1.0, 0.84, 0.0, 1.0]);
-                m.ui_text(
-                    20.0,
-                    70.0,
-                    "1=Herbe 2=Mur 3=Eau 4=Menhir",
-                    20.0,
-                    [1.0, 1.0, 1.0, 1.0],
-                );
-                m.ui_text(
-                    20.0,
-                    100.0,
-                    "Ctrl+S = sauvegarder | Ctrl+L = charger | E = jeu",
-                    18.0,
-                    [0.83, 0.83, 0.83, 1.0],
-                );
-                m.ui_text(
-                    20.0,
-                    130.0,
-                    &self.sim.message_jeu,
-                    18.0,
-                    [0.83, 0.83, 0.83, 1.0],
-                );
-            }
             if self.client.is_some() || self.deconnexion_serveur.is_some() {
                 m.ui_text(20.0, 40.0, "EN LIGNE", 24.0, [1.0, 0.65, 0.0, 1.0]);
                 let mut y = 66.0;
@@ -380,7 +352,7 @@ impl App {
                 }
             }
             // Modules du HUD.
-            let micro_visible = self.modules.get(Module::MicroMenu).actif && !self.mode_editeur;
+            let micro_visible = self.modules.get(Module::MicroMenu).actif;
             self.modules.afficher(Module::MicroMenu, micro_visible);
             // Repositionne le micro menu s'il n'a jamais été placé ou s'il est hors écran.
             if micro_visible {
@@ -498,9 +470,6 @@ impl App {
                 m.ui_rect(x, y, w, h, [0.0, 0.0, 0.0, 0.35]);
             }
             for etat in self.modules.visibles_mut() {
-                if self.mode_editeur && etat.module.est_panneau() {
-                    continue;
-                }
                 etat.dessiner_cadre(m, self.mouse_pos);
                 m.ui_mesure_debut();
                 match etat.module {
@@ -2528,15 +2497,6 @@ impl App {
                     (h - 1) as f32 - self.sim.monstre_visuel.1,
                 )),
             };
-            // extra cubes: editor cursor
-            let mut extra: Vec<(f32, f32, [f32; 3])> = Vec::new();
-            if self.mode_editeur {
-                extra.push((
-                    self.cursor.x as f32,
-                    (h - 1) as f32 - self.cursor.y as f32,
-                    [1.0, 1.0, 0.0],
-                ));
-            }
             // Surbrillance des cases atteignables en combat.
             let mut surbrillance: Vec<(i32, i32)> = Vec::new();
             let mut couleur_surbrillance = [0.30, 0.62, 0.16];
@@ -2682,7 +2642,7 @@ impl App {
                 &cases,
                 joueur_render,
                 monstre_render,
-                &extra,
+                &[],
                 [
                     (&surbrillance[..], couleur_surbrillance),
                     (&surbrillance2[..], couleur_surbrillance2),

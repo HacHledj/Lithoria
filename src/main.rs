@@ -4,7 +4,7 @@
 use glam::Vec3;
 use mon_jeu_dragon::client::{ClientReseau, Ecran, EtatEntree};
 use mon_jeu_dragon::donnees::{Emplacement, charger_objets};
-use mon_jeu_dragon::editeur::{charger_map, lister_cartes, sauvegarder_map};
+use mon_jeu_dragon::editeur::{charger_map, lister_cartes};
 use mon_jeu_dragon::formes;
 use mon_jeu_dragon::modules::{
     ActionMenu, Module, ModuleHud, ModulesHud, PreferencesHud, TAILLE_BADGES_MAX, TAILLE_BADGES_MIN,
@@ -101,9 +101,6 @@ struct App {
     // on attend d'arriver à la prochaine case avant de recalculer le chemin.
     // Case d'apparition du joueur sur la carte (retour après une défaite).
     // Animation du monstre (déplacement case par case).
-    mode_editeur: bool,
-    type_selectionne: TypeCase,
-    cursor: Position,
     ctrl_down: bool,
     shift_down: bool,
     alt_down: bool,
@@ -714,9 +711,6 @@ fn main() {
         carte_chemin,
         cartes_dispo,
         index_carte,
-        mode_editeur: false,
-        type_selectionne: TypeCase::Herbe,
-        cursor: Position::nouveau(0, 0),
         ctrl_down: false,
         shift_down: false,
         alt_down: false,

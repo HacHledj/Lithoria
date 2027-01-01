@@ -18,8 +18,7 @@ use crate::{Contexte, Grille, Position};
 /// Temps d'attente de l'affichage pendant le tour du monstre (en secondes).
 pub const DELAI_TOUR_MONSTRE: f32 = 1.5;
 /// Message par défaut en mode jeu.
-pub const MESSAGE_JEU: &str =
-    "Mode JEU : Clic G = bouger | Clic D = sort | ESPACE = fin de tour | E = éditeur";
+pub const MESSAGE_JEU: &str = "Mode JEU : Clic G = bouger | Clic D = sort | ESPACE = fin de tour";
 
 /// L'état complet d'un combat : positions, PV, budget de tour, sort du héros.
 #[derive(Debug, Clone)]

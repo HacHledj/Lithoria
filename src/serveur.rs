@@ -524,8 +524,8 @@ mod tests {
 
     #[test]
     fn serveur_applique_fin_de_tour_en_combat() {
-        use crate::combat::Camp;
         use crate::TypeCase;
+        use crate::combat::Camp;
         let mut sim = SimState::nouveau(
             Heros::par_defaut(),
             Grille::nouvelle(6, 6, TypeCase::Herbe),
@@ -549,11 +549,7 @@ mod tests {
         assert_eq!(lire(&mut lecture), MessageServeur::Bienvenue { id: 1 });
         let _ = lire(&mut lecture); // état initial
 
-        ecrire_message(
-            &mut flux,
-            &MessageClient::Commande(Commande::FinDeTour),
-        )
-        .unwrap();
+        ecrire_message(&mut flux, &MessageClient::Commande(Commande::FinDeTour)).unwrap();
         let debut = Instant::now();
         let mut ok = false;
         while debut.elapsed() < Duration::from_secs(5) && !ok {
