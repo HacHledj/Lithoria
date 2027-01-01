@@ -13,7 +13,9 @@ pub mod donnees;
 pub mod editeur;
 pub mod formes;
 pub mod ia;
+#[cfg(feature = "client")]
 pub mod modules;
+#[cfg(feature = "client")]
 pub mod moteur3d;
 pub mod partie;
 /// Représente la position d'une case sur la grille.
@@ -23,6 +25,7 @@ pub mod partie;
 pub mod pathfinding;
 pub mod personnage;
 pub mod reseau;
+#[cfg(feature = "server")]
 pub mod serveur;
 pub mod sim;
 pub mod sort;

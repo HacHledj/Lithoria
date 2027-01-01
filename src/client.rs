@@ -149,7 +149,7 @@ impl ClientReseau {
 // ============================================================
 //  TESTS (deux vrais clients réseau contre un vrai serveur)
 // ============================================================
-#[cfg(test)]
+#[cfg(all(test, feature = "server"))]
 mod tests {
     use super::*;
     use crate::serveur;

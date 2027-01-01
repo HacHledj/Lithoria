@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.0] - 2027-01-01
+
+### Added
+
+- Features Cargo `client` et `server` (activées par défaut) : `moteur3d` et `modules` sont compilés uniquement avec `client` ; wgpu, winit, bytemuck, glam, pollster et fontdue deviennent des dépendances optionnelles. Le cœur headless (`sim`, `serveur`, `reseau`, `partie`, `ia`, `client`) reste compilable sans wgpu/winit via `cargo build --no-default-features --features server`. Les binaires déclarent leurs `required-features` (`mon-jeu-dragon`, `demo3d`, `moteur3d_test` : `client` ; `serveur` : `server`).
+
 ## [0.26.1] - 2026-12-31
 
 ### Fixed
