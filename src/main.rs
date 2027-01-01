@@ -492,9 +492,6 @@ impl App {
                 }
             }
             Mode::Combat => {
-                if !self.sim.anim_en_cours {
-                    self.sim.fin_tour_demandee = false;
-                }
                 if self.sim.anim_en_cours {
                     self.sim.progression_anim += VITESSE * dt;
                     'anim: while self.sim.anim_en_cours && self.sim.progression_anim >= 1.0 {
@@ -561,11 +558,6 @@ impl App {
                         if self.sim.etape_anim + 1 >= self.sim.chemin_anim.len() {
                             self.sim.anim_en_cours = false;
                             self.sim.progression_anim = 0.0;
-                            if self.sim.fin_tour_demandee {
-                                self.sim.fin_tour_demandee = false;
-                                self.sim.cible_en_attente = None;
-                                let _ = self.sim.appliquer(Commande::FinDeTour);
-                            }
                         }
                     }
                     if self.sim.anim_en_cours
@@ -634,6 +626,15 @@ impl App {
                             self.sim.partie.pos_monstre.x as f32,
                             self.sim.partie.pos_monstre.y as f32,
                         );
+                    }
+                }
+                // Fin de tour demandée pendant l'animation : appliquée une
+                // seule fois, quand le déplacement est terminé.
+                if !self.sim.anim_en_cours && self.sim.fin_tour_demandee {
+                    self.sim.fin_tour_demandee = false;
+                    self.sim.cible_en_attente = None;
+                    if let Err(refus) = self.sim.appliquer(Commande::FinDeTour) {
+                        eprintln!("Commande refusée : {}", refus);
                     }
                 }
             }

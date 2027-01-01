@@ -136,7 +136,12 @@ fn gerer_client(flux: TcpStream, partage: Arc<Partage>) {
                     let _ = ecrire_message(&mut ecriture, &refus);
                     continue;
                 };
-                let resultat = deverrouiller(&partage.salon).appliquer(id, action);
+                let resultat = match action.vers_commande() {
+                    Some(commande) => {
+                        deverrouiller(&partage.salon).appliquer_commande(id, commande)
+                    }
+                    None => deverrouiller(&partage.salon).appliquer(id, action),
+                };
                 match resultat {
                     Ok(()) => diffuser(&partage),
                     Err(raison) => {
@@ -184,7 +189,9 @@ fn gerer_client(flux: TcpStream, partage: Arc<Partage>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Position;
     use crate::reseau::Action;
+    use crate::sim::Commande;
     use std::time::Duration;
 
     fn connecter(adresse: &str) -> (TcpStream, BufReader<TcpStream>) {
@@ -302,5 +309,62 @@ mod tests {
             MessageServeur::Refus { raison } => assert!(raison.starts_with("Salon complet")),
             autre => panic!("refus attendu, reçu {:?}", autre),
         }
+    }
+
+    #[test]
+    fn commande_aller_retour_serveur() {
+        // Aller-retour JSON d'une commande partagée (LancerSort).
+        let commande = Commande::LancerSort(Position::nouveau(4, 0));
+        let texte = serde_json::to_string(&commande).unwrap();
+        let relue: Commande = serde_json::from_str(&texte).unwrap();
+        assert_eq!(commande, relue);
+        // Le serveur convertit l'action réseau en commande partagée.
+        assert_eq!(
+            Action::Sort { x: 4, y: 0 }.vers_commande(),
+            Some(commande.clone())
+        );
+        assert_eq!(
+            Action::Deplacer { x: 1, y: 0 }.vers_commande(),
+            Some(Commande::Deplacer(Position::nouveau(1, 0)))
+        );
+        assert_eq!(Action::FinDeTour.vers_commande(), Some(Commande::FinDeTour));
+        assert_eq!(Action::Revanche.vers_commande(), None);
+
+        // Aller-retour complet par TCP : le client envoie une action, le
+        // serveur la traite via Commande et diffuse l'état à jour.
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let adresse = listener.local_addr().unwrap().to_string();
+        thread::spawn(move || {
+            let _ = servir(listener);
+        });
+        let (mut c1, mut l1) = connecter(&adresse);
+        ecrire_message(
+            &mut c1,
+            &MessageClient::Rejoindre {
+                nom: "Alice".to_string(),
+            },
+        )
+        .unwrap();
+        let _ = lire(&mut l1);
+        let _ = lire(&mut l1);
+        let (mut c2, mut l2) = connecter(&adresse);
+        ecrire_message(
+            &mut c2,
+            &MessageClient::Rejoindre {
+                nom: "Bob".to_string(),
+            },
+        )
+        .unwrap();
+        let _ = lire(&mut l2);
+        let _ = lire_etat(&mut l1);
+        let _ = lire_etat(&mut l2);
+        ecrire_message(&mut c1, &MessageClient::Action(Action::Sort { x: 4, y: 0 })).unwrap();
+        let etat_alice = lire_etat(&mut l1);
+        let etat_bob = lire_etat(&mut l2);
+        assert_eq!(etat_alice, etat_bob);
+        assert_eq!(
+            etat_bob.combattants[1].pv,
+            etat_bob.combattants[1].pv_max - 9
+        );
     }
 }

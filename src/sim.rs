@@ -136,6 +136,7 @@ pub struct MessageChat {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Commande {
     Deplacer(Position),
+    LancerSort(Position),
     FinDeTour,
 }
 
@@ -191,6 +192,7 @@ impl SimState {
     pub fn appliquer(&mut self, commande: Commande) -> Result<(), String> {
         match commande {
             Commande::Deplacer(pos) => self.appliquer_deplacement(pos),
+            Commande::LancerSort(pos) => self.appliquer_lancer_sort(pos),
             Commande::FinDeTour => self.appliquer_fin_de_tour(),
         }
     }
@@ -266,6 +268,55 @@ impl SimState {
             }
             Mode::Multijoueur => Err("Commande indisponible en multijoueur.".to_string()),
         }
+    }
+
+    fn appliquer_lancer_sort(&mut self, pos: Position) -> Result<(), String> {
+        if self.mode != Mode::Combat || self.partie.combat_termine {
+            return Err("Aucun combat en cours.".to_string());
+        }
+        if !self.partie.placement_termine {
+            let refus = "Phase de placement : cliquez sur Prêt.";
+            self.partie.set_message(refus.to_string());
+            return Err(refus.to_string());
+        }
+        if !self.partie.etat.est_tour_joueur() {
+            let refus = "Attends ton tour !";
+            self.partie.set_message(refus.to_string());
+            return Err(refus.to_string());
+        }
+        if !self.carte.est_dans(&pos) {
+            let refus = "Clic hors de la carte !";
+            self.partie.set_message(refus.to_string());
+            return Err(refus.to_string());
+        }
+        if !self.partie.etat.peut_lancer(&self.partie.sort) {
+            let refus = "Pas assez de PA pour ce sort !";
+            self.partie.set_message(refus.to_string());
+            return Err(refus.to_string());
+        }
+        let dist = self.partie.pos_heros.distance_manhattan(&pos) as u32;
+        if dist < self.partie.sort.portee_min || dist > self.partie.portee_max_effective() {
+            let refus = format!(
+                "Hors portée ({} cases, max {})",
+                dist,
+                self.partie.portee_max_effective()
+            );
+            self.partie.set_message(refus.clone());
+            return Err(refus);
+        }
+        // Un sort lancé interrompt l'animation de déplacement en cours :
+        // on recale le héros visuel sur sa position de combat.
+        if self.anim_en_cours {
+            self.anim_en_cours = false;
+            self.progression_anim = 0.0;
+            self.chemin_anim.clear();
+            self.hero_visuel = (
+                self.partie.pos_heros.x as f32,
+                self.partie.pos_heros.y as f32,
+            );
+        }
+        self.partie.lancer_sort(&self.carte, &pos);
+        Ok(())
     }
 
     fn appliquer_fin_de_tour(&mut self) -> Result<(), String> {
@@ -629,6 +680,59 @@ mod tests {
 
         let resultat = sim.appliquer(Commande::FinDeTour);
         assert!(resultat.is_err());
+    }
+
+    #[test]
+    fn lancer_sort_valide() {
+        let persistance = PersistanceMemoire::nouvelle();
+        let mut sim = sim_pour_test(persistance.clone());
+        sim.partie.placement_termine = true;
+        sim.partie.pos_monstre = Position::nouveau(3, 0);
+        sim.partie.etat.pa_restants = sim.partie.etat.pa_max;
+        let pa_avant = sim.partie.etat.pa_restants;
+        let pv_avant = sim.partie.pv_monstre;
+        let cout = sim.partie.sort.cout_pa;
+
+        let resultat = sim.appliquer(Commande::LancerSort(Position::nouveau(3, 0)));
+        assert!(resultat.is_ok());
+        assert_eq!(sim.partie.etat.pa_restants, pa_avant - cout);
+        assert!(sim.partie.pv_monstre < pv_avant);
+        assert_eq!(persistance.nombre_sauvegardes(), 0);
+    }
+
+    #[test]
+    fn lancer_sort_hors_portee_invalide() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.partie.placement_termine = true;
+        let pa_avant = sim.partie.etat.pa_restants;
+
+        let resultat = sim.appliquer(Commande::LancerSort(Position::nouveau(7, 7)));
+        assert!(resultat.is_err());
+        assert_eq!(sim.partie.etat.pa_restants, pa_avant);
+        assert!(sim.partie.message.starts_with("Hors portée"));
+    }
+
+    #[test]
+    fn lancer_sort_sans_pa_invalide() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.partie.placement_termine = true;
+        sim.partie.etat.pa_restants = 0;
+
+        let resultat = sim.appliquer(Commande::LancerSort(Position::nouveau(3, 0)));
+        assert_eq!(resultat.unwrap_err(), "Pas assez de PA pour ce sort !");
+        assert_eq!(sim.partie.etat.pa_restants, 0);
+    }
+
+    #[test]
+    fn lancer_sort_hors_tour_invalide() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.partie.placement_termine = true;
+        sim.partie.etat.camp_actif = crate::combat::Camp::Monstre;
+        let pa_avant = sim.partie.etat.pa_restants;
+
+        let resultat = sim.appliquer(Commande::LancerSort(Position::nouveau(3, 0)));
+        assert_eq!(resultat.unwrap_err(), "Attends ton tour !");
+        assert_eq!(sim.partie.etat.pa_restants, pa_avant);
     }
 
     #[test]

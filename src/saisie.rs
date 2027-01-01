@@ -1565,8 +1565,10 @@ impl App {
                 let bw = (w - 24.0).max(40.0);
                 let bh = 32.0;
                 if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
-                    if !self.sim.partie.combat_termine {
-                        let _ = self.sim.appliquer(Commande::FinDeTour);
+                    if !self.sim.partie.combat_termine
+                        && let Err(refus) = self.sim.appliquer(Commande::FinDeTour)
+                    {
+                        eprintln!("Commande refusée : {}", refus);
                     }
                     self.mettre_a_jour_titre();
                     return true;
@@ -2105,24 +2107,19 @@ impl App {
                             if self.sort_selectionne {
                                 let valides = self.sim.partie.cases_de_sort(&self.sim.carte);
                                 if valides.contains(&pos) {
-                                    if self.sim.anim_en_cours {
-                                        self.sim.anim_en_cours = false;
-                                        self.sim.progression_anim = 0.0;
-                                        self.sim.chemin_anim.clear();
-                                        self.sim.hero_visuel = (
-                                            self.sim.partie.pos_heros.x as f32,
-                                            self.sim.partie.pos_heros.y as f32,
-                                        );
+                                    if let Err(refus) =
+                                        self.sim.appliquer(Commande::LancerSort(pos))
+                                    {
+                                        eprintln!("Commande refusée : {}", refus);
                                     }
-                                    self.sim.partie.lancer_sort(&self.sim.carte, &pos);
                                     // On garde la sélection pour permettre le spam du sort.
                                 } else {
                                     // Clic sur une case non valide : déselectionne le sort.
                                     self.sort_selectionne = false;
                                 }
                                 self.mettre_a_jour_titre();
-                            } else {
-                                let _ = self.sim.appliquer(Commande::Deplacer(pos));
+                            } else if let Err(refus) = self.sim.appliquer(Commande::Deplacer(pos)) {
+                                eprintln!("Commande refusée : {}", refus);
                             }
                         }
                     } else if self.sim.mode == Mode::Multijoueur
@@ -2146,8 +2143,10 @@ impl App {
     }
 
     fn traiter_clic_deplacement(&mut self, button: winit::event::MouseButton, pos: Position) {
-        if matches!(button, winit::event::MouseButton::Left) {
-            let _ = self.sim.appliquer(Commande::Deplacer(pos));
+        if matches!(button, winit::event::MouseButton::Left)
+            && let Err(refus) = self.sim.appliquer(Commande::Deplacer(pos))
+        {
+            eprintln!("Commande refusée : {}", refus);
         }
     }
 
@@ -2488,10 +2487,14 @@ impl App {
         if self.sim.mode == Mode::Combat
             && !self.sim.partie.combat_termine
             && self.est_raccourci_fin_de_tour(code, text.as_deref())
-            && self.sim.appliquer(Commande::FinDeTour).is_ok()
         {
-            self.mettre_a_jour_titre();
-            return;
+            match self.sim.appliquer(Commande::FinDeTour) {
+                Ok(()) => {
+                    self.mettre_a_jour_titre();
+                    return;
+                }
+                Err(refus) => eprintln!("Commande refusée : {}", refus),
+            }
         }
 
         // En combat, les raccourcis restent actifs même si un panneau est ouvert.
@@ -2794,7 +2797,9 @@ impl App {
                     return;
                 }
                 if code == KeyCode::Space && self.sim.partie.etat.est_tour_joueur() {
-                    let _ = self.sim.appliquer(Commande::FinDeTour);
+                    if let Err(refus) = self.sim.appliquer(Commande::FinDeTour) {
+                        eprintln!("Commande refusée : {}", refus);
+                    }
                     self.mettre_a_jour_titre();
                     return;
                 }

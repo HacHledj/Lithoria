@@ -9,6 +9,7 @@
 use crate::donnees::{charger_sorts, classe_par_defaut};
 use crate::pathfinding::pathfinding_a_star;
 use crate::personnage::Caracteristiques;
+use crate::sim::Commande;
 use crate::sort::{Sort, calculer_degats, cases_dans_zone};
 use crate::{Contexte, Grille, Position, TypeCase};
 use serde::de::DeserializeOwned;
@@ -33,6 +34,19 @@ pub enum Action {
     FinDeTour,
     /// Demander une revanche après la fin du combat.
     Revanche,
+}
+
+impl Action {
+    /// Convertit l'action réseau en commande partagée du cœur (`Commande`).
+    /// La revanche n'est pas une commande de simulation : elle renvoie `None`.
+    pub fn vers_commande(&self) -> Option<Commande> {
+        match self {
+            Action::Deplacer { x, y } => Some(Commande::Deplacer(Position::nouveau(*x, *y))),
+            Action::Sort { x, y } => Some(Commande::LancerSort(Position::nouveau(*x, *y))),
+            Action::FinDeTour => Some(Commande::FinDeTour),
+            Action::Revanche => None,
+        }
+    }
 }
 
 /// Message envoyé par un client au serveur.
@@ -293,14 +307,47 @@ impl Salon {
         if index != self.actif {
             return Err("Ce n'est pas ton tour.".to_string());
         }
-        match action {
-            Action::Deplacer { x, y } => self.deplacer(index, Position::nouveau(x, y)),
-            Action::Sort { x, y } => self.lancer_sort(index, Position::nouveau(x, y)),
-            Action::FinDeTour => {
+        let commande = action
+            .vers_commande()
+            .ok_or_else(|| "Action inconnue.".to_string())?;
+        self.appliquer_commande_joueur(index, commande)
+    }
+
+    /// Valide et applique une commande partagée (`Commande`) pour un joueur.
+    /// Refuse sans rien changer si l'action est interdite.
+    pub fn appliquer_commande(&mut self, id: u32, commande: Commande) -> Result<(), String> {
+        if self.en_attente() {
+            return Err("En attente d'un adversaire.".to_string());
+        }
+        let index = self.position_joueur(id)?;
+        if self.termine {
+            return Err("Le combat est terminé.".to_string());
+        }
+        self.appliquer_commande_joueur(index, commande)
+    }
+
+    fn position_joueur(&self, id: u32) -> Result<usize, String> {
+        self.combattants
+            .iter()
+            .position(|c| c.id == id)
+            .ok_or_else(|| "Joueur inconnu.".to_string())
+    }
+
+    fn appliquer_commande_joueur(
+        &mut self,
+        index: usize,
+        commande: Commande,
+    ) -> Result<(), String> {
+        if index != self.actif {
+            return Err("Ce n'est pas ton tour.".to_string());
+        }
+        match commande {
+            Commande::Deplacer(cible) => self.deplacer(index, cible),
+            Commande::LancerSort(visee) => self.lancer_sort(index, visee),
+            Commande::FinDeTour => {
                 self.fin_de_tour();
                 Ok(())
             }
-            Action::Revanche => Ok(()),
         }
     }
 

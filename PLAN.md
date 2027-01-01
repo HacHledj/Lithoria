@@ -76,8 +76,8 @@ Puis points restants de l'étape 3 et contenu de l'étape 5 (PNJ, dialogues, qu�
 - [x] Pathfinding plus droit (tie-break par distance perpendiculaire).
 - [x] Police DejaVu embarquée (open source).
 - [x] Architecture : `carac_lanceur` suit `sort.caracteristique`, base de stats à 6 valeurs, `Heros::avec_classe`, sans fallback « tous les sorts ».
-- [x] Étape (c) partielle : `Commande` (`Deplacer`, `FinDeTour`) et `SimState::appliquer` ; `saisie.rs` et `main.rs` passent par ces commandes (LancerSort à venir).
-- [ ] Reste : `Commande::LancerSort`, PNJ, dialogues, quêtes ; économie ; plusieurs sorts en multijoueur ; choix du nom ; plusieurs salons.
+- [x] Étape (c) : `Commande` (`Deplacer`, `LancerSort`, `FinDeTour`) et `SimState::appliquer` ; `saisie.rs` et `main.rs` passent par ces commandes ; le serveur traite les actions entrantes via `Commande` (`reseau.rs` / `serveur.rs`).
+- [ ] Reste : PNJ, dialogues, quêtes ; économie ; plusieurs sorts en multijoueur ; choix du nom ; plusieurs salons.
 
 ## Étape 7 : communication et visibilité
 

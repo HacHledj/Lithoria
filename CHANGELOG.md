@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.0] - 2027-01-01
+
+### Added
+
+- `Commande::LancerSort(Position)` dans `sim` : le lancement de sort passe par `SimState::appliquer` (validation du mode, de la phase de placement, du tour, de la carte, des PA et de la portée ; interruption propre de l'animation de déplacement ; appel à `Partie::lancer_sort`).
+- `Action::vers_commande()` dans `reseau` : conversion des actions réseau (`Deplacer`, `Sort`, `FinDeTour`) en `Commande` partagée.
+- `Salon::appliquer_commande(id, commande)` : le serveur traite les commandes entrantes avec le type `Commande` partagé (via `reseau.rs`).
+
+### Changed
+
+- `saisie.rs` : le clic de lancement de sort passe par `SimState::appliquer(Commande::LancerSort(pos))` ; les refus des commandes (`Deplacer`, `LancerSort`, `FinDeTour`) ne sont plus ignorés et sont journalisés.
+- `main.rs` : la fin de tour reportée après une animation est appliquée une seule fois, après la fin du déplacement (plus de remise à zéro silencieuse du drapeau).
+
 ## [0.29.0] - 2027-01-01
 
 ### Added
