@@ -698,8 +698,6 @@ fn main() {
             objets,
             chat_messages: Vec::new(),
             chat_dernier_seq: 0,
-            chat_dernier_tour_combat: 0,
-            chat_dernier_texte_combat: String::new(),
             chat_seq_counter: 0,
             chat_canaux_actifs: [true; 4],
             chat_texte_saisi: String::new(),

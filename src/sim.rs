@@ -196,10 +196,6 @@ pub struct SimState {
     // Historique du chat.
     pub chat_messages: Vec<MessageChat>,
     pub chat_dernier_seq: u64,
-    /// Dernier tour de combat dont le message a été poussé dans le chat (dédup.).
-    pub chat_dernier_tour_combat: u32,
-    /// Dernier texte de combat poussé dans le chat (dédup.).
-    pub chat_dernier_texte_combat: String,
     pub chat_seq_counter: u64,
     pub chat_canaux_actifs: [bool; 4],
     pub chat_texte_saisi: String,
@@ -257,8 +253,6 @@ impl SimState {
             objets: Vec::new(),
             chat_messages: Vec::new(),
             chat_dernier_seq: 0,
-            chat_dernier_tour_combat: 0,
-            chat_dernier_texte_combat: String::new(),
             chat_seq_counter: 0,
             chat_canaux_actifs: [true; 4],
             chat_texte_saisi: String::new(),
@@ -277,11 +271,14 @@ impl SimState {
 
     /// Applique une commande de jeu et retourne une erreur si elle est refusée.
     pub fn appliquer(&mut self, commande: Commande) -> Result<(), String> {
-        match commande {
+        let resultat = match commande {
             Commande::Deplacer(pos) => self.appliquer_deplacement(pos),
             Commande::LancerSort(pos) => self.appliquer_lancer_sort(pos),
             Commande::FinDeTour => self.appliquer_fin_de_tour(),
-        }
+        };
+        // Synchronise le chat même en cas de refus (set_message a pu être appelé).
+        self.synchroniser_chat_combat();
+        resultat
     }
 
     fn appliquer_deplacement(&mut self, pos: Position) -> Result<(), String> {
@@ -488,37 +485,6 @@ impl SimState {
 
     /// Avance la simulation d'un pas de temps (logique pure, sans rendu).
     pub fn tick(&mut self, dt: f32) {
-        // Synchronise le dernier message de combat vers l'historique du chat.
-        if self.partie.message_seq != self.chat_dernier_seq {
-            if !self.partie.message.is_empty() && self.partie.message != MESSAGE_JEU {
-                // Déduplication : on n'empile pas deux fois le même message
-                // d'action du monstre pour un même tour (évite le spam à
-                // chaque frame / broadcast réseau).
-                let deja_pousse = self.chat_dernier_tour_combat == self.partie.etat.num_tour
-                    && self.chat_dernier_texte_combat == self.partie.message;
-                if !deja_pousse {
-                    self.chat_seq_counter += 1;
-                    self.chat_messages.push(MessageChat {
-                        canal: CanalChat::Combat,
-                        expediteur: String::new(),
-                        texte: self.partie.message.clone(),
-                        seq: self.chat_seq_counter,
-                    });
-                    let ci = 2; // index Combat
-                    if !self.chat_canaux_actifs[ci] {
-                        self.chat_notif[ci] += 1;
-                    }
-                    if self.chat_messages.len() > 200 {
-                        let excess = self.chat_messages.len() - 200;
-                        self.chat_messages.drain(0..excess);
-                    }
-                    self.chat_dernier_tour_combat = self.partie.etat.num_tour;
-                    self.chat_dernier_texte_combat = self.partie.message.clone();
-                }
-            }
-            self.chat_dernier_seq = self.partie.message_seq;
-        }
-
         // Compte à rebours de la phase de placement (autorité locale uniquement).
         if self.autorite_locale
             && self.mode == Mode::Combat
@@ -600,6 +566,36 @@ impl SimState {
         // (serveur comme client local), après l'arrivée sur la case.
         if self.mode == Mode::Exploration {
             self.verifier_sortie();
+        }
+        // Synchronise le chat de combat en fin de tick (capture aussi les
+        // messages posés pendant le tick : IA monstre, timer, animations).
+        self.synchroniser_chat_combat();
+    }
+
+    /// Synchronise le dernier message de combat vers l'historique du chat.
+    /// N'empile que lorsque la séquence avance (pas de doublon sur les
+    /// broadcasts identiques), mais ne déduplique pas par tour/texte : deux
+    /// actions identiques dans le même tour donnent deux lignes.
+    pub fn synchroniser_chat_combat(&mut self) {
+        if self.partie.message_seq != self.chat_dernier_seq {
+            if !self.partie.message.is_empty() && self.partie.message != MESSAGE_JEU {
+                self.chat_seq_counter += 1;
+                self.chat_messages.push(MessageChat {
+                    canal: CanalChat::Combat,
+                    expediteur: String::new(),
+                    texte: self.partie.message.clone(),
+                    seq: self.chat_seq_counter,
+                });
+                let ci = 2; // index Combat
+                if !self.chat_canaux_actifs[ci] {
+                    self.chat_notif[ci] += 1;
+                }
+                if self.chat_messages.len() > 200 {
+                    let excess = self.chat_messages.len() - 200;
+                    self.chat_messages.drain(0..excess);
+                }
+            }
+            self.chat_dernier_seq = self.partie.message_seq;
         }
     }
 
@@ -934,8 +930,6 @@ mod tests {
             objets: Vec::new(),
             chat_messages: Vec::new(),
             chat_dernier_seq: 0,
-            chat_dernier_tour_combat: 0,
-            chat_dernier_texte_combat: String::new(),
             chat_seq_counter: 0,
             chat_canaux_actifs: [true; 4],
             chat_texte_saisi: String::new(),
@@ -1299,5 +1293,61 @@ mod tests {
             .filter(|m| m.texte.contains("frappe au corps"))
             .count();
         assert!(nb <= 1, "spam chat détecté : {} messages", nb);
+    }
+
+    #[test]
+    fn deux_boules_de_feu_meme_tour_deux_messages() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.partie.placement_termine = true;
+        sim.partie.pos_monstre = Position::nouveau(3, 0);
+        sim.partie.pv_monstre = 1000;
+        sim.partie.pv_monstre_max = 1000;
+        sim.partie.etat.pa_restants = sim.partie.etat.pa_max;
+        let _ = sim.appliquer(Commande::LancerSort(Position::nouveau(3, 0)));
+        sim.partie.etat.pa_restants = sim.partie.etat.pa_max;
+        let _ = sim.appliquer(Commande::LancerSort(Position::nouveau(3, 0)));
+        sim.tick(0.016);
+        let nb = sim
+            .chat_messages
+            .iter()
+            .filter(|m| m.texte.contains("Boule de Feu"))
+            .count();
+        assert_eq!(
+            nb, 2,
+            "deux boules de feu doivent donner deux messages, obtenu {}",
+            nb
+        );
+    }
+
+    #[test]
+    fn deux_case_inaccessible_deux_messages() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.partie.placement_termine = true;
+        let _ = sim.appliquer(Commande::Deplacer(Position::nouveau(7, 7)));
+        let _ = sim.appliquer(Commande::Deplacer(Position::nouveau(7, 7)));
+        sim.tick(0.016);
+        let nb = sim
+            .chat_messages
+            .iter()
+            .filter(|m| m.texte == "Case inaccessible.")
+            .count();
+        assert_eq!(
+            nb, 2,
+            "deux clics Case inaccessible. doivent donner deux messages, obtenu {}",
+            nb
+        );
+    }
+
+    #[test]
+    fn repetition_meme_message_seq_pas_de_doublon() {
+        let mut sim = sim_pour_test(PersistanceMemoire::nouvelle());
+        sim.partie.message = "foo".to_string();
+        sim.partie.message_seq = 7;
+        sim.chat_dernier_seq = 7;
+        let avant = sim.chat_messages.len();
+        for _ in 0..5 {
+            sim.tick(0.016);
+        }
+        assert_eq!(sim.chat_messages.len(), avant);
     }
 }

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.4] - 2027-01-01
+
+### Fixed
+
+- `sim.rs` : suppression de la déduplication agressive par tour/texte (`chat_dernier_tour_combat`, `chat_dernier_texte_combat`) dans le chat de combat.
+- `sim.rs` : déduplication uniquement par séquence (`message_seq` / `chat_dernier_seq`) ; chaque action ou refus pertinent (lancer de sort, coup de monstre, « Case inaccessible. ») incrémente `message_seq` via `set_message`.
+- `sim.rs` : `SimState::appliquer` synchronise le chat de combat après chaque commande (même en cas de refus) ; `tick` synchronise en fin de pas.
+- `sim.rs` : `synchroniser_chat_combat` n'empile un message que lorsque la séquence avance (pas de doublon sur les broadcasts identiques), tout en laissant deux actions identiques dans le même tour produire deux lignes.
+
+### Added
+
+- Tests de non-régression : `sim::tests::deux_boules_de_feu_meme_tour_deux_messages`, `sim::tests::deux_case_inaccessible_deux_messages`, `sim::tests::repetition_meme_message_seq_pas_de_doublon`.
+
+### Removed
+
+- `sim.rs`, `main.rs` : champs `chat_dernier_tour_combat` et `chat_dernier_texte_combat` de `SimState`.
+
 ## [0.36.3] - 2027-01-01
 
 ### Fixed

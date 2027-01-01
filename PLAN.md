@@ -20,6 +20,7 @@ RPG tactique tour par tour en Rust (**Lithoria**), avec moteur 3D maison (`wgpu`
 - [x] **0.36.1** : correction de la touche Espace qui ne permettait pas de passer son tour en combat (suppression de l'exécution locale prématurée, envoi de `Commande::FinDeTour` via le client avec gardes `Mode::Combat`, `!combat_termine`, `!chat_saisie_active`); test de non-régression serveur.
 - [x] **0.36.2** : suppression complète de l'ancien mode éditeur de carte (toggle `E`, touches `Digit1`..`Digit4`, blocage du clic souris, curseur jaune, texte « E = éditeur », champs morts `mode_editeur`/`type_selectionne`/`cursor` sur `App`).
 - [x] **0.36.3** : correction du spam du message de combat dans le chat (déduplication par tour/message dans `SimState::tick`, synchronisation de `message_seq` et `monstre_a_joue` via `EtatCombatReseau`, autorité locale désactivée côté client) ; vérification de la classe héros par défaut côté serveur (profil conservé côté serveur).
+- [x] **0.36.4** : suppression de la déduplication agressive par tour/texte dans le chat de combat ; déduplication uniquement par séquence (`message_seq` / `chat_dernier_seq`) avec synchronisation après chaque commande et en fin de tick ; tests de non-régression (2 Boule de Feu, 2 « Case inaccessible. », répétition de séquence).
 - [ ] **États isolés & comptes** : un `SimState` / héros chargé et sauvegardé par joueur côté serveur.
 
 ## Contenu & monde (étapes 5–6)
