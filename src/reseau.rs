@@ -25,16 +25,18 @@ pub const ADRESSE_LOCALE: &str = "127.0.0.1:7878";
 /// Message envoyé par un client au serveur.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MessageClient {
-    /// Entrer sur le serveur avec un compte existant.
+    /// S'identifier avec un compte existant.
     Connexion {
         pseudo: String,
         mot_de_passe: String,
     },
-    /// Créer un compte puis entrer sur le serveur.
+    /// Créer un compte et s'identifier avec.
     Inscription {
         pseudo: String,
         mot_de_passe: String,
     },
+    /// Entrer dans le monde, une fois identifié.
+    Entrer,
     /// Demander une commande de jeu (le serveur décide si elle est valide).
     Commande(Commande),
     /// Envoyer un message de chat sur un canal (Global ou Map).
@@ -44,6 +46,8 @@ pub enum MessageClient {
 /// Message envoyé par le serveur à un client.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum MessageServeur {
+    /// Le compte est vérifié : le client peut demander à entrer.
+    Authentifie,
     /// Confirmation d'entrée, avec l'identifiant du joueur.
     Bienvenue { id: u32 },
     /// Commande refusée par le serveur (l'état ne change pas).

@@ -32,6 +32,7 @@ const MAX_CONNEXIONS: usize = 100;
 /// Messages en attente au-delà desquels un client trop lent est déconnecté.
 const FILE_ENVOI: usize = 256;
 const DELAI_IDENTIFICATION: Duration = Duration::from_secs(60);
+const DEJA_CONNECTE: &str = "Ce compte est déjà connecté.";
 
 /// Ajustement appliqué à chaque nouvelle simulation (utilisé par les tests).
 type Preparation = Box<dyn Fn(&mut SimState) + Send + Sync>;
@@ -211,6 +212,13 @@ impl Monde {
         self.monstres.liberer(id);
     }
 
+    fn est_connecte(&self, pseudo: &str) -> bool {
+        let pseudo = pseudo.to_lowercase();
+        self.joueurs
+            .iter()
+            .any(|j| j.pseudo.to_lowercase() == pseudo)
+    }
+
     fn diffuser_chat(&mut self, id: u32, canal: &str, texte: String) {
         let Some(auteur) = self.joueurs.iter().find(|j| j.id == id) else {
             return;
@@ -354,6 +362,8 @@ fn gerer_client(flux: TcpStream, partage: &Partage) {
     });
     let envoi = fil_envoi(ecriture);
     let mut lecture = BufReader::new(flux);
+    // Pseudo du compte vérifié, puis identifiant une fois entré dans le monde.
+    let mut compte: Option<String> = None;
     let mut mon_id: Option<u32> = None;
     let refuser = |raison: &str| {
         let _ = envoi.try_send(MessageServeur::Refus {
@@ -372,20 +382,25 @@ fn gerer_client(flux: TcpStream, partage: &Partage) {
                 }
             };
         match (message, mon_id) {
-            (MessageClient::Connexion { .. } | MessageClient::Inscription { .. }, Some(_)) => {
-                refuser("Tu as déjà rejoint le serveur.");
+            (MessageClient::Connexion { .. } | MessageClient::Inscription { .. }, _)
+                if compte.is_some() =>
+            {
+                refuser("Tu es déjà identifié.");
             }
             (
                 MessageClient::Connexion {
                     pseudo,
                     mot_de_passe,
                 },
-                None,
+                _,
             ) => match partage.comptes.verifier(&pseudo, &mot_de_passe) {
-                Ok(()) => match entrer(partage, &pseudo, &envoi, &fermeture) {
-                    Ok(id) => mon_id = Some(id),
-                    Err(raison) => refuser(&raison),
-                },
+                Ok(()) if deverrouiller(&partage.monde).est_connecte(&pseudo) => {
+                    refuser(DEJA_CONNECTE);
+                }
+                Ok(()) => {
+                    compte = Some(pseudo);
+                    let _ = envoi.try_send(MessageServeur::Authentifie);
+                }
                 Err(raison) => {
                     // Ralentit les essais de mots de passe.
                     thread::sleep(Duration::from_secs(1));
@@ -397,15 +412,22 @@ fn gerer_client(flux: TcpStream, partage: &Partage) {
                     pseudo,
                     mot_de_passe,
                 },
-                None,
-            ) => match partage
-                .comptes
-                .inscrire(&pseudo, &mot_de_passe)
-                .and_then(|_| entrer(partage, &pseudo, &envoi, &fermeture))
-            {
-                Ok(id) => mon_id = Some(id),
+                _,
+            ) => match partage.comptes.inscrire(&pseudo, &mot_de_passe) {
+                Ok(_) => {
+                    compte = Some(pseudo);
+                    let _ = envoi.try_send(MessageServeur::Authentifie);
+                }
                 Err(raison) => refuser(&raison),
             },
+            (MessageClient::Entrer, None) => match &compte {
+                Some(pseudo) => match entrer(partage, pseudo, &envoi, &fermeture) {
+                    Ok(id) => mon_id = Some(id),
+                    Err(raison) => refuser(&raison),
+                },
+                None => refuser("Identifie-toi d'abord."),
+            },
+            (MessageClient::Entrer, Some(_)) => refuser("Tu as déjà rejoint le serveur."),
             (_, None) => refuser("Rejoins le serveur d'abord."),
             (MessageClient::Commande(commande), Some(id)) => {
                 let mut monde = deverrouiller(&partage.monde);
@@ -424,7 +446,7 @@ fn gerer_client(flux: TcpStream, partage: &Partage) {
                 }
             }
         }
-        if mon_id.is_some() {
+        if compte.is_some() {
             let _ = identifie.send(());
         }
     }
@@ -445,12 +467,9 @@ fn entrer(
         .try_clone()
         .map_err(|_| "Connexion impossible.".to_string())?;
     let mut monde = deverrouiller(&partage.monde);
-    if monde
-        .joueurs
-        .iter()
-        .any(|j| j.pseudo.to_lowercase() == pseudo.to_lowercase())
-    {
-        return Err("Ce compte est déjà connecté.".to_string());
+    // Revérifié : le compte a pu entrer depuis une autre fenêtre entre-temps.
+    if monde.est_connecte(pseudo) {
+        return Err(DEJA_CONNECTE.to_string());
     }
     // Chargé sous le verrou : aucune autre session ne peut sauvegarder ensuite.
     let (heros, persistance) = partage.comptes.charger(pseudo)?;
@@ -519,6 +538,8 @@ pub(crate) mod tests {
                 pseudo: pseudo.to_string(),
                 mot_de_passe: "secret1".to_string(),
             });
+            assert!(matches!(client.lire(), MessageServeur::Authentifie));
+            client.envoyer(&MessageClient::Entrer);
             assert!(matches!(client.lire(), MessageServeur::Bienvenue { .. }));
             let etat = client.attendre_etat(|_| true);
             (client, etat)
@@ -705,6 +726,29 @@ pub(crate) mod tests {
             mot_de_passe: "secret1".to_string(),
         });
         assert_eq!(intrus.attendre_refus(), "Ce compte est déjà connecté.");
+        intrus.envoyer(&MessageClient::Entrer);
+        assert_eq!(intrus.attendre_refus(), "Identifie-toi d'abord.");
+    }
+
+    #[test]
+    fn un_compte_identifie_deux_fois_n_entre_qu_une_fois() {
+        let adresse = demarrer(|_| {});
+        let mut premier = Client::connecter(&adresse);
+        premier.envoyer(&MessageClient::Inscription {
+            pseudo: "Alice".to_string(),
+            mot_de_passe: "secret1".to_string(),
+        });
+        assert!(matches!(premier.lire(), MessageServeur::Authentifie));
+        let mut second = Client::connecter(&adresse);
+        second.envoyer(&MessageClient::Connexion {
+            pseudo: "Alice".to_string(),
+            mot_de_passe: "secret1".to_string(),
+        });
+        assert!(matches!(second.lire(), MessageServeur::Authentifie));
+        premier.envoyer(&MessageClient::Entrer);
+        assert!(matches!(premier.lire(), MessageServeur::Bienvenue { .. }));
+        second.envoyer(&MessageClient::Entrer);
+        assert_eq!(second.attendre_refus(), "Ce compte est déjà connecté.");
     }
 
     fn sim_seule() -> SimState {

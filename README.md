@@ -43,7 +43,7 @@ cd mon-jeu-dragon
 cargo run --bin mon-jeu-dragon
 ```
 
-Au premier lancement, crée un compte sur l'écran d'identification.
+Au premier lancement, crée un compte sur l'écran titre, puis choisis le serveur et clique sur « Jouer ».
 
 Version développeur (classe « Dev » avec tous les sorts, comptes séparés dans `comptes_dev/`) : ajoute `--features dev` aux deux commandes.
 

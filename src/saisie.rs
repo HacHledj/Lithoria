@@ -575,36 +575,7 @@ impl App {
             .unwrap_or(720.0);
         match self.etat_ecran.ecran {
             Ecran::Titre => {
-                // Bouton Jouer centré.
-                let bw = 200.0_f32;
-                let bh = 50.0_f32;
-                let bx = (sw - bw) / 2.0;
-                let by = sh / 2.0 + 60.0;
-                if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
-                    self.etat_ecran.jouer();
-                }
-            }
-            Ecran::Serveurs => {
-                // Bouton Se connecter.
-                let bw = 200.0_f32;
-                let bh = 44.0_f32;
-                let bx = (sw - bw) / 2.0;
-                let by = sh / 2.0 + 40.0;
-                if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
-                    self.etat_ecran.choisir_serveur();
-                }
-                // Bouton Retour.
-                let rbw = 120.0_f32;
-                let rbh = 36.0_f32;
-                let rbx = (sw - rbw) / 2.0;
-                let rby = sh / 2.0 + 100.0;
-                if mx >= rbx && mx <= rbx + rbw && my >= rby && my <= rby + rbh {
-                    self.etat_ecran.retour_titre();
-                }
-            }
-            Ecran::Identification => {
-                let [pseudo, mot_de_passe, connexion, creation, retour] =
-                    Self::zones_identification(sw, sh);
+                let [pseudo, mot_de_passe, connexion, creation] = Self::zones_titre(sw, sh);
                 let dans =
                     |[x, y, w, h]: [f32; 4]| mx >= x && mx <= x + w && my >= y && my <= y + h;
                 if dans(pseudo) {
@@ -615,25 +586,40 @@ impl App {
                     self.s_identifier(false);
                 } else if dans(creation) {
                     self.s_identifier(true);
-                } else if dans(retour) {
-                    self.abandonner_identification();
+                }
+            }
+            Ecran::Serveurs => {
+                // Bouton Jouer.
+                let bw = 200.0_f32;
+                let bh = 44.0_f32;
+                let bx = (sw - bw) / 2.0;
+                let by = sh / 2.0 + 40.0;
+                if mx >= bx && mx <= bx + bw && my >= by && my <= by + bh {
+                    self.entrer_sur_le_serveur();
+                }
+                // Bouton Se déconnecter.
+                let rbw = 200.0_f32;
+                let rbh = 36.0_f32;
+                let rbx = (sw - rbw) / 2.0;
+                let rby = sh / 2.0 + 100.0;
+                if mx >= rbx && mx <= rbx + rbw && my >= rby && my <= rby + rbh {
+                    self.abandonner_connexion();
                 }
             }
             Ecran::EnJeu => {}
         }
     }
 
-    /// Zones (x, y, largeur, hauteur) de l'écran d'identification : pseudo, mot
-    /// de passe, « Se connecter », « Créer un compte », « Retour ».
-    pub fn zones_identification(sw: f32, sh: f32) -> [[f32; 4]; 5] {
+    /// Zones (x, y, largeur, hauteur) de l'écran titre : pseudo, mot de passe,
+    /// « Se connecter », « Créer un compte ».
+    pub fn zones_titre(sw: f32, sh: f32) -> [[f32; 4]; 4] {
         let cx = sw / 2.0;
         let cy = sh / 2.0;
         [
-            [cx - 150.0, cy - 90.0, 300.0, 36.0],
-            [cx - 150.0, cy - 20.0, 300.0, 36.0],
-            [cx - 205.0, cy + 70.0, 200.0, 44.0],
-            [cx + 5.0, cy + 70.0, 200.0, 44.0],
-            [cx - 60.0, cy + 130.0, 120.0, 36.0],
+            [cx - 150.0, cy - 40.0, 300.0, 36.0],
+            [cx - 150.0, cy + 30.0, 300.0, 36.0],
+            [cx - 205.0, cy + 110.0, 200.0, 44.0],
+            [cx + 5.0, cy + 110.0, 200.0, 44.0],
         ]
     }
 
@@ -652,30 +638,42 @@ impl App {
         }
     }
 
-    fn abandonner_identification(&mut self) {
+    fn abandonner_connexion(&mut self) {
         self.quitter_serveur();
-        self.etat_ecran.jouer();
+        self.etat_ecran.retour_titre();
+    }
+
+    fn entrer_sur_le_serveur(&mut self) {
+        if !self.etat_ecran.demander_entree() {
+            return;
+        }
+        if self
+            .client
+            .as_mut()
+            .is_none_or(|c| c.entrer_en_jeu().is_err())
+        {
+            self.quitter_serveur();
+            self.etat_ecran
+                .connexion_echouee("Connexion perdue.".to_string());
+        }
     }
 
     /// Clavier hors du jeu : saisie du compte et navigation entre les écrans.
     fn traiter_clavier_ecran_entree(&mut self, code: KeyCode, text: Option<&str>) {
         match (self.etat_ecran.ecran, code) {
-            (Ecran::Titre, KeyCode::Enter | KeyCode::NumpadEnter) => self.etat_ecran.jouer(),
-            (Ecran::Serveurs, KeyCode::Enter | KeyCode::NumpadEnter) => {
-                self.etat_ecran.choisir_serveur()
-            }
-            (Ecran::Serveurs, KeyCode::Escape) => self.etat_ecran.retour_titre(),
-            (Ecran::Identification, KeyCode::Escape) => self.abandonner_identification(),
-            (Ecran::Identification, KeyCode::Tab) => self.etat_ecran.champ_suivant(),
-            (Ecran::Identification, KeyCode::Backspace) => self.etat_ecran.effacer(),
-            (Ecran::Identification, KeyCode::Enter | KeyCode::NumpadEnter) => {
-                self.s_identifier(false)
-            }
-            (Ecran::Identification, _) => {
+            (Ecran::Titre, KeyCode::Escape) => self.abandonner_connexion(),
+            (Ecran::Titre, KeyCode::Tab) => self.etat_ecran.champ_suivant(),
+            (Ecran::Titre, KeyCode::Backspace) => self.etat_ecran.effacer(),
+            (Ecran::Titre, KeyCode::Enter | KeyCode::NumpadEnter) => self.s_identifier(false),
+            (Ecran::Titre, _) => {
                 if let Some(t) = text {
                     self.etat_ecran.saisir(t);
                 }
             }
+            (Ecran::Serveurs, KeyCode::Enter | KeyCode::NumpadEnter) => {
+                self.entrer_sur_le_serveur()
+            }
+            (Ecran::Serveurs, KeyCode::Escape) => self.abandonner_connexion(),
             _ => {}
         }
     }
@@ -761,14 +759,9 @@ impl App {
                                 self.sauvegarder_preferences();
                                 event_loop.exit();
                             }
-                            "Changer de personnage" => {
-                                // Un personnage par compte : retour à l'identification.
-                                self.quitter_serveur();
-                                self.etat_ecran.choisir_serveur();
-                            }
-                            "Changer de serveur" => {
-                                self.quitter_serveur();
-                                self.etat_ecran.jouer();
+                            // La connexion est fermée : retour à l'écran titre.
+                            "Changer de personnage" | "Changer de serveur" => {
+                                self.abandonner_connexion();
                             }
                             "Options" => {
                                 self.options_ouvert = true;

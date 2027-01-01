@@ -21,6 +21,7 @@ impl App {
         c.mettre_a_jour();
         let recus = std::mem::take(&mut c.chat_recus);
         let connecte = c.connecte;
+        let authentifie = c.authentifie;
         // Avant le jeu, un refus met fin à la tentative d'identification.
         let refus = c.refus.clone();
         for (canal_nom, expediteur, texte, _seq) in recus {
@@ -38,6 +39,8 @@ impl App {
             self.quitter_serveur();
             self.etat_ecran
                 .connexion_echouee(refus.unwrap_or_else(|| "Connexion perdue.".to_string()));
+        } else if authentifie && self.etat_ecran.ecran == Ecran::Titre {
+            self.etat_ecran.authentification_reussie();
         }
     }
 
@@ -51,46 +54,76 @@ impl App {
                 m.ui_rect(0.0, 0.0, sw, sh, [0.05, 0.05, 0.1, 1.0]);
                 match self.etat_ecran.ecran {
                     Ecran::Titre => {
+                        let e = &self.etat_ecran;
+                        let [pseudo, mot_de_passe, connexion, creation] = App::zones_titre(sw, sh);
                         m.ui_rect(
                             sw / 2.0 - 40.0,
-                            sh / 2.0 - 130.0,
+                            sh / 2.0 - 230.0,
                             80.0,
                             80.0,
                             [0.8, 0.6, 0.2, 1.0],
                         );
-                        let title = "LITHORIA";
-                        let tw = m.ui_text_largeur(title, 48.0);
+                        let titre = "LITHORIA";
+                        let tw = m.ui_text_largeur(titre, 48.0);
                         m.ui_text(
                             (sw - tw) / 2.0,
-                            sh / 2.0 - 30.0,
-                            title,
+                            sh / 2.0 - 135.0,
+                            titre,
                             48.0,
                             [1.0, 0.9, 0.5, 1.0],
                         );
-                        let bw = 200.0_f32;
-                        let bh = 50.0_f32;
-                        let bx = (sw - bw) / 2.0;
-                        let by = sh / 2.0 + 60.0;
-                        m.ui_rect(bx, by, bw, bh, [0.2, 0.3, 0.5, 1.0]);
-                        let pt = "Jouer";
-                        let tp = m.ui_text_largeur(pt, 20.0);
-                        m.ui_text(
-                            bx + (bw - tp) / 2.0,
-                            by + 15.0,
-                            pt,
-                            20.0,
-                            [1.0, 1.0, 1.0, 1.0],
-                        );
-                        if let Some(err) = self.etat_ecran.erreur.as_ref() {
-                            let te = m.ui_text_largeur(err, 16.0);
+                        let masque = "*".repeat(e.mot_de_passe.chars().count());
+                        for ([x, y, w, h], libelle, valeur, champ) in [
+                            (pseudo, "Pseudo", e.pseudo.as_str(), Champ::Pseudo),
+                            (
+                                mot_de_passe,
+                                "Mot de passe",
+                                masque.as_str(),
+                                Champ::MotDePasse,
+                            ),
+                        ] {
+                            let actif = e.champ == champ;
+                            m.ui_text(x, y - 20.0, libelle, 14.0, [0.8, 0.8, 0.8, 1.0]);
+                            let fond = if actif {
+                                [0.25, 0.35, 0.55, 1.0]
+                            } else {
+                                [0.18, 0.18, 0.28, 1.0]
+                            };
+                            m.ui_rect(x, y, w, h, fond);
+                            let curseur = if actif && curseur_visible_entree {
+                                "|"
+                            } else {
+                                ""
+                            };
                             m.ui_text(
-                                (sw - te) / 2.0,
-                                sh / 2.0 + 130.0,
-                                err,
+                                x + 10.0,
+                                y + (h - 16.0) / 2.0,
+                                &format!("{}{}", valeur, curseur),
                                 16.0,
-                                [1.0, 0.4, 0.4, 1.0],
+                                [1.0, 1.0, 1.0, 1.0],
                             );
                         }
+                        for ([x, y, w, h], libelle, fond) in [
+                            (connexion, "Se connecter", [0.2, 0.5, 0.3, 1.0]),
+                            (creation, "Créer un compte", [0.2, 0.3, 0.5, 1.0]),
+                        ] {
+                            m.ui_rect(x, y, w, h, fond);
+                            let tl = m.ui_text_largeur(libelle, 16.0);
+                            m.ui_text(
+                                x + (w - tl) / 2.0,
+                                y + (h - 16.0) / 2.0,
+                                libelle,
+                                16.0,
+                                [1.0, 1.0, 1.0, 1.0],
+                            );
+                        }
+                        let (message, couleur) = if e.en_connexion {
+                            ("Connexion...", [0.8, 0.8, 1.0, 1.0])
+                        } else {
+                            (e.erreur.as_deref().unwrap_or(""), [1.0, 0.4, 0.4, 1.0])
+                        };
+                        let tm = m.ui_text_largeur(message, 16.0);
+                        m.ui_text((sw - tm) / 2.0, sh / 2.0 + 80.0, message, 16.0, couleur);
                     }
                     Ecran::Serveurs => {
                         let title = "Serveurs";
@@ -132,7 +165,7 @@ impl App {
                         let bx = (sw - bw) / 2.0;
                         let by = sh / 2.0 + 40.0;
                         m.ui_rect(bx, by, bw, bh, [0.2, 0.5, 0.3, 1.0]);
-                        let pt = "Continuer";
+                        let pt = "Jouer";
                         let tp = m.ui_text_largeur(pt, 18.0);
                         m.ui_text(
                             bx + (bw - tp) / 2.0,
@@ -141,12 +174,12 @@ impl App {
                             18.0,
                             [1.0, 1.0, 1.0, 1.0],
                         );
-                        let rbw = 120.0_f32;
+                        let rbw = 200.0_f32;
                         let rbh = 36.0_f32;
                         let rbx = (sw - rbw) / 2.0;
                         let rby = sh / 2.0 + 100.0;
                         m.ui_rect(rbx, rby, rbw, rbh, [0.3, 0.2, 0.2, 1.0]);
-                        let rt = "Retour";
+                        let rt = "Se déconnecter";
                         let tr = m.ui_text_largeur(rt, 16.0);
                         m.ui_text(
                             rbx + (rbw - tr) / 2.0,
@@ -155,73 +188,17 @@ impl App {
                             16.0,
                             [1.0, 1.0, 1.0, 1.0],
                         );
-                    }
-                    Ecran::Identification => {
-                        let e = &self.etat_ecran;
-                        let [pseudo, mot_de_passe, connexion, creation, retour] =
-                            App::zones_identification(sw, sh);
-                        let titre = "Ton compte";
-                        let tw = m.ui_text_largeur(titre, 32.0);
-                        m.ui_text(
-                            (sw - tw) / 2.0,
-                            sh / 2.0 - 170.0,
-                            titre,
-                            32.0,
-                            [1.0, 0.9, 0.5, 1.0],
-                        );
-                        let masque = "*".repeat(e.mot_de_passe.chars().count());
-                        for ([x, y, w, h], libelle, valeur, champ) in [
-                            (pseudo, "Pseudo", e.pseudo.as_str(), Champ::Pseudo),
-                            (
-                                mot_de_passe,
-                                "Mot de passe",
-                                masque.as_str(),
-                                Champ::MotDePasse,
-                            ),
-                        ] {
-                            let actif = e.champ == champ;
-                            m.ui_text(x, y - 20.0, libelle, 14.0, [0.8, 0.8, 0.8, 1.0]);
-                            let fond = if actif {
-                                [0.25, 0.35, 0.55, 1.0]
-                            } else {
-                                [0.18, 0.18, 0.28, 1.0]
-                            };
-                            m.ui_rect(x, y, w, h, fond);
-                            let curseur = if actif && curseur_visible_entree {
-                                "|"
-                            } else {
-                                ""
-                            };
+                        if self.etat_ecran.en_connexion {
+                            let message = "Connexion...";
+                            let tm = m.ui_text_largeur(message, 16.0);
                             m.ui_text(
-                                x + 10.0,
-                                y + (h - 16.0) / 2.0,
-                                &format!("{}{}", valeur, curseur),
+                                (sw - tm) / 2.0,
+                                sh / 2.0 + 150.0,
+                                message,
                                 16.0,
-                                [1.0, 1.0, 1.0, 1.0],
+                                [0.8, 0.8, 1.0, 1.0],
                             );
                         }
-                        for ([x, y, w, h], libelle, fond) in [
-                            (connexion, "Se connecter", [0.2, 0.5, 0.3, 1.0]),
-                            (creation, "Créer un compte", [0.2, 0.3, 0.5, 1.0]),
-                            (retour, "Retour", [0.3, 0.2, 0.2, 1.0]),
-                        ] {
-                            m.ui_rect(x, y, w, h, fond);
-                            let tl = m.ui_text_largeur(libelle, 16.0);
-                            m.ui_text(
-                                x + (w - tl) / 2.0,
-                                y + (h - 16.0) / 2.0,
-                                libelle,
-                                16.0,
-                                [1.0, 1.0, 1.0, 1.0],
-                            );
-                        }
-                        let (message, couleur) = if e.en_connexion {
-                            ("Connexion...", [0.8, 0.8, 1.0, 1.0])
-                        } else {
-                            (e.erreur.as_deref().unwrap_or(""), [1.0, 0.4, 0.4, 1.0])
-                        };
-                        let tm = m.ui_text_largeur(message, 16.0);
-                        m.ui_text((sw - tm) / 2.0, sh / 2.0 + 35.0, message, 16.0, couleur);
                     }
                     Ecran::EnJeu => {}
                 }

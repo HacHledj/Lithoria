@@ -25,6 +25,8 @@ pub struct ClientReseau {
     reception: Receiver<MessageServeur>,
     /// Vrai quand le fil de lecture s'est arrêté (serveur fermé).
     deconnecte: Arc<AtomicBool>,
+    /// Vrai quand le serveur a vérifié le compte.
+    pub authentifie: bool,
     /// Identifiant attribué par le serveur.
     pub mon_id: Option<u32>,
     /// Dernier instantané autoritaire reçu du serveur.
@@ -76,6 +78,7 @@ impl ClientReseau {
             flux,
             reception,
             deconnecte,
+            authentifie: false,
             mon_id: None,
             etat: None,
             autres: Vec::new(),
@@ -91,6 +94,10 @@ impl ClientReseau {
         let ferme = self.deconnecte.load(Ordering::SeqCst);
         while let Ok(message) = self.reception.try_recv() {
             match message {
+                MessageServeur::Authentifie => {
+                    self.authentifie = true;
+                    self.refus = None;
+                }
                 MessageServeur::Bienvenue { id } => {
                     self.mon_id = Some(id);
                     self.refus = None;
@@ -120,6 +127,11 @@ impl ClientReseau {
         if ferme {
             self.connecte = false;
         }
+    }
+
+    /// Demande à entrer dans le monde, une fois identifié.
+    pub fn entrer_en_jeu(&mut self) -> std::io::Result<()> {
+        self.envoyer(&MessageClient::Entrer)
     }
 
     /// Envoie un message de chat au serveur.
@@ -153,14 +165,13 @@ impl ClientReseau {
 }
 
 // ============================================================
-//  ÉCRANS D'ENTRÉE (titre, serveur, identification, jeu)
+//  ÉCRANS D'ENTRÉE (titre avec connexion, serveurs, jeu)
 // ============================================================
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ecran {
     Titre,
     Serveurs,
-    Identification,
     EnJeu,
 }
 
@@ -199,26 +210,33 @@ impl Default for EtatEntree {
 }
 
 impl EtatEntree {
-    pub fn jouer(&mut self) {
+    /// Compte vérifié : on passe au choix du serveur.
+    pub fn authentification_reussie(&mut self) {
         self.aller(Ecran::Serveurs);
     }
 
+    /// Retour à l'écran titre, prêt à se (re)connecter.
     pub fn retour_titre(&mut self) {
         self.aller(Ecran::Titre);
     }
 
-    /// Passe à la saisie du compte pour le serveur choisi.
-    pub fn choisir_serveur(&mut self) {
-        self.aller(Ecran::Identification);
+    /// Demande d'entrée sur le serveur choisi ; faux si elle est déjà en cours.
+    pub fn demander_entree(&mut self) -> bool {
+        if self.en_connexion {
+            return false;
+        }
+        self.en_connexion = true;
+        self.erreur = None;
+        true
+    }
+
+    fn aller(&mut self, ecran: Ecran) {
+        self.ecran = ecran;
         self.champ = if self.pseudo.is_empty() {
             Champ::Pseudo
         } else {
             Champ::MotDePasse
         };
-    }
-
-    fn aller(&mut self, ecran: Ecran) {
-        self.ecran = ecran;
         self.mot_de_passe.clear();
         self.erreur = None;
         self.en_connexion = false;
@@ -291,9 +309,9 @@ impl EtatEntree {
         self.aller(Ecran::EnJeu);
     }
 
-    /// Refus ou serveur injoignable : on reste sur la saisie du compte.
+    /// Refus ou serveur injoignable : retour à l'écran titre, saisie conservée.
     pub fn connexion_echouee(&mut self, raison: String) {
-        self.ecran = Ecran::Identification;
+        self.ecran = Ecran::Titre;
         self.en_connexion = false;
         self.erreur = Some(raison);
     }
@@ -316,10 +334,6 @@ mod tests_ecran {
     fn transitions_jusqu_au_jeu_puis_deconnexion() {
         let mut e = EtatEntree::default();
         assert_eq!(e.ecran, Ecran::Titre);
-        e.jouer();
-        assert_eq!(e.ecran, Ecran::Serveurs);
-        e.choisir_serveur();
-        assert_eq!(e.ecran, Ecran::Identification);
 
         assert!(e.identifiants(false).is_none());
         assert!(e.erreur.is_some());
@@ -336,12 +350,16 @@ mod tests_ecran {
         assert!(e.identifiants(false).is_none());
 
         e.connexion_echouee("refus".to_string());
-        assert_eq!(e.ecran, Ecran::Identification);
+        assert_eq!(e.ecran, Ecran::Titre);
         assert_eq!(e.erreur.as_deref(), Some("refus"));
         assert!(e.identifiants(false).is_some());
+        e.authentification_reussie();
+        assert_eq!(e.ecran, Ecran::Serveurs);
+        assert!(e.mot_de_passe.is_empty());
+        assert!(e.demander_entree());
+        assert!(!e.demander_entree());
         e.connexion_reussie();
         assert_eq!(e.ecran, Ecran::EnJeu);
-        assert!(e.mot_de_passe.is_empty());
         e.deconnexion("perdu".to_string());
         assert_eq!(e.ecran, Ecran::Titre);
         assert_eq!(e.erreur.as_deref(), Some("perdu"));
@@ -380,6 +398,15 @@ mod tests {
         }
     }
 
+    /// Crée le compte et entre dans le monde.
+    fn inscrit(adresse: &str, pseudo: &str) -> ClientReseau {
+        let mut client = ClientReseau::connecter(adresse, &inscription(pseudo)).unwrap();
+        attendre(&mut client, |c| c.authentifie);
+        client.entrer_en_jeu().unwrap();
+        attendre(&mut client, |c| c.etat.is_some());
+        client
+    }
+
     #[test]
     fn chaque_joueur_a_son_heros_et_le_chat_est_partage() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -388,10 +415,8 @@ mod tests {
             let _ = serveur::servir(listener, comptes_temporaires());
         });
 
-        let mut alice = ClientReseau::connecter(&adresse, &inscription("Alice")).unwrap();
-        attendre(&mut alice, |c| c.etat.is_some());
-        let mut bob = ClientReseau::connecter(&adresse, &inscription("Bob")).unwrap();
-        attendre(&mut bob, |c| c.etat.is_some());
+        let mut alice = inscrit(&adresse, "Alice");
+        let mut bob = inscrit(&adresse, "Bob");
 
         let depart = Position::nouveau(0, 0);
         let cible = Position::nouveau(2, 0);

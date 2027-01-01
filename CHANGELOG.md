@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.42.0] - 2027-01-01
+
+### Changed
+
+- La connexion au compte se fait sur l'écran titre ; le serveur se choisit ensuite, puis « Jouer » fait entrer dans le monde.
+- « Changer de personnage » et « Changer de serveur » ramènent à l'écran titre.
+
 ## [0.41.0] - 2027-01-01
 
 ### Added
