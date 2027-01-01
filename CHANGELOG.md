@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.12] - 2027-01-01
+
+### Fixed
+
+- `ia.rs` : le monstre utilise tous ses PM lorsqu'il est décalé d'une ligne ou d'une colonne ; le dernier PM n'est plus perdu devant un pas en diagonale.
+
 ## [0.36.11] - 2027-01-01
 
 ### Fixed

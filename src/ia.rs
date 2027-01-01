@@ -5,9 +5,8 @@
 //! 2. Avance le long du chemin tant qu'il a des PM (SANS marcher sur le héros).
 //! 3. Si adjacent au héros après déplacement, attaque au corps à corps.
 //!
-//! Note : si le premier pas du chemin A* coûte plus que les PM restants,
-//! le monstre ne bouge pas ce tour-ci (comportement Dofus : il avance
-//! le long du chemin le plus court jusqu'à épuisement des PM).
+//! Note : si un pas en diagonale coûte plus que les PM restants, le monstre
+//! dépense le PM restant sur une case orthogonale qui le rapproche.
 
 use crate::pathfinding::pathfinding_a_star_avec_obstacles;
 use crate::{Contexte, Grille, Position};
@@ -64,7 +63,26 @@ pub fn calculer_tour_ia(
                 pos_courante = *etape;
                 chemin_parcouru.push(*etape);
             } else {
-                break; // PM insuffisants pour ce pas
+                // Diagonale trop chère : on dépense le PM restant sur l'une
+                // de ses deux moitiés orthogonales.
+                if pos_courante.est_diagonale(etape) {
+                    let moities = [
+                        Position::nouveau(etape.x, pos_courante.y),
+                        Position::nouveau(pos_courante.x, etape.y),
+                    ];
+                    let moitie = moities.iter().find(|m| {
+                        *m != pos_heros
+                            && grille
+                                .cout_deplacement(&pos_courante, m, &Contexte::Combat)
+                                .is_some_and(|c| c <= pm_restants)
+                    });
+                    if let Some(m) = moitie {
+                        pm_restants -= 1;
+                        pos_courante = *m;
+                        chemin_parcouru.push(*m);
+                    }
+                }
+                break;
             }
         }
     }
@@ -165,6 +183,28 @@ mod tests {
             tour.chemin
         );
         assert!(tour.nouvelle_position.x >= 3);
+    }
+
+    #[test]
+    fn monstre_decale_d_une_ligne_utilise_tous_ses_pm() {
+        let g = Grille::nouvelle(15, 15, TypeCase::Herbe);
+        let monstre = Position::nouveau(7, 7);
+        for loin in [-6, -5, -4, -3, 3, 4, 5, 6] {
+            for decalage in [-1, 1] {
+                for heros in [
+                    Position::nouveau(7 + loin, 7 + decalage),
+                    Position::nouveau(7 + decalage, 7 + loin),
+                ] {
+                    let tour = calculer_tour_ia(&g, &monstre, &heros, 3, 8);
+                    assert_eq!(
+                        tour.nouvelle_position.distance_manhattan(&heros),
+                        monstre.distance_manhattan(&heros) - 3,
+                        "héros {heros:?}, chemin {:?}",
+                        tour.chemin
+                    );
+                }
+            }
+        }
     }
 
     #[test]
