@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.0] - 2027-01-01
+
+### Added
+
+- `PersistanceHeros` : trait de sauvegarde du héros (`sauvegarder(&self, heros: &Heros) -> Result<(), String>`) avec deux implémentations : `PersistanceFichier` (écrit `sauvegarde.json` via `CHEMIN_SAUVEGARDE`) et `PersistanceMemoire` (adaptateur mémoire/no-op pour les tests et le serveur).
+- Champ `persistance: Box<dyn PersistanceHeros>` dans `SimState`, injecté par le client (`PersistanceFichier`).
+
+### Changed
+
+- `SimState::mettre_a_jour_fin_combat()` appelle `self.persistance.sauvegarder(&self.heros)` au lieu d'écrire directement le fichier ; `SimState` ne connaît plus le chemin disque.
+
 ## [0.27.0] - 2027-01-01
 
 ### Added

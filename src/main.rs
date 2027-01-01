@@ -15,7 +15,7 @@ use mon_jeu_dragon::pathfinding::pathfinding_a_star;
 use mon_jeu_dragon::personnage::{CHEMIN_SAUVEGARDE, Heros};
 use mon_jeu_dragon::reseau::Action;
 use mon_jeu_dragon::sort::cases_dans_zone;
-use mon_jeu_dragon::{CANAUX_CHAT, CanalChat, MessageChat, Mode, SimState};
+use mon_jeu_dragon::{CANAUX_CHAT, CanalChat, MessageChat, Mode, PersistanceFichier, SimState};
 
 use mon_jeu_dragon::{Contexte, Grille, Position, TypeCase};
 use serde::{Deserialize, Serialize};
@@ -932,6 +932,7 @@ fn main() {
             message_jeu: "Explore la carte. Approche le monstre pour combattre !".to_string(),
             placement_timer: 30.0,
             placement_timer_actif: true,
+            persistance: Box::new(PersistanceFichier),
         },
         carte_chemin,
         cartes_dispo,

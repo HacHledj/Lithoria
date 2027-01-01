@@ -9,12 +9,65 @@ use crate::ia::calculer_tour_ia;
 use crate::partie::{DELAI_TOUR_MONSTRE, MESSAGE_JEU, Partie};
 use crate::personnage::{CHEMIN_SAUVEGARDE, Heros, POINTS_PAR_NIVEAU};
 use crate::{Grille, Position};
+use std::sync::{Arc, Mutex};
+
+// ============================================================
+//  Persistance des héros (hors SimState)
+// ============================================================
+
+/// Abstraction de la sauvegarde du héros.
+///
+/// `SimState` ne connaît plus le chemin disque : il appelle ce trait.
+/// Le client utilise l'adaptateur fichier ; les tests et le serveur
+/// peuvent utiliser l'adaptateur mémoire.
+pub trait PersistanceHeros {
+    fn sauvegarder(&self, heros: &Heros) -> Result<(), String>;
+}
+
+/// Adaptateur fichier local : écrit `sauvegarde.json` via `CHEMIN_SAUVEGARDE`.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct PersistanceFichier;
+
+impl PersistanceHeros for PersistanceFichier {
+    fn sauvegarder(&self, heros: &Heros) -> Result<(), String> {
+        heros.sauvegarder(CHEMIN_SAUVEGARDE)
+    }
+}
+
+/// Adaptateur mémoire : conserve les appels en mémoire, sans disque.
+/// Sert de no-op pour le serveur et de double de test pour compter les appels.
+#[derive(Debug, Default, Clone)]
+pub struct PersistanceMemoire {
+    sauvegardes: Arc<Mutex<Vec<Heros>>>,
+}
+
+impl PersistanceMemoire {
+    pub fn nouvelle() -> Self {
+        Self::default()
+    }
+
+    /// Nombre d'appels reçus par `sauvegarder`.
+    pub fn nombre_sauvegardes(&self) -> usize {
+        self.sauvegardes
+            .lock()
+            .map(|v| v.len())
+            .unwrap_or_else(|e| e.into_inner().len())
+    }
+}
+
+impl PersistanceHeros for PersistanceMemoire {
+    fn sauvegarder(&self, heros: &Heros) -> Result<(), String> {
+        let mut sauvegardes = self.sauvegardes.lock().unwrap_or_else(|e| e.into_inner());
+        sauvegardes.push(heros.clone());
+        Ok(())
+    }
+}
 
 // ============================================================
 //  Types de jeu partagés (extrait de main.rs)
 // ============================================================
 
-#[derive(PartialEq, Clone, Copy)]
+#[derive(Debug, PartialEq, Clone, Copy)]
 pub enum Mode {
     Exploration,
     Combat,
@@ -115,6 +168,8 @@ pub struct SimState {
     // Compte à rebours de la phase de placement.
     pub placement_timer: f32,
     pub placement_timer_actif: bool,
+    /// Sauvegarde du héros (fichier côté client, mémoire en test/serveur).
+    pub persistance: Box<dyn PersistanceHeros>,
 }
 
 impl SimState {
@@ -228,7 +283,7 @@ impl SimState {
                 let monstre = monstre_par_defaut();
                 let butin = self.heros.recevoir_butin(&monstre.butin, &self.objets);
                 let niveaux = self.heros.gagner_experience(monstre.experience);
-                let _ = self.heros.sauvegarder(CHEMIN_SAUVEGARDE);
+                let _ = self.persistance.sauvegarder(&self.heros);
                 let tb = if butin.is_empty() {
                     String::new()
                 } else {
@@ -273,5 +328,99 @@ impl SimState {
         self.monstre_attente = 0.0;
         self.combat_retourne = false;
         self.message_jeu = "Tu as été vaincu... Retour au point de départ.".to_string();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::TypeCase;
+
+    fn sim_pour_test(persistance: PersistanceMemoire) -> SimState {
+        let heros = Heros::par_defaut();
+        let partie = Partie::avec_heros(&heros);
+        SimState {
+            carte: Grille::nouvelle(8, 8, TypeCase::Herbe),
+            pos_joueur: Position::nouveau(0, 0),
+            hero_visuel: (0.0, 0.0),
+            chemin_anim: Vec::new(),
+            etape_anim: 0,
+            progression_anim: 0.0,
+            anim_en_cours: false,
+            cible_en_attente: None,
+            monstre_pos: None,
+            pos_spawn: Position::nouveau(0, 0),
+            monstre_visuel: (0.0, 0.0),
+            monstre_chemin_anim: Vec::new(),
+            fin_tour_demandee: false,
+            monstre_etape_anim: 0,
+            monstre_progression_anim: 0.0,
+            monstre_anim_en_cours: false,
+            monstre_nouvelle_pos: None,
+            partie,
+            heros,
+            objets: Vec::new(),
+            chat_messages: Vec::new(),
+            chat_dernier_seq: 0,
+            chat_seq_counter: 0,
+            chat_canaux_actifs: [true; 4],
+            chat_texte_saisi: String::new(),
+            chat_saisie_active: false,
+            chat_notif: [0; 4],
+            mode: Mode::Combat,
+            monstre_attente: 0.0,
+            combat_retourne: true,
+            message_jeu: String::new(),
+            placement_timer: 30.0,
+            placement_timer_actif: true,
+            persistance: Box::new(persistance),
+        }
+    }
+
+    #[test]
+    fn victoire_sauvegarde_une_seule_fois() {
+        let persistance = PersistanceMemoire::nouvelle();
+        let mut sim = sim_pour_test(persistance.clone());
+        sim.partie.combat_termine = true;
+        sim.partie.pv_monstre = 0;
+
+        sim.mettre_a_jour_fin_combat();
+        assert_eq!(persistance.nombre_sauvegardes(), 1);
+        assert_eq!(sim.mode, Mode::Exploration);
+        assert!(!sim.combat_retourne);
+
+        // Un second appel ne doit rien sauvegarder de plus.
+        sim.mettre_a_jour_fin_combat();
+        assert_eq!(persistance.nombre_sauvegardes(), 1);
+    }
+
+    #[test]
+    fn defaite_ne_sauvegarde_pas() {
+        let persistance = PersistanceMemoire::nouvelle();
+        let mut sim = sim_pour_test(persistance.clone());
+        sim.partie.combat_termine = true;
+        sim.partie.pv_monstre = 5;
+        sim.partie.pv_heros = 0;
+
+        sim.mettre_a_jour_fin_combat();
+        assert_eq!(persistance.nombre_sauvegardes(), 0);
+        assert_eq!(sim.mode, Mode::Exploration);
+        assert!(!sim.combat_retourne);
+
+        sim.mettre_a_jour_fin_combat();
+        assert_eq!(persistance.nombre_sauvegardes(), 0);
+    }
+
+    #[test]
+    fn combat_non_retourne_ne_sauvegarde_pas() {
+        let persistance = PersistanceMemoire::nouvelle();
+        let mut sim = sim_pour_test(persistance.clone());
+        sim.partie.combat_termine = true;
+        sim.partie.pv_monstre = 0;
+        sim.combat_retourne = false;
+
+        sim.mettre_a_jour_fin_combat();
+        assert_eq!(persistance.nombre_sauvegardes(), 0);
+        assert_eq!(sim.mode, Mode::Combat);
     }
 }
