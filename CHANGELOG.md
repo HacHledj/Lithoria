@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.43.6] - 2027-01-02
+
+### Changed
+
+- Dégrossissage de `src/rendu_frame.rs` (suite de l'audit 0.43.0), sans changement de comportement ni de logique métier.
+- `src/rendu_frame_hud.rs` : l'affichage des écrans d'entrée (titre, connexion, serveurs) est sorti de `dessiner_hud`.
+- `moteur3d.rs`, Options > Raccourcis et l'orchestration `mettre_a_jour_frame` / `dessiner_hud` / `traiter_redraw` sont inchangés.
+
 ## [0.43.5] - 2027-01-02
 
 ### Changed

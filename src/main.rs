@@ -35,6 +35,7 @@ mod raccourcis;
 mod rendu;
 mod rendu_barres;
 mod rendu_frame;
+mod rendu_frame_hud;
 mod rendu_frame_monde;
 mod rendu_frame_reseau;
 mod rendu_infobulles;

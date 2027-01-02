@@ -944,7 +944,7 @@ dependencies = [
 
 [[package]]
 name = "mon-jeu-dragon"
-version = "0.43.5"
+version = "0.43.6"
 dependencies = [
  "argon2",
  "bytemuck",
