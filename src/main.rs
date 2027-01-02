@@ -34,6 +34,8 @@ mod mise_a_jour;
 mod raccourcis;
 mod rendu;
 mod rendu_frame;
+mod rendu_infobulles;
+mod rendu_modules;
 mod saisie;
 
 #[derive(Clone, Copy)]

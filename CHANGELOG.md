@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.43.3] - 2027-01-02
+
+### Changed
+
+- Découpage incrémental des gros fichiers de rendu (suite de l'audit 0.43.0), sans changement de comportement ni de logique métier.
+- `src/rendu_infobulles.rs` : les infobulles (survol, sort, objet, différées et immédiates) sont sorties de `rendu.rs`. Le découpage de texte en lignes et le positionnement dans la fenêtre sont mutualisés dans deux helpers communs au lieu d'être dupliqués.
+- `src/rendu_modules.rs` : les modules HUD génériques et de combat (`suivi_quetes`, `mini_carte`, `groupe`, `alterations`, `emotes`, `jauges_experience`, `vie_caracteristiques`, `ordre_combattants`, `fin_de_tour`, `panneau_generique`) sont sortis de `rendu.rs`.
+- `moteur3d.rs` et Options > Raccourcis ne sont pas touchés.
+
 ## [0.43.2] - 2027-01-02
 
 ### Added
