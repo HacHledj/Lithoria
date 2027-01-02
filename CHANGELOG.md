@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.43.5] - 2027-01-02
+
+### Changed
+
+- Découpage incrémental de `src/rendu_frame.rs` (suite de l'audit 0.43.0), sans changement de comportement ni de logique métier.
+- `src/rendu_frame_reseau.rs` : `traiter_reseau` est sorti de `rendu_frame.rs`.
+- `src/rendu_frame_monde.rs` : `dessiner_monde` est sorti de `rendu_frame.rs`.
+- `moteur3d.rs`, Options > Raccourcis et `rendu_frame.rs` (orchestration `mettre_a_jour_frame` / `dessiner_hud` / `traiter_redraw`) sont inchangés.
+
 ## [0.43.4] - 2027-01-02
 
 ### Changed

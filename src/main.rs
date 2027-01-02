@@ -35,6 +35,8 @@ mod raccourcis;
 mod rendu;
 mod rendu_barres;
 mod rendu_frame;
+mod rendu_frame_monde;
+mod rendu_frame_reseau;
 mod rendu_infobulles;
 mod rendu_modules;
 mod rendu_panneaux;
