@@ -9,6 +9,10 @@ RPG tactique tour par tour en Rust (**Lithoria**), avec moteur 3D maison (`wgpu`
 - [x] **HUD modulaire** : modules/panneaux remplis, persistance des préférences, redimensionnement généralisé, magnétisme.
 - [ ] **HUD modulaire (suite)** : verrouillage de module, mini-carte enrichie, chat fonctionnel, raccourcis/cooldowns de barre, profils exploration/combat, échelle/haute lisibilité.
 
+## Correctifs
+
+- [x] **0.43.1** : durcissement HUD/raccourcis (suite de l'audit 0.43.0) : `BarreSortsObjets2` toujours instancié, bornes explicites de `barre_slot`/`barre_slot_mut`, suppression des panics gratuits dans les accès de modules.
+
 ## Multijoueur (axe MMORPG — en cours)
 
 - [x] **0.31.0** : serveur piloté par `SimState` (`PersistanceMemoire`), suppression de l'ancien salon PvP 2 joueurs, connexion client sur `127.0.0.1:7878`.

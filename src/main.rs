@@ -555,7 +555,6 @@ fn nouvelle_sim_affichage() -> SimState {
 fn main() {
     let sim = nouvelle_sim_affichage();
     let mut modules = ModulesHud::nouveau();
-    modules.ajouter_module(Module::BarreSortsObjets2);
     modules.afficher(Module::MicroMenu, true);
     // Chargement des raccourcis de la barre rapide.
     let mut options_raccourcis: [String; 12] = Default::default();

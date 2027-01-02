@@ -855,16 +855,23 @@ pub struct ModulesHud {
 }
 
 impl ModulesHud {
+    /// Ajoute un module s'il n'est pas déjà présent (idempotent).
     pub fn ajouter_module(&mut self, module: Module) {
-        self.modules.push(ModuleHud::nouveau(module));
+        if !self.contient_module(module) {
+            self.modules.push(ModuleHud::nouveau(module));
+        }
     }
 
     pub fn nouveau() -> Self {
         ModulesHud {
+            // Tous les modules de l'énumération sont créés ici : `get` et
+            // `get_mut` trouvent donc toujours leur cible. La deuxième barre
+            // de sorts est optionnelle à l'affichage mais toujours instanciée.
             modules: Module::TOUS
                 .iter()
                 .chain(Module::PANNEAUX.iter())
                 .chain(Module::COMBAT.iter())
+                .chain(std::iter::once(&Module::BarreSortsObjets2))
                 .map(|m| ModuleHud::nouveau(*m))
                 .collect(),
             boutons_modules_visibles: true,
@@ -875,11 +882,19 @@ impl ModulesHud {
         }
     }
 
+    /// Retourne le module demandé. Tous les modules de l'énumération sont
+    /// toujours présents (voir `ModulesHud::nouveau`) ; le repli sur le
+    /// premier module est inatteignable et supprime le panic gratuit.
     pub fn get(&self, module: Module) -> &ModuleHud {
-        self.modules
-            .iter()
-            .find(|m| m.module == module)
-            .expect("module inconnu dans ModulesHud::get")
+        match self.try_get(module) {
+            Some(m) => m,
+            None => &self.modules[0],
+        }
+    }
+
+    /// Retourne le module demandé s'il existe.
+    pub fn try_get(&self, module: Module) -> Option<&ModuleHud> {
+        self.modules.iter().find(|m| m.module == module)
     }
 
     /// Indique si un module optionnel (ajouté dynamiquement) est présent.
@@ -887,11 +902,18 @@ impl ModulesHud {
         self.modules.iter().any(|m| m.module == module)
     }
 
+    /// Version mutable de `try_get`, sans panic.
+    pub fn try_get_mut(&mut self, module: Module) -> Option<&mut ModuleHud> {
+        self.modules.iter_mut().find(|m| m.module == module)
+    }
+
+    /// Retourne le module demandé en version mutable. Le repli sur le premier
+    /// module est inatteignable (tous les modules sont toujours présents).
     pub fn get_mut(&mut self, module: Module) -> &mut ModuleHud {
-        self.modules
-            .iter_mut()
-            .find(|m| m.module == module)
-            .expect("module inconnu dans ModulesHud::get_mut")
+        match self.modules.iter().position(|m| m.module == module) {
+            Some(i) => &mut self.modules[i],
+            None => &mut self.modules[0],
+        }
     }
 
     pub fn iter_mut(&mut self) -> std::slice::IterMut<'_, ModuleHud> {
@@ -1567,6 +1589,55 @@ mod tests {
             let (w, h) = m.taille_par_defaut();
             assert!(w > 0.0 && h > 0.0);
         }
+    }
+
+    #[test]
+    fn deuxieme_barre_de_sort_toujours_instanciee_sans_panic() {
+        let mut hud = ModulesHud::nouveau();
+        assert!(hud.contient_module(Module::BarreSortsObjets2));
+        // get/get_mut ne paniquent pas et renvoient le bon module.
+        assert_eq!(
+            hud.get(Module::BarreSortsObjets2).module,
+            Module::BarreSortsObjets2
+        );
+        assert_eq!(
+            hud.get_mut(Module::BarreSortsObjets2).module,
+            Module::BarreSortsObjets2
+        );
+        // Tous les modules de l'énumération sont présents (get ne peut pas paniquer).
+        let tous = [
+            Module::MicroMenu,
+            Module::JaugesExperiences,
+            Module::SuiviQuetes,
+            Module::MiniCarte,
+            Module::Emotes,
+            Module::Chat,
+            Module::VieCaracteristiques,
+            Module::BarreSortsObjets,
+            Module::BarreSortsObjets2,
+            Module::Groupe,
+            Module::Alterations,
+            Module::FicheHeros,
+            Module::Sorts,
+            Module::Inventaire,
+            Module::Quetes,
+            Module::Metiers,
+            Module::Succes,
+            Module::Encyclopedie,
+            Module::Contacts,
+            Module::Guilde,
+            Module::Boutique,
+            Module::Cosmetiques,
+            Module::OrdreCombattants,
+            Module::FinDeTour,
+        ];
+        for m in tous {
+            assert!(hud.try_get(m).is_some(), "module absent : {:?}", m);
+        }
+        // ajouter_module est idempotent : pas de doublon.
+        let avant = hud.iter_mut().count();
+        hud.ajouter_module(Module::BarreSortsObjets2);
+        assert_eq!(hud.iter_mut().count(), avant);
     }
 
     #[test]

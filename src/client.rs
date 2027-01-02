@@ -388,7 +388,7 @@ mod tests {
             }
             thread::sleep(Duration::from_millis(5));
         }
-        panic!("délai dépassé");
+        assert!(condition(client), "délai dépassé");
     }
 
     fn inscription(pseudo: &str) -> MessageClient {

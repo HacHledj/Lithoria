@@ -168,33 +168,40 @@ impl App {
         self.options_raccourci_nouveau = false;
     }
 
-    /// Lit l'emplacement `i` de la ligne `row` (0, 1 ou 2) de la barre de sorts.
+    /// Lit l'emplacement `i` de la ligne `row` (0 à 5) de la barre de sorts.
+    /// Retourne `None` si la ligne ou l'index est hors bornes.
     pub fn barre_slot(&self, row: usize, i: usize) -> Option<String> {
-        match row {
-            0 => self.barre_sorts[i].clone(),
-            1 => self.barre_sorts2[i].clone(),
-            2 => self.barre_sorts3[i].clone(),
-            3 => self.barre_sorts4[i].clone(),
-            4 => self.barre_sorts5[i].clone(),
-            _ => self.barre_sorts6[i].clone(),
-        }
+        lire_slot_barres(
+            &self.barre_sorts,
+            &self.barre_sorts2,
+            &self.barre_sorts3,
+            &self.barre_sorts4,
+            &self.barre_sorts5,
+            &self.barre_sorts6,
+            row,
+            i,
+        )
     }
 
     /// Accès mutable à l'emplacement `i` de la ligne `row`.
-    pub fn barre_slot_mut(&mut self, row: usize, i: usize) -> &mut Option<String> {
-        match row {
-            0 => &mut self.barre_sorts[i],
-            1 => &mut self.barre_sorts2[i],
-            2 => &mut self.barre_sorts3[i],
-            3 => &mut self.barre_sorts4[i],
-            4 => &mut self.barre_sorts5[i],
-            _ => &mut self.barre_sorts6[i],
-        }
+    /// Retourne `None` si la ligne ou l'index est hors bornes.
+    pub fn barre_slot_mut(&mut self, row: usize, i: usize) -> Option<&mut Option<String>> {
+        ecrire_slot_barres(
+            &mut self.barre_sorts,
+            &mut self.barre_sorts2,
+            &mut self.barre_sorts3,
+            &mut self.barre_sorts4,
+            &mut self.barre_sorts5,
+            &mut self.barre_sorts6,
+            row,
+            i,
+        )
     }
 
     /// Déplace ou échange un sort entre deux emplacements de la barre de sorts.
     /// Si l'emplacement cible est vide, le sort quitte son emplacement source
-    /// (il est déplacé, jamais dupliqué).
+    /// (il est déplacé, jamais dupliqué). Les emplacements hors bornes sont
+    /// ignorés sans panic.
     pub fn echanger_slots_barre(
         &mut self,
         src_row: usize,
@@ -205,10 +212,17 @@ impl App {
         if src_row == dst_row && src_idx == dst_idx {
             return;
         }
+        if !barre_index_valide(src_row, src_idx) || !barre_index_valide(dst_row, dst_idx) {
+            return;
+        }
         let src = self.barre_slot(src_row, src_idx);
         let dst = self.barre_slot(dst_row, dst_idx);
-        *self.barre_slot_mut(dst_row, dst_idx) = src;
-        *self.barre_slot_mut(src_row, src_idx) = dst;
+        if let Some(slot) = self.barre_slot_mut(dst_row, dst_idx) {
+            *slot = src;
+        }
+        if let Some(slot) = self.barre_slot_mut(src_row, src_idx) {
+            *slot = dst;
+        }
     }
 
     /// Sauvegarde les emplacements de la barre de sorts.
@@ -363,6 +377,69 @@ pub fn appliquer_raccourcis(
     }
 }
 
+/// Nombre de lignes (une par barre) et d'emplacements par ligne.
+pub const NB_BARRES_SORTS: usize = 6;
+pub const NB_SLOTS_PAR_BARRE: usize = 12;
+
+/// Vrai si la ligne et l'index désignent un emplacement valide.
+pub fn barre_index_valide(row: usize, i: usize) -> bool {
+    row < NB_BARRES_SORTS && i < NB_SLOTS_PAR_BARRE
+}
+
+/// Lit un emplacement de barre de sorts sans jamais paniquer.
+#[allow(clippy::too_many_arguments)]
+pub fn lire_slot_barres(
+    b0: &[Option<String>; NB_SLOTS_PAR_BARRE],
+    b1: &[Option<String>; NB_SLOTS_PAR_BARRE],
+    b2: &[Option<String>; NB_SLOTS_PAR_BARRE],
+    b3: &[Option<String>; NB_SLOTS_PAR_BARRE],
+    b4: &[Option<String>; NB_SLOTS_PAR_BARRE],
+    b5: &[Option<String>; NB_SLOTS_PAR_BARRE],
+    row: usize,
+    i: usize,
+) -> Option<String> {
+    if i >= NB_SLOTS_PAR_BARRE {
+        return None;
+    }
+    let barre = match row {
+        0 => b0,
+        1 => b1,
+        2 => b2,
+        3 => b3,
+        4 => b4,
+        5 => b5,
+        _ => return None,
+    };
+    barre.get(i).and_then(|slot| slot.clone())
+}
+
+/// Accès mutable à un emplacement de barre de sorts sans jamais paniquer.
+#[allow(clippy::too_many_arguments)]
+pub fn ecrire_slot_barres<'a>(
+    b0: &'a mut [Option<String>; NB_SLOTS_PAR_BARRE],
+    b1: &'a mut [Option<String>; NB_SLOTS_PAR_BARRE],
+    b2: &'a mut [Option<String>; NB_SLOTS_PAR_BARRE],
+    b3: &'a mut [Option<String>; NB_SLOTS_PAR_BARRE],
+    b4: &'a mut [Option<String>; NB_SLOTS_PAR_BARRE],
+    b5: &'a mut [Option<String>; NB_SLOTS_PAR_BARRE],
+    row: usize,
+    i: usize,
+) -> Option<&'a mut Option<String>> {
+    if i >= NB_SLOTS_PAR_BARRE {
+        return None;
+    }
+    let barre = match row {
+        0 => b0,
+        1 => b1,
+        2 => b2,
+        3 => b3,
+        4 => b4,
+        5 => b5,
+        _ => return None,
+    };
+    barre.get_mut(i)
+}
+
 pub fn collecter_barre_sorts(
     barre_sorts: &[Option<String>; 12],
     barre_sorts2: &[Option<String>; 12],
@@ -466,6 +543,71 @@ mod tests {
         assert_eq!(oi, inv);
         assert_eq!(zav, za);
         assert_eq!(zar, zb);
+    }
+
+    #[test]
+    fn acces_barre_sorts_hors_bornes_sans_panic() {
+        let barres: [[Option<String>; 12]; 6] = Default::default();
+        let [r0, r1, r2, r3, r4, r5] = &barres;
+        // Index hors bornes : retourne None sans panic.
+        assert!(lire_slot_barres(r0, r1, r2, r3, r4, r5, 0, 12).is_none());
+        assert!(lire_slot_barres(r0, r1, r2, r3, r4, r5, 0, usize::MAX).is_none());
+        assert!(lire_slot_barres(r0, r1, r2, r3, r4, r5, 6, 0).is_none());
+        assert!(lire_slot_barres(r0, r1, r2, r3, r4, r5, usize::MAX, 0).is_none());
+        // Accès valide mais case vide : None.
+        assert!(lire_slot_barres(r0, r1, r2, r3, r4, r5, 0, 0).is_none());
+
+        let mut barres_mut: [[Option<String>; 12]; 6] = Default::default();
+        {
+            let [r0, r1, r2, r3, r4, r5] = &mut barres_mut;
+            assert!(
+                ecrire_slot_barres(
+                    &mut *r0, &mut *r1, &mut *r2, &mut *r3, &mut *r4, &mut *r5, 0, 12
+                )
+                .is_none()
+            );
+            assert!(
+                ecrire_slot_barres(
+                    &mut *r0,
+                    &mut *r1,
+                    &mut *r2,
+                    &mut *r3,
+                    &mut *r4,
+                    &mut *r5,
+                    0,
+                    usize::MAX
+                )
+                .is_none()
+            );
+            assert!(
+                ecrire_slot_barres(
+                    &mut *r0, &mut *r1, &mut *r2, &mut *r3, &mut *r4, &mut *r5, 6, 0
+                )
+                .is_none()
+            );
+            assert!(
+                ecrire_slot_barres(
+                    &mut *r0,
+                    &mut *r1,
+                    &mut *r2,
+                    &mut *r3,
+                    &mut *r4,
+                    &mut *r5,
+                    usize::MAX,
+                    0
+                )
+                .is_none()
+            );
+            // Accès valide : écrit puis relit la valeur.
+            *ecrire_slot_barres(
+                &mut *r0, &mut *r1, &mut *r2, &mut *r3, &mut *r4, &mut *r5, 5, 11,
+            )
+            .expect("emplacement valide") = Some("Boule de feu".to_string());
+        }
+        assert_eq!(barres_mut[5][11].as_deref(), Some("Boule de feu"));
+        assert!(barre_index_valide(5, 11));
+        assert!(!barre_index_valide(6, 0));
+        assert!(!barre_index_valide(0, 12));
     }
 
     #[test]

@@ -185,7 +185,9 @@ impl App {
                             let dst_idx = i % 12;
                             match d.source {
                                 DragSource::Panneau => {
-                                    *self.barre_slot_mut(dst_row, dst_idx) = Some(d.nom.clone());
+                                    if let Some(slot) = self.barre_slot_mut(dst_row, dst_idx) {
+                                        *slot = Some(d.nom.clone());
+                                    }
                                 }
                                 DragSource::Barre(j) => {
                                     let src_row = j / 12;
@@ -199,8 +201,10 @@ impl App {
                         }
                         None => {
                             // Retirer si la source est la barre.
-                            if let DragSource::Barre(j) = d.source {
-                                *self.barre_slot_mut(j / 12, j % 12) = None;
+                            if let DragSource::Barre(j) = d.source
+                                && let Some(slot) = self.barre_slot_mut(j / 12, j % 12)
+                            {
+                                *slot = None;
                             }
                         }
                     }

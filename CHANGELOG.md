@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.43.1] - 2027-01-02
+
+### Fixed
+
+- Durcissement du HUD et des raccourcis (suite de l'audit 0.43.0).
+- Le module `BarreSortsObjets2` est désormais toujours instancié par `ModulesHud::nouveau()` (ajout idempotent) : `get` et `get_mut` ne peuvent plus paniquer sur un module absent.
+- `barre_slot` et `barre_slot_mut` vérifient explicitement les bornes (ligne et index) au lieu d'une indexation directe pouvant paniquer. Les accès hors bornes retournent `None` sans panic.
+- Suppression des `expect`/`panic` gratuits dans les accès de modules et dans le helper de test du client.
+
 ## [0.43.0] - 2027-01-01
 
 ### Added
