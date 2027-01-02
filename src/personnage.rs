@@ -271,6 +271,13 @@ pub struct Heros {
     pub inventaire: Vec<Objet>,
     #[serde(default)]
     pub equipement: Equipement,
+    /// Chemin de la carte actuelle du héros côté serveur (optionnel pour la
+    /// compatibilité avec les anciennes sauvegardes).
+    #[serde(default)]
+    pub carte_chemin: String,
+    /// Dernière position sauvegardée du héros sur sa carte (optionnel).
+    #[serde(default)]
+    pub pos_joueur: crate::Position,
 }
 
 impl Heros {
@@ -306,6 +313,8 @@ impl Heros {
             points_repartis: Caracteristiques::default(),
             inventaire: Vec::new(),
             equipement: Equipement::default(),
+            carte_chemin: String::new(),
+            pos_joueur: crate::Position::default(),
         };
         heros.completer_sorts();
         heros
@@ -638,6 +647,30 @@ mod tests {
         );
         assert_eq!(recus, vec!["Cape".to_string()]);
         assert_eq!(h.inventaire.len(), 1);
+    }
+
+    #[test]
+    fn sauvegarde_et_chargement_carte_et_position() {
+        let mut h = Heros::par_defaut();
+        h.carte_chemin = "data/map_2.json".to_string();
+        h.pos_joueur = crate::Position::nouveau(2, 3);
+        let chemin = "test_sauvegarde_carte_pos.json";
+        h.sauvegarder(chemin).unwrap();
+        let relu = Heros::charger(chemin).unwrap();
+        assert_eq!(relu.carte_chemin, "data/map_2.json");
+        assert_eq!(relu.pos_joueur, crate::Position::nouveau(2, 3));
+        let _ = fs::remove_file(chemin);
+    }
+
+    #[test]
+    fn ancienne_sauvegarde_sans_carte_ni_position() {
+        let valeur = serde_json::to_value(Heros::par_defaut()).unwrap();
+        let mut objet = valeur.as_object().cloned().unwrap();
+        objet.remove("carte_chemin");
+        objet.remove("pos_joueur");
+        let relu: Heros = serde_json::from_value(serde_json::Value::Object(objet)).unwrap();
+        assert_eq!(relu.carte_chemin, "");
+        assert_eq!(relu.pos_joueur, crate::Position::default());
     }
 
     #[test]

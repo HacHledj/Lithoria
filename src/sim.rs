@@ -188,12 +188,14 @@ impl SimState {
     /// État de jeu neuf en exploration : héros et carte donnés, monstre sur la
     /// case de spawn du monstre. Sert au serveur et aux tests.
     pub fn nouveau(
-        heros: Heros,
+        mut heros: Heros,
         carte: Grille,
         persistance: Box<dyn PersistanceHeros>,
     ) -> SimState {
         let partie = Partie::avec_heros(&heros);
         let pos_spawn = Position::nouveau(0, 0);
+        heros.carte_chemin = String::new();
+        heros.pos_joueur = pos_spawn;
         let monstre_pos = Some(carte.position_spawn_monstre());
         SimState {
             carte,
@@ -326,8 +328,12 @@ impl SimState {
         Ok(())
     }
 
-    fn sauvegarder_heros(&self) {
-        if let Err(e) = self.persistance.sauvegarder(&self.heros) {
+    /// Sauvegarde le héros en synchronisant la carte actuelle et la position.
+    pub fn sauvegarder_heros(&self) {
+        let mut heros = self.heros.clone();
+        heros.carte_chemin = self.carte_chemin.clone();
+        heros.pos_joueur = self.pos_joueur;
+        if let Err(e) = self.persistance.sauvegarder(&heros) {
             eprintln!("Sauvegarde du héros impossible : {}", e);
         }
     }
@@ -509,6 +515,7 @@ impl SimState {
                 self.monstre_anim_en_cours = false;
                 self.monstre_nouvelle_pos = None;
                 self.message_jeu = format!("Nouvelle zone : {}.", dest);
+                self.sauvegarder_heros();
                 true
             }
             Err(e) => {
@@ -677,6 +684,9 @@ impl SimState {
                         self.message_jeu = format!("Déplacement vers ({}, {}).", cible.x, cible.y);
                     }
                 }
+                if !self.anim_en_cours {
+                    self.sauvegarder_heros();
+                }
                 break 'anim;
             }
             let suivant = self.chemin_anim[self.etape_anim + 1];
@@ -710,6 +720,7 @@ impl SimState {
                 self.progression_anim = 0.0;
                 self.cible_en_attente = None;
                 self.hero_visuel = (self.pos_joueur.x as f32, self.pos_joueur.y as f32);
+                self.sauvegarder_heros();
                 break 'anim;
             }
             if let Some(cible) = self.cible_en_attente.take() {
@@ -733,6 +744,7 @@ impl SimState {
             if self.etape_anim + 1 >= self.chemin_anim.len() {
                 self.anim_en_cours = false;
                 self.progression_anim = 0.0;
+                self.sauvegarder_heros();
             }
         }
         if self.mode == Mode::Exploration

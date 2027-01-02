@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.44.0] - 2027-01-02
+
+### Added
+
+- Reprise de position et de carte entre deux connexions côté serveur : la carte courante et la position du héros sont persistées par compte (champs optionnels `carte_chemin` et `pos_joueur` sur `Heros`, compatibles avec les anciennes sauvegardes).
+- Repli sûr à la reconnexion si la carte sauvegardée est introuvable ou si la position est hors bornes / non praticable (carte et spawn par défaut).
+- Sauvegarde à chaque changement de carte, en fin de déplacement et à la déconnexion.
+
 ## [0.43.6] - 2027-01-02
 
 ### Changed

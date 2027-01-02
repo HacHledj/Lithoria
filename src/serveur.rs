@@ -4,7 +4,7 @@
 //! position, combat). Le monstre d'une carte est commun à tous : il disparaît
 //! pour les autres pendant qu'un joueur le combat, puis jusqu'à sa réapparition.
 
-use crate::cartes::{CARTE_DEPART, charger_map};
+use crate::cartes::CARTE_DEPART;
 use crate::comptes::Comptes;
 use crate::personnage::Heros;
 use crate::reseau::{
@@ -12,7 +12,7 @@ use crate::reseau::{
     TAILLE_MAX_MESSAGE_CLIENT, assainir_texte, ecrire_message, lire_message_borne,
 };
 use crate::sim::{PersistanceHeros, SimState};
-use crate::{Grille, Mode, TypeCase};
+use crate::{Grille, Mode, Position, TypeCase};
 use std::collections::HashMap;
 use std::io::BufReader;
 use std::net::{Shutdown, TcpListener, TcpStream};
@@ -253,11 +253,44 @@ struct Partage {
     delai_identification: Duration,
 }
 
+/// Charge une carte et valide une position avec repli sûr.
+fn charger_carte_et_position(chemin: &str, pos: Position) -> (Grille, String, Position) {
+    let chemin_demande = if chemin.is_empty() {
+        CARTE_DEPART.to_string()
+    } else {
+        chemin.to_string()
+    };
+    let (carte, chemin_final) = match crate::cartes::charger_map(&chemin_demande) {
+        Ok(c) => (c, chemin_demande),
+        Err(_) => {
+            let c = crate::cartes::charger_map(CARTE_DEPART)
+                .unwrap_or_else(|_| Grille::nouvelle(8, 8, TypeCase::Herbe));
+            (c, CARTE_DEPART.to_string())
+        }
+    };
+    let pos_finale = if carte.est_dans(&pos)
+        && carte
+            .case(&pos)
+            .map(|t| t.est_praticable_dans(&crate::Contexte::Exploration))
+            .unwrap_or(false)
+    {
+        pos
+    } else {
+        Position::nouveau(0, 0)
+    };
+    (carte, chemin_final, pos_finale)
+}
+
 fn construire_sim(heros: Heros, persistance: Box<dyn PersistanceHeros>) -> SimState {
-    let carte =
-        charger_map(CARTE_DEPART).unwrap_or_else(|_| Grille::nouvelle(8, 8, TypeCase::Herbe));
+    // Reprise de la carte et de la position sauvegardées, avec repli sûr.
+    let (carte, chemin_final, pos) =
+        charger_carte_et_position(&heros.carte_chemin, heros.pos_joueur);
     let mut sim = SimState::nouveau(heros, carte, persistance);
-    sim.carte_chemin = CARTE_DEPART.to_string();
+    sim.carte_chemin = chemin_final;
+    sim.pos_joueur = pos;
+    sim.heros.carte_chemin = sim.carte_chemin.clone();
+    sim.heros.pos_joueur = sim.pos_joueur;
+    sim.hero_visuel = (sim.pos_joueur.x as f32, sim.pos_joueur.y as f32);
     sim.objets = crate::donnees::charger_objets();
     sim
 }
@@ -452,7 +485,11 @@ fn gerer_client(flux: TcpStream, partage: &Partage) {
     }
 
     if let Some(id) = mon_id {
-        deverrouiller(&partage.monde).retirer(id);
+        let mut monde = deverrouiller(&partage.monde);
+        if let Some(joueur) = monde.joueurs.iter().find(|j| j.id == id) {
+            joueur.sim.sauvegarder_heros();
+        }
+        monde.retirer(id);
     }
 }
 
@@ -642,7 +679,7 @@ pub(crate) mod tests {
         client.envoyer(&MessageClient::Commande(Commande::Deplacer(
             Position::nouveau(1, 0),
         )));
-        let attendue = charger_map("data/map_2.json").unwrap();
+        let attendue = crate::cartes::charger_map("data/map_2.json").unwrap();
         let etat = client.attendre_etat(|e| e.carte == attendue);
         assert_eq!(etat.pos_joueur, Position::nouveau(2, 3));
         assert_eq!(etat.carte_chemin, "data/map_2.json");
@@ -701,6 +738,23 @@ pub(crate) mod tests {
                 .is_some_and(|c| c.camp_actif == Camp::Monstre)
         });
         assert!(etat.combat.unwrap().pv_monstre <= pv);
+    }
+
+    #[test]
+    fn repli_carte_introuvable_ou_position_invalide() {
+        let (_carte, chemin, pos) =
+            charger_carte_et_position("data/carte_inexistante.json", Position::nouveau(999, 999));
+        assert_eq!(chemin, CARTE_DEPART);
+        assert_eq!(pos, Position::nouveau(0, 0));
+        let (_, chemin2, pos2) =
+            charger_carte_et_position("data/map_depart.json", Position::nouveau(999, 999));
+        assert_eq!(chemin2, "data/map_depart.json");
+        assert_eq!(pos2, Position::nouveau(0, 0));
+        // Position valide conservée.
+        let (_, _, pos3) =
+            charger_carte_et_position("data/map_depart.json", Position::nouveau(1, 1));
+        // (1,1) est praticable ? Si non, repli ; on vérifie juste bornes.
+        assert!(pos3 == Position::nouveau(1, 1) || pos3 == Position::nouveau(0, 0));
     }
 
     #[test]

@@ -36,7 +36,17 @@ pub use sim::*;
 /// avec `abs()` sans risque, et autoriser des coordonnées négatives si
 /// un jour une map dépasse le coin (0,0).
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
 )]
 pub struct Position {
     pub x: i32,

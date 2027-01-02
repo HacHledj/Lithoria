@@ -280,6 +280,21 @@ mod tests {
     }
 
     #[test]
+    fn sauvegarde_et_rechargement_carte_et_position() {
+        let dossier = dossier_temporaire("carte_pos");
+        let comptes = Comptes::nouveau(&dossier, Vec::new());
+        comptes.inscrire("Alice", "secret1").unwrap();
+        let (mut heros, persistance) = comptes.charger("Alice").unwrap();
+        heros.carte_chemin = "data/map_2.json".to_string();
+        heros.pos_joueur = crate::Position::nouveau(2, 3);
+        persistance.sauvegarder(&heros).unwrap();
+        let (relu, _) = comptes.charger("Alice").unwrap();
+        assert_eq!(relu.carte_chemin, "data/map_2.json");
+        assert_eq!(relu.pos_joueur, crate::Position::nouveau(2, 3));
+        let _ = fs::remove_dir_all(&dossier);
+    }
+
+    #[test]
     fn inscription_connexion_et_sauvegarde() {
         let dossier = dossier_temporaire("comptes");
         let comptes = Comptes::nouveau(&dossier, Vec::new());

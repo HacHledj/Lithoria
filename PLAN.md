@@ -17,6 +17,7 @@ RPG tactique tour par tour en Rust (**Lithoria**), avec moteur 3D maison (`wgpu`
 - [x] **0.43.4** : extraction des grands panneaux restants de `src/rendu.rs` (suite de l'audit 0.43.0) : fiche, sorts, inventaire et chat dans `src/rendu_panneaux.rs`, barre de sorts dans `src/rendu_barres.rs` ; signatures publiques, visibilité et ordre de rendu inchangés, `rendu_frame.rs`, `moteur3d.rs` et Options > Raccourcis non touchés.
 - [x] **0.43.5** : découpage incrémental de `src/rendu_frame.rs` (suite de l'audit 0.43.0) : `traiter_reseau` dans `src/rendu_frame_reseau.rs`, `dessiner_monde` dans `src/rendu_frame_monde.rs` ; signatures publiques et ordre de rendu inchangés, `moteur3d.rs` et Options > Raccourcis non touchés.
 - [x] **0.43.6** : dégrossissage de `src/rendu_frame.rs` (suite de l'audit 0.43.0) : l'affichage des écrans d'entrée (titre, connexion, serveurs) sort dans `src/rendu_frame_hud.rs` ; signatures publiques et ordre de rendu inchangés, `moteur3d.rs` et Options > Raccourcis non touchés.
+- [x] **0.44.0** : reprise de position et de carte entre deux connexions côté serveur : la carte courante et la position du héros sont persistées par compte (champs optionnels sur `Heros`), rechargées à la connexion avec repli sûr ; sauvegarde aux changements de carte, en fin de déplacement et à la déconnexion.
 
 ## Multijoueur (axe MMORPG — en cours)
 
@@ -40,7 +41,6 @@ RPG tactique tour par tour en Rust (**Lithoria**), avec moteur 3D maison (`wgpu`
 
 - [ ] Le mot de passe circule sans chiffrement : le jeu n'accepte donc qu'un serveur sur la même machine. À chiffrer avant toute mise en ligne.
 - [ ] Se déconnecter en plein combat permet d'y échapper.
-- [ ] La position et la carte ne sont pas conservées entre deux connexions.
 - [ ] Un échec de sauvegarde est signalé dans la console du serveur, pas au joueur.
 
 ## Encore vides (pas encore développés, ce ne sont pas des bugs)
@@ -64,5 +64,5 @@ RPG tactique tour par tour en Rust (**Lithoria**), avec moteur 3D maison (`wgpu`
 
 ## Liste d'attente (UI d'entrée & visibilité)
 
-- [ ] **Reprise de position** : « Jouer » doit reprendre à la position sauvegardée côté serveur.
+- [x] **Reprise de position** : « Jouer » doit reprendre à la position sauvegardée côté serveur.
 - [ ] **Communication (étape 7)** : GIF/vidéo `wgpu` dans le `README.md`, lien Discord, devlogs courts (`r/rust_gamedev`, `r/indiegames`, `r/tacticalrpg`), releases GitHub / itch.io.
