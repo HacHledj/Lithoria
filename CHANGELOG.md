@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.43.4] - 2027-01-02
+
+### Changed
+
+- Découpage incrémental des grands panneaux restants de `src/rendu.rs` (suite de l'audit 0.43.0), sans changement de comportement ni de logique métier.
+- `src/rendu_panneaux.rs` : `dessiner_panneau_fiche`, `dessiner_panneau_sorts`, `sort_par_nom`, `sorts_panneau_classe`, `sorts_panneau_communs`, `sorts_panneau_actifs`, `dessiner_panneau_inventaire`, `positions_slots_equipement` et `dessiner_module_chat` sont sortis de `rendu.rs`.
+- `src/rendu_barres.rs` : `dessiner_module_barre_sorts` est sorti de `rendu.rs`.
+- `moteur3d.rs` et Options > Raccourcis ne sont pas touchés ; `rendu_frame.rs` est inchangé.
+
 ## [0.43.3] - 2027-01-02
 
 ### Changed
