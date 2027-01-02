@@ -3,6 +3,7 @@
 
 use glam::Vec3;
 use mon_jeu_dragon::cartes::{CARTE_DEPART, charger_map};
+use mon_jeu_dragon::chemins;
 use mon_jeu_dragon::client::{Champ, ClientReseau, Ecran, EtatEntree};
 use mon_jeu_dragon::donnees::{Emplacement, charger_objets};
 use mon_jeu_dragon::formes;
@@ -441,7 +442,7 @@ impl App {
             rotation_camera_inversee: self.rotation_camera_inversee,
         };
         if let Ok(contenu) = serde_json::to_string_pretty(&og) {
-            let _ = std::fs::write("options.json", contenu);
+            let _ = chemins::ecrire_texte("options.json", &contenu);
         }
     }
 }
@@ -569,7 +570,7 @@ fn main() {
     let mut options_raccourci_ouvrir_inventaire: String = "I".to_string();
     let mut options_raccourci_zoom_avant: String = "+".to_string();
     let mut options_raccourci_zoom_arriere: String = "-".to_string();
-    if let Ok(contenu) = std::fs::read_to_string("raccourcis.json")
+    if let Some(contenu) = chemins::lire_texte("raccourcis.json")
         && let Ok(vals) = serde_json::from_str::<Vec<String>>(&contenu)
     {
         raccourcis::appliquer_raccourcis(
@@ -635,7 +636,7 @@ fn main() {
     let mut barre_sorts5: [Option<String>; 12] = [const { None }; 12];
     let mut barre_sorts6: [Option<String>; 12] = [const { None }; 12];
     let mut barre_sorts_charge = false;
-    if let Ok(contenu) = std::fs::read_to_string("barre_sorts.json")
+    if let Some(contenu) = chemins::lire_texte("barre_sorts.json")
         && let Ok(vals) = serde_json::from_str::<Vec<Option<String>>>(&contenu)
     {
         raccourcis::appliquer_barre_sorts(
@@ -661,14 +662,14 @@ fn main() {
             }
         }
     }
-    if let Ok(contenu) = std::fs::read_to_string("preferences.json")
+    if let Some(contenu) = chemins::lire_texte("preferences.json")
         && let Ok(prefs) = serde_json::from_str::<PreferencesHud>(&contenu)
     {
         modules.appliquer_preferences(&prefs);
     }
     // Chargement des options générales.
     let mut options_gen = OptionsGenerales::default();
-    if let Ok(contenu) = std::fs::read_to_string("options.json")
+    if let Some(contenu) = chemins::lire_texte("options.json")
         && let Ok(og) = serde_json::from_str::<OptionsGenerales>(&contenu)
     {
         options_gen = og;

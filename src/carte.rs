@@ -57,7 +57,7 @@ impl App {
     pub fn sauvegarder_preferences(&self) {
         let prefs = self.modules.vers_preferences();
         if let Ok(contenu) = serde_json::to_string_pretty(&prefs) {
-            let _ = std::fs::write("preferences.json", contenu);
+            let _ = mon_jeu_dragon::chemins::ecrire_texte("preferences.json", &contenu);
         }
         self.etat_fenetre.sauvegarder();
     }

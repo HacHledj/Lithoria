@@ -12,6 +12,7 @@ RPG tactique tour par tour en Rust (**Lithoria**), avec moteur 3D maison (`wgpu`
 ## Correctifs
 
 - [x] **0.43.1** : durcissement HUD/raccourcis (suite de l'audit 0.43.0) : `BarreSortsObjets2` toujours instancié, bornes explicites de `barre_slot`/`barre_slot_mut`, suppression des panics gratuits dans les accès de modules.
+- [x] **0.43.2** : persistance sortie du répertoire courant vers un répertoire de données utilisateur dédié (`src/chemins.rs`, surcharge `LITHORIA_DATA_DIR`, migration des anciens fichiers et repli de lecture).
 
 ## Multijoueur (axe MMORPG — en cours)
 

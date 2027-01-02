@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.43.2] - 2027-01-02
+
+### Added
+
+- Module `chemins` : répertoire de données utilisateur par système (`%APPDATA%\Lithoria` sous Windows, `$XDG_DATA_HOME/lithoria` ou `~/.local/share/lithoria` sous Linux, `~/Library/Application Support/Lithoria` sous macOS), surcharge possible par la variable d'environnement `LITHORIA_DATA_DIR`. Le dossier est créé automatiquement.
+- Migration automatique des anciens fichiers présents dans le répertoire courant vers le nouveau répertoire de données ; lecture en repli de l'ancien fichier si la migration échoue.
+
+### Changed
+
+- `preferences.json`, `options.json`, `raccourcis.json`, `barre_sorts.json`, `fenetre.json` et le dossier des comptes (`comptes/`) ne dépendent plus du répertoire courant : ils sont lus et écrits dans le répertoire de données utilisateur.
+
 ## [0.43.1] - 2027-01-02
 
 ### Fixed

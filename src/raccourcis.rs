@@ -95,7 +95,7 @@ impl App {
             &self.options_raccourci_zoom_arriere,
         );
         if let Ok(contenu) = serde_json::to_string_pretty(&vals) {
-            let _ = std::fs::write("raccourcis.json", contenu);
+            let _ = mon_jeu_dragon::chemins::ecrire_texte("raccourcis.json", &contenu);
         }
     }
 
@@ -236,7 +236,7 @@ impl App {
             &self.barre_sorts6,
         );
         if let Ok(contenu) = serde_json::to_string_pretty(&vals) {
-            let _ = std::fs::write("barre_sorts.json", contenu);
+            let _ = mon_jeu_dragon::chemins::ecrire_texte("barre_sorts.json", &contenu);
         }
     }
 }

@@ -2,6 +2,7 @@
 //!
 //! Un fichier JSON par compte : pseudo, mot de passe haché (Argon2) et héros.
 
+use crate::chemins;
 use crate::personnage::{CHEMIN_SAUVEGARDE, Heros};
 use crate::reseau::{
     LONGUEUR_MAX_MOT_DE_PASSE, LONGUEUR_MAX_NOM, LONGUEUR_MIN_MOT_DE_PASSE, LONGUEUR_MIN_PSEUDO,
@@ -90,9 +91,14 @@ impl Comptes {
     }
 
     pub fn par_defaut() -> Comptes {
+        // Dossier dans le répertoire de données utilisateur ; un ancien
+        // dossier `comptes/` du répertoire courant est migré.
         Comptes::nouveau(
-            DOSSIER_COMPTES,
-            ANCIENNES_SAUVEGARDES.iter().map(PathBuf::from).collect(),
+            chemins::chemin(DOSSIER_COMPTES),
+            ANCIENNES_SAUVEGARDES
+                .iter()
+                .map(|nom| chemins::chemin(nom))
+                .collect(),
         )
     }
 

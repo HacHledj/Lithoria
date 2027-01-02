@@ -8,6 +8,7 @@
 //!   STRICTEMENT les règles du GDD (diagonale = 2 PM en combat, = 1 en RP).
 
 pub mod cartes;
+pub mod chemins;
 pub mod client;
 pub mod combat;
 #[cfg(feature = "server")]

@@ -24,15 +24,14 @@ impl Default for EtatFenetre {
 
 impl EtatFenetre {
     pub fn charger() -> Self {
-        std::fs::read_to_string(CHEMIN_FENETRE)
-            .ok()
+        mon_jeu_dragon::chemins::lire_texte(CHEMIN_FENETRE)
             .and_then(|contenu| serde_json::from_str(&contenu).ok())
             .unwrap_or_default()
     }
 
     pub fn sauvegarder(&self) {
         if let Ok(contenu) = serde_json::to_string_pretty(self) {
-            let _ = std::fs::write(CHEMIN_FENETRE, contenu);
+            let _ = mon_jeu_dragon::chemins::ecrire_texte(CHEMIN_FENETRE, &contenu);
         }
     }
 
